@@ -61,6 +61,12 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
   - a tela Ajustes também configura a Mesa.
 
+## Replay de mercado (na Mesa)
+O ícone de replay no cabeçalho do gráfico reproduz um dia passado vela a vela, a 0,5, 1, 2 ou 5 velas por segundo. **Espaço** toca ou pausa e **→** avança uma vela.
+- A leitura do bot de cada vela é calculada só com as velas até ela, sem nada do futuro (rota `/api/replay?symbol=&tf=&dia=`).
+- Você opera pela mesma boleta numa **conta de replay** separada, que não mistura com a conta demo, o cérebro nem os Estudos.
+- Ordens, stop e alvo andam com as velas do replay. Dado simulado não opera.
+
 ## Backtest das regras de estudo
 Em `/admin#/estudos`, o botão **Rodar backtest** escolhe um ativo e um tempo gráfico. O motor refaz a leitura a cada vela do histórico e avalia cada regra com as mesmas condições do site.
 - **Simulação:** entrada no fechamento da vela, stop de 1 ATR e alvo de 2 ATR, com até 30 velas. Stop e alvo na mesma vela contam como stop.
@@ -134,7 +140,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 188 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 191 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Testes de navegador (CI)
