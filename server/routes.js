@@ -80,7 +80,7 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
   }
 }
 
-const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos', 'analise'];
+const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos', 'analise', 'metas'];
 
 async function routeApi(route, req, res, url, { snapshotFor }) {
   if (!csrfOk(req)) throw new HttpError(403, 'Requisição recusada: falta o cabeçalho de segurança X-NPT.');

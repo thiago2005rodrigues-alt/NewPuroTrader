@@ -4,6 +4,7 @@ import { createAccount, sizeByRisk, openPosition, placeOrder, cancelOrder, close
 import { normalizeBot, decide, BOT_PADRAO } from './bot.js';
 import { createBrain, contextOf, record, trackScenario, trackParecer, advanceVirtual, stats, suggestions } from './cerebro.js';
 import { rrTexto, riscoCenario, contextoBot, forcaSinal } from './explica.js';
+import { METAS_PADRAO, normalizarMetas, resumoDisciplina, avisoBoleta, avaliarOperacao } from './disciplina.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,7 @@ function loadLocal(k) {
   }
 }
 function save(k) {
-  const v = k === 'demo' ? S.demo : k === 'cerebro' ? S.brain : S.bot;
+  const v = k === 'demo' ? S.demo : k === 'cerebro' ? S.brain : k === 'metas' ? S.metas : S.bot;
   v.atualizado = Date.now();
   try {
     localStorage.setItem(lsKey(k), JSON.stringify(v));
@@ -59,7 +60,9 @@ export async function initTrading(ctx) {
   S.demo = loadLocal('demo') || { versao: 1, contas: {}, atualizado: 0 };
   S.brain = loadLocal('cerebro') || createBrain();
   S.bot = loadLocal('bot') || { cfg: { ...BOT_PADRAO }, log: [], atualizado: 0 };
-  [S.demo, S.brain, S.bot] = await Promise.all([syncFromServer('demo', S.demo), syncFromServer('cerebro', S.brain), syncFromServer('bot', S.bot)]);
+  S.metas = loadLocal('metas') || { ...METAS_PADRAO, atualizado: 0 };
+  [S.demo, S.brain, S.bot, S.metas] = await Promise.all([syncFromServer('demo', S.demo), syncFromServer('cerebro', S.brain), syncFromServer('bot', S.bot), syncFromServer('metas', S.metas)]);
+  S.metas = { ...normalizarMetas(S.metas || {}), atualizado: S.metas?.atualizado || 0 };
   if (!S.demo.contas) S.demo.contas = {};
   if (!S.brain.registros) S.brain = createBrain();
   catchUp(); // velas perdidas com a aba fechada
@@ -223,7 +226,7 @@ export function operarCenario(c, { origem = 'manual', riscoPct } = {}) {
   const lotes = sizeByRisk({ saldo: acc.saldo, riscoPct: risco, entrada: c.entrada, stop: c.stop, contrato });
   const lastT = st.snap.candles.at(-2)?.t;
   const preco = st.snap.candles.at(-1).c;
-  const projecao = { entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, tf: st.tf, vies: st.snap.analysis.confluencia.vies, cenario: c.titulo, regras: (st.snap.analysis.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(c.lado), bot: contextoBot(st.snap.analysis, c.lado) };
+  const projecao = { riscoPct: risco, saldo: acc.saldo, entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, tf: st.tf, vies: st.snap.analysis.confluencia.vies, cenario: c.titulo, regras: (st.snap.analysis.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(c.lado), bot: contextoBot(st.snap.analysis, c.lado) };
   const d = c.lado === 'compra' ? 1 : -1;
   let item;
   // preço já na entrada ou além dela a favor: entra a mercado; senão deixa ordem limitada na entrada (12 velas)
@@ -305,6 +308,7 @@ export function renderAll() {
   if (v === 'projecoes') renderProjecoes();
   if (v === 'bot') renderBot();
   if (v === 'cerebro') renderCerebro();
+  if (v === 'diario' || v === 'conta') renderMetas();
 }
 
 function precoAtual(symbol) {
@@ -438,7 +442,7 @@ function renderConta() {
       const alvo = f.alvo.value ? Number(f.alvo.value) : null;
       if (!(entrada > 0) || !(stop > 0)) throw new Error('Informe o preço (para ordem pendente) e o stop.');
       const lotes = sizeByRisk({ saldo: acc.saldo, riscoPct: Number(f.risco.value), entrada, stop, contrato });
-      const projecao = { entrada, stop, alvo, t: st.snap.candles.at(-2)?.t, tf: st.tf, vies: st.snap.analysis?.confluencia?.vies, cenario: 'Operação manual', regras: [], contexto: st.snap.analysis?.pronto ? ctxAgora() : null };
+      const projecao = { riscoPct: Number(f.risco.value), saldo: acc.saldo, entrada, stop, alvo, t: st.snap.candles.at(-2)?.t, tf: st.tf, vies: st.snap.analysis?.confluencia?.vies, cenario: 'Operação manual', regras: [], contexto: st.snap.analysis?.pronto ? ctxAgora() : null };
       if (tipo === 'mercado') openPosition(acc, { symbol: st.symbol, lado: f.lado.value, lotes, preco, stop, alvo, t: Math.floor(Date.now() / 1000), contrato, projecao, tf: st.tf });
       else placeOrder(acc, { symbol: st.symbol, lado: f.lado.value, tipo, preco: entrada, lotes, stop, alvo, t: st.snap.candles.at(-2)?.t, contrato, projecao, tf: st.tf });
       save('demo');
@@ -592,6 +596,53 @@ export function bindScenarioButtons(container, analysis) {
   }));
 }
 
+// ---------- metas e disciplina ----------
+function disciplinaAgora() {
+  const acc = conta();
+  const trades = acc.historico.filter((h) => h.origem !== 'replay');
+  const hojeAbertas = acc.posicoes.filter((p) => Date.now() / 1000 - p.aberta < 86400 && new Intl.DateTimeFormat('en-CA', { timeZone: BRT }).format(new Date(p.aberta * 1000)) === hoje()).length;
+  return resumoDisciplina(trades, S.metas, { saldoRef: acc.saldoInicial, abertasHoje: hojeAbertas });
+}
+export function avisosDisciplina(riscoPct) {
+  if (!S.metas) return [];
+  return avisoBoleta({ riscoPct, metas: S.metas, hoje: disciplinaAgora().hoje });
+}
+export const metasAtuais = () => S.metas;
+export function renderMetas() {
+  const el = $('metasView');
+  if (!el || !S.metas) return;
+  const r = disciplinaAgora();
+  const m = r.metas;
+  const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+  const nf = (x) => String(x).replace('.', ',');
+  el.innerHTML = `<div class="ph wide metas">
+    <div class="block-head"><h2>Metas e disciplina</h2><small>mede se você seguiu o plano, não o lucro</small></div>
+    <form id="metasForm" class="metas-form">
+      <label>Risco máximo por operação (%)<input name="riscoMaxPct" type="number" step="0.1" min="0.1" max="5" value="${m.riscoMaxPct}" inputmode="decimal" /></label>
+      <label>Operações por dia, no máximo<input name="opsMaxDia" type="number" step="1" min="1" max="50" value="${m.opsMaxDia}" inputmode="numeric" /></label>
+      <label>Perda máxima do dia (%)<input name="perdaDiaMaxPct" type="number" step="0.5" min="0.5" max="20" value="${m.perdaDiaMaxPct}" inputmode="decimal" /></label>
+      <button class="btn" type="submit">Salvar metas</button>
+    </form>
+    <dl class="cards">
+      <div class="kpi"><dt>Operações hoje</dt><dd>${r.hoje.ops} <small>de ${m.opsMaxDia}</small></dd></div>
+      <div class="kpi"><dt>Perda do dia</dt><dd class="${r.hoje.perdaPct >= m.perdaDiaMaxPct ? 'down' : ''}">${nf(r.hoje.perdaPct)}% <small>meta ${nf(m.perdaDiaMaxPct)}%</small></dd></div>
+      <div class="kpi"><dt>Hoje</dt><dd>${r.hoje.parar ? '<span class="down">Meta diz: parar</span>' : '<span class="up">Dentro das metas</span>'}</dd></div>
+    </dl>
+    ${r.semanas.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Semana</th><th class="num">Operações</th><th class="num">Seguiram o plano</th><th class="num">Dias acima do limite</th><th>O que escapou</th></tr></thead><tbody>${r.semanas.slice(0, 12).map((w) => `<tr><td><b>${esc(w.semana)}</b></td><td class="num">${w.ops}</td><td class="num">${w.respeitadas} <small>(${pct(w.pct)})</small></td><td class="num">${w.diasAcimaDoLimite}</td><td class="small">${w.violacoes.map((v) => `${esc(v.texto)} ×${v.n}`).join('; ') || '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">As semanas aparecem quando houver operações fechadas na conta demo.</p>'}
+    ${r.ranking.length ? `<h3>Suas semanas mais disciplinadas</h3><ol class="rank">${r.ranking.slice(0, 5).map((w) => `<li><b>${esc(w.semana)}</b>: ${pct(w.pct)} das ${w.ops} operações seguiram o plano${w.diasAcimaDoLimite ? `, ${w.diasAcimaDoLimite} dia(s) acima do limite de operações` : ''}</li>`).join('')}</ol>` : ''}
+    <p class="muted small">Seguir o plano = stop desde a entrada, risco dentro da meta e stop nunca afastado depois de abrir. O ranking compara só as suas semanas (com pelo menos 3 operações) e nunca usa o lucro: arriscar mais ou operar mais não sobe a pontuação.</p>
+  </div>`;
+  $('metasForm').onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    S.metas = { ...normalizarMetas({ riscoMaxPct: f.riscoMaxPct.value, opsMaxDia: f.opsMaxDia.value, perdaDiaMaxPct: f.perdaDiaMaxPct.value }) };
+    save('metas');
+    renderMetas();
+    C.toast?.('Metas salvas.', 'info');
+  };
+}
+export const avaliarTrade = (t) => avaliarOperacao(t, S.metas, { saldoRef: conta().saldoInicial });
+
 // ---------- Mesa: boleta e ações direto no gráfico ----------
 export function mesaDados() {
   const acc = conta();
@@ -632,7 +683,7 @@ export function enviarOrdem({ lado, tipo, preco, stop, alvo, riscoPct, parecer =
   const a = st.snap.analysis;
   const lastT = st.snap.candles.at(-2)?.t;
   const bot = contextoBot(a, lado, { parecer });
-  const projecao = { entrada: pv.entrada, stop, alvo: alvo || null, t: lastT, tf: st.tf, vies: a?.confluencia?.vies, cenario: 'Boleta da Mesa', regras: (a?.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(lado, parecer), bot };
+  const projecao = { riscoPct, saldo: acc.saldo, entrada: pv.entrada, stop, alvo: alvo || null, t: lastT, tf: st.tf, vies: a?.confluencia?.vies, cenario: 'Boleta da Mesa', regras: (a?.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(lado, parecer), bot };
   const item = tipo === 'mercado'
     ? openPosition(acc, { symbol: st.symbol, lado, lotes: pv.lotes, preco: pv.entrada, stop, alvo: alvo || null, t: Math.floor(Date.now() / 1000), contrato, origem: 'mesa', projecao, tf: st.tf })
     : placeOrder(acc, { symbol: st.symbol, lado, tipo, preco, lotes: pv.lotes, stop, alvo: alvo || null, t: lastT, contrato, origem: 'mesa', projecao, tf: st.tf });
