@@ -1127,3 +1127,8 @@ body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { di
   .boleta-dock #dockInfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 18px; }
 }
 @media (max-width: 600px) { .stage-head .mtf { min-height: 18px; } }
+/* o ⓘ entra depois da configuração: não pode mudar a altura das linhas do HUD */
+.price-row .info-btn { align-self: center; }
+.price-row { min-height: 30px; }
+.bias-top { min-height: 20px; }
+.hud-top { min-height: 20px; }
