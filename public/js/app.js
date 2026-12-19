@@ -60,11 +60,13 @@ function ensureTrading() {
   }
   return tradingP;
 }
+// no replay a conta demo, o bot e o cérebro ficam parados (o replay tem conta própria)
 const onAnalysis = () => {
-  tradingMod?.onAnalysis();
+  if (!state.replayOn) tradingMod?.onAnalysis();
   mesaMod?.onAnalysis();
 };
 const onTick = (c) => {
+  if (state.replayOn) return;
   tradingMod?.onTick(c);
   mesaMod?.onTick(c);
 };
@@ -87,6 +89,26 @@ function ensureMesa() {
         mercados: getMercados, isFav, toggleFav: toggleFavorito, notasDiario,
         moduleOn: tradingCtx.moduleOn,
         setModule,
+        onReplayStart() {
+          state.replayOn = true;
+          stopLive();
+          chart.offset = 0;
+          mesaMod?.onReplay(true);
+        },
+        onReplayStep(snap) {
+          state.snap = snap;
+          chart.setData(snap.candles, snap.analysis, snap.spec.decimals);
+          renderAnalysis(snap.analysis);
+          setFeed(snap.status.simulado ? 'sim' : 'live', snap.status.simulado ? 'Replay com dados simulados' : 'Replay de um dia passado', 'Vela a vela, sem nada do futuro.');
+          mesaMod?.onAnalysis();
+        },
+        onReplayEnd({ retomar = true } = {}) {
+          state.replayOn = false;
+          chart.marks = [];
+          chart.setProjections([]);
+          mesaMod?.onReplay(false);
+          if (retomar) switchTo(state.symbol, state.tf);
+        },
       });
       mesaMod = m;
       refreshInfo();
@@ -311,7 +333,10 @@ function route(moveFocus) {
   const antes = state.view;
   state.view = view;
   document.body.dataset.view = view;
-  if (antes === 'mesa' && view !== 'mesa') mesaMod?.onLeave();
+  if (antes === 'mesa' && view !== 'mesa') {
+    if (state.replayOn) mesaMod?.sairReplay();
+    mesaMod?.onLeave();
+  }
   document.querySelectorAll('.view').forEach((v) => (v.hidden = !state.power || v.dataset.view !== view));
   document.querySelectorAll('#sidenav a[data-route]').forEach((a) => (a.dataset.route === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   placeBlocks();
@@ -524,6 +549,7 @@ function renderVoiceBtn() {
 
 function switchTo(symbol, tf, { jumpT = null } = {}) {
   if (!state.power) return;
+  if (state.replayOn) mesaMod?.sairReplay({ retomar: false }); // trocar de ativo encerra o replay
   if (jumpT) state.jumpT = jumpT;
   state.symbol = symbol;
   state.tf = tf;
@@ -809,6 +835,7 @@ function renderRuleNotes(a) {
 }
 // Avisa o servidor quais regras dispararam na vela fechada (uma vez por vela). Serve para a estatística do admin.
 function reportRuleTriggers(a) {
+  if (state.replayOn) return; // vela do replay não conta nos Estudos
   const ids = (a.regras?.disparadas || []).map((r) => r.id);
   const t = state.snap?.candles?.at(-2)?.t;
   const key = `${state.symbol}|${state.tf}|${t}`;
@@ -1143,7 +1170,7 @@ function sessoesAbertas() {
 function hermes({ evento = null } = {}) {
   const s = state.snap;
   const a = s?.analysis;
-  if (!state.power || !a?.pronto || motorOff('voz')) return;
+  if (!state.power || !a?.pronto || motorOff('voz') || state.replayOn) return;
   const vela = s.candles.at(-2)?.t;
   const importante = evento || state.hermesVela == null || (vela !== state.hermesVela && velaImportante(state.hermesPrev, a));
   if (vela !== state.hermesVela) {

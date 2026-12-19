@@ -12,6 +12,9 @@ const quando = (t) => (t ? new Intl.DateTimeFormat('pt-BR', { timeZone: BRT, day
 
 let C = null; // contexto do app
 let T = null; // módulo trading (conta demo)
+let RP = null; // replay (carregado só quando usado)
+// conta em uso: a de replay durante o replay, a demo no resto do tempo
+const TT = () => (RP?.ativo() ? RP.adaptador : T);
 const M = {
   lado: 'compra',
   tipo: 'mercado',
@@ -50,13 +53,14 @@ export async function initMesa(ctx) {
   setupGaveta();
   setupAtalhos();
   setupGraficos();
+  setupReplay();
   aplicarCfg();
   // linhas da boleta no gráfico: na Mesa o plano desenhado é o da boleta
   const antes = C.chart.onPlanoChange;
   C.chart.onPlanoChange = (p, o) => (C.state.view === 'mesa' ? daLinha(p, o) : antes?.(p, o));
   C.chart.onProjDrag = (item, campo, preco) => {
     try {
-      T.moverLinha(item, campo, preco);
+      TT().moverLinha(item, campo, preco);
       C.toast(`${campo === 'stop' ? 'Stop' : campo === 'alvo' ? 'Alvo' : 'Preço da ordem'} movido para ${C.fmtPrice(C.state.symbol, preco)}.`, 'info');
     } catch (e) {
       C.toast(e.message, 'down');
@@ -316,19 +320,19 @@ async function pedirParecer() {
     return;
   }
   M.parecer = r.data.veredito;
-  T.registrarParecer?.(r.data);
+  TT().registrarParecer?.(r.data);
   const ko = r.data.motivos.filter((m) => !m.ok).slice(0, 3);
   out.innerHTML = `<p class="verdict-line"><span class="verdict-tag" data-v="${esc(r.data.veredito)}">${esc(r.data.veredito)}</span><span class="small muted">${r.data.favor} a favor, ${r.data.contra} contra</span></p>${ko.length ? `<ul class="motivos">${ko.map((m) => `<li class="ko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span><span class="sr-only">Contra:</span> ${esc(m.texto)}</span></li>`).join('')}</ul>` : ''}<p class="muted small">Avaliação das regras do motor, não é recomendação.</p>`;
   C.refreshInfo();
 }
 
 export function renderPrevia() {
-  if (!C || !T || !$('boletaPrevia')) return;
+  if (!C || !TT() || !$('boletaPrevia')) return;
   const f = $('boletaForm');
   const conta = C.moduleOn('conta');
   $('contaSwitch').setAttribute('aria-pressed', String(conta));
   $('contaSwitch').querySelector('.sw-label').textContent = conta ? 'Demo ligada' : 'Demo desligada';
-  const pv = M.boleta ? T.previaOrdem({ lado: M.lado, tipo: M.tipo, preco: M.boleta.entrada, stop: M.boleta.stop, alvo: M.boleta.alvo, riscoPct: Number(f.riscoPct.value) || 1 }) : { erro: 'Carregando…' };
+  const pv = M.boleta ? TT().previaOrdem({ lado: M.lado, tipo: M.tipo, preco: M.boleta.entrada, stop: M.boleta.stop, alvo: M.boleta.alvo, riscoPct: Number(f.riscoPct.value) || 1 }) : { erro: 'Carregando…' };
   M.previa = pv;
   const a = C.state.snap?.analysis;
   const forca = a?.pronto ? forcaSinal(a.confluencia.score) : null;
@@ -340,7 +344,7 @@ export function renderPrevia() {
         <div><dt>Ganho no alvo</dt><dd class="num up">${pv.ganhoTxt ? `${esc(pv.ganhoTxt)} <small>${fmtNum(pv.rr, 2)} R</small>` : '—'}</dd></div>
         <div><dt>Força do sinal</dt><dd>${forca ? `<span class="forca" data-n="${forca.nivel}">${forca.nivel}</span>` : '—'}</dd></div>
       </dl>${pv.rr != null && pv.rr < 1.5 ? `<p class="small muted">${esc(rrTexto(pv.rr, pv.moeda).replace(/^p/, 'P'))}: alvo curto.</p>` : ''}`;
-  const pode = !pv.erro && conta && !C.state.snap?.status?.simulado;
+  const pode = !pv.erro && (RP?.ativo() ? !C.state.snap?.status?.simulado : conta && !C.state.snap?.status?.simulado);
   for (const id of ['btnComprar', 'btnVender', 'dockComprar', 'dockVender']) $(id).setAttribute('aria-disabled', String(!pode));
   $('dockInfo').textContent = pv.erro ? (conta ? pv.erro : 'Ligue a conta demo') : `${pv.lotesTxt} ${pv.unidade} · risco ${pv.riscoTxt}`;
   $('boletaTitulo').textContent = `${LADO[M.lado]} ${C.state.symbol || ''}`;
@@ -350,7 +354,7 @@ function pedirConfirmacao(lado) {
   if (lado !== M.lado) setLado(lado);
   renderPrevia();
   const pv = M.previa;
-  if (!C.moduleOn('conta')) return C.toast('Ligue a conta demo na boleta para operar.', 'info');
+  if (!C.moduleOn('conta') && !RP?.ativo()) return C.toast('Ligue a conta demo na boleta para operar.', 'info');
   if (C.state.snap?.status?.simulado) return C.toast('Dados simulados: a conta demo só opera com cotação real.', 'down');
   if (!pv || pv.erro) return C.toast(pv?.erro || 'Boleta incompleta.', 'down');
   if (M.cfg.confirmar === false) return enviar();
@@ -368,7 +372,7 @@ function cancelarConfirmacao() {
 function enviar() {
   cancelarConfirmacao();
   try {
-    const { bot } = T.enviarOrdem({ lado: M.lado, tipo: M.tipo, preco: M.boleta.entrada, stop: M.boleta.stop, alvo: M.boleta.alvo, riscoPct: Number($('boletaForm').riscoPct.value) || 1, parecer: M.parecer });
+    const { bot } = TT().enviarOrdem({ lado: M.lado, tipo: M.tipo, preco: M.boleta.entrada, stop: M.boleta.stop, alvo: M.boleta.alvo, riscoPct: Number($('boletaForm').riscoPct.value) || 1, parecer: M.parecer });
     C.toast(`${M.tipo === 'mercado' ? 'Posição aberta' : 'Ordem criada'} na conta demo · ${SEGUIU_TXT[bot.seguiu].toLowerCase()}.`, 'up');
     // a posição passa a ser desenhada pela conta demo; a boleta volta ao estado inicial
     M.desenhar = false;
@@ -487,9 +491,9 @@ function setupGaveta() {
     if (!b) return;
     try {
       const id = b.dataset.id;
-      if (b.dataset.act === 'fechar') T.fecharPos(id);
-      if (b.dataset.act === 'be') T.zeroAZero(id);
-      if (b.dataset.act === 'cancelar') T.cancelarOrdem(id);
+      if (b.dataset.act === 'fechar') TT().fecharPos(id);
+      if (b.dataset.act === 'be') TT().zeroAZero(id);
+      if (b.dataset.act === 'cancelar') TT().cancelarOrdem(id);
       if (b.dataset.act === 'ver') {
         const [sym, t] = [b.dataset.sym, Number(b.dataset.t)];
         if (sym !== C.state.symbol) C.switchTo(sym, b.dataset.tf || C.state.tf, { jumpT: t });
@@ -509,8 +513,8 @@ function abrirGaveta(open) {
 }
 
 export function renderGaveta() {
-  if (!C || !T || !$('drawerBody')) return;
-  const d = T.mesaDados();
+  if (!C || !TT() || !$('drawerBody')) return;
+  const d = TT().mesaDados();
   const px = (s, v) => C.fmtPrice(s, v);
   const money = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: d.moeda }).format(v);
   const cont = { posicoes: d.posicoes.length, ordens: d.ordens.length, historico: d.historico.length, botlog: d.botLog.length, pareceres: d.pareceres.length, diario: d.historico.length };
@@ -525,7 +529,7 @@ export function renderGaveta() {
   let html = '';
   if (M.aba === 'posicoes') {
     html = tabela(['Ativo', 'Lado', '#Qtd.', '#Entrada', '#Stop', '#Alvo', '#Resultado', 'Bot', ''], d.posicoes.map((p) => {
-      const r = T.resultadoPos(p);
+      const r = TT().resultadoPos(p);
       return `<tr><td translate="no"><b>${esc(p.symbol)}</b></td><td class="${p.lado === 'compra' ? 'up' : 'down'}">${LADO[p.lado]}</td><td class="num">${fmtNum(p.lotes, 2)}</td><td class="num">${px(p.symbol, p.entrada)}</td><td class="num">${px(p.symbol, p.stop)}</td><td class="num">${p.alvo != null ? px(p.symbol, p.alvo) : '—'}</td><td class="num ${r ? (r.total >= 0 ? 'up' : 'down') : ''}">${r ? `${money(r.total)} <small>${fmtNum(r.r, 2)} R</small>` : '—'}</td><td class="small">${esc(SEGUIU_TXT[p.projecao?.bot?.seguiu] || '—')}</td><td class="acts"><button class="mini" data-act="be" data-id="${p.id}" ${p.stop === p.entrada ? 'disabled' : ''}>Zero a zero</button><button class="mini danger" data-act="fechar" data-id="${p.id}">Fechar</button></td></tr>`;
     }), 'Nenhuma posição aberta. Use a boleta ao lado (B compra, S vende).');
   } else if (M.aba === 'ordens') {
@@ -551,11 +555,11 @@ export function renderGaveta() {
 function posicionarAcoes({ y, lo, hi, mainH }) {
   const box = $('posAcoes');
   if (!box) return;
-  if (C.state.view !== 'mesa' || !T) {
+  if (C.state.view !== 'mesa' || !TT()) {
     if (box.innerHTML) box.innerHTML = '';
     return;
   }
-  const ps = T.mesaDados().posicoes.filter((p) => p.symbol === C.state.symbol);
+  const ps = TT().mesaDados().posicoes.filter((p) => p.symbol === C.state.symbol);
   const html = ps.filter((p) => p.entrada >= lo && p.entrada <= hi).map((p) => {
     const top = Math.max(4, Math.min(mainH - 24, y(p.entrada) - 11));
     return `<div class="pos-acao" style="top:${Math.round(top)}px"><button type="button" class="mini" data-pa="be" data-id="${p.id}" ${p.stop === p.entrada ? 'disabled' : ''} aria-label="Mover o stop de ${esc(p.symbol)} para zero a zero">Zero a zero</button><button type="button" class="mini danger" data-pa="fechar" data-id="${p.id}" aria-label="Fechar a posição de ${esc(p.symbol)}">Fechar</button></div>`;
@@ -568,8 +572,8 @@ export function bindAcoesNoGrafico() {
     const b = e.target.closest('[data-pa]');
     if (!b) return;
     try {
-      if (b.dataset.pa === 'fechar') T.fecharPos(b.dataset.id);
-      else T.zeroAZero(b.dataset.id);
+      if (b.dataset.pa === 'fechar') TT().fecharPos(b.dataset.id);
+      else TT().zeroAZero(b.dataset.id);
       renderGaveta();
     } catch (err) {
       C.toast(err.message, 'down');
@@ -667,6 +671,56 @@ function setGraficos(n, salvar = true) {
     M.extras.forEach((x) => x.chart.resize());
   });
 }
+
+// ---------- replay de mercado ----------
+function setupReplay() {
+  const dlg = $('replayDlg');
+  $('replayBtn').onclick = () => {
+    const cs = C.state.snap?.candles || [];
+    const dia = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: BRT }).format(new Date(t * 1000));
+    const dias = [...new Set(cs.slice(60, -1).map((c) => dia(c.t)))];
+    const hoje = dia(Date.now() / 1000);
+    $('rpDia').innerHTML = dias.length ? dias.reverse().map((d) => `<option value="${d}" ${d !== hoje && !$('rpDia').dataset.sel ? '' : ''}>${new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })}${d === hoje ? ' (hoje)' : ''}</option>`).join('') : '<option value="">Sem dias disponíveis</option>';
+    const ontem = dias.find((d) => d !== hoje);
+    if (ontem) $('rpDia').value = ontem;
+    dlg.showModal();
+  };
+  $('replayForm').addEventListener('submit', async (e) => {
+    if (e.submitter?.value !== 'ok') return;
+    const f = e.target;
+    try {
+      RP ||= await import('./replay.js');
+      RP.setVelocidade(Number(f.vel.value) || 1);
+      await RP.iniciar(C, { dia: f.dia.value || null });
+      C.toast('Replay começou. Espaço toca ou pausa, → avança uma vela.', 'info');
+    } catch (err) {
+      C.toast(err.message, 'down');
+    }
+  });
+  $('rpPlay').onclick = () => (RP.estado().timer ? RP.pausar() : RP.tocar());
+  $('rpStep').onclick = () => RP.passo(1);
+  $('rpBack').onclick = () => RP.sair();
+  $('rpVel').onchange = (e) => RP.setVelocidade(Number(e.target.value));
+  document.addEventListener('keydown', (e) => {
+    if (!RP?.ativo() || C.state.view !== 'mesa' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.querySelector('dialog[open]')) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      RP.estado().timer ? RP.pausar() : RP.tocar();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      RP.passo(1);
+    }
+  });
+}
+export function onReplay(on) {
+  $('replayBar').hidden = !on;
+  $('mesa').classList.toggle('em-replay', on);
+  M.boleta = null;
+  M.desenhar = false;
+  requestAnimationFrame(() => C.chart.resize());
+}
+export const sairReplay = (o) => RP?.sair(o);
+export const emReplay = () => Boolean(RP?.ativo());
 
 // ---------- ganchos do app ----------
 export function onAnalysis() {

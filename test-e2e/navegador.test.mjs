@@ -185,3 +185,26 @@ test('admin: Motores mostra a voz e o uso do dia, Estudos carrega com o link da 
   assert.deepEqual(a.erros, []);
   await a.context().close();
 });
+
+test('replay: um dia passado vela a vela, conta de replay separada e volta ao ao vivo', async () => {
+  const p = await nova(ABERTO, { conta: false });
+  await p.route(/\/api\/replay\?/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.simulado = false; r.fulfill({ response: res, json: j }); });
+  await p.goto(`http://localhost:${ABERTO}/#/mesa?tf=M15`);
+  await pronto(p);
+  await p.click('#replayBtn');
+  await p.click('#replayForm button[value=ok]');
+  await p.waitForSelector('#replayBar:not([hidden])');
+  assert.match(await p.textContent('#rpPos'), /^Vela 1 de \d+/);
+  await p.click('#rpStep');
+  assert.match(await p.textContent('#rpPos'), /^Vela 2 de/);
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.keyboard.press('b');
+  await p.click('#confOk');
+  await p.waitForSelector('#drawerBody [data-act="fechar"]');
+  await p.click('#rpBack');
+  await p.waitForSelector('#replayBar', { state: 'hidden' });
+  await p.click('#tab-posicoes');
+  assert.match(await p.textContent('#drawerBody'), /Nenhuma posição aberta/, 'a conta demo não recebe as operações do replay');
+  assert.deepEqual(p.erros, []);
+  await p.context().close();
+});

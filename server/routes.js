@@ -9,6 +9,7 @@ import { buildSnapshot, pollSeconds } from './snapshot.js';
 import { chat, redigirParecer } from './llm.js';
 import { sintetizar, ttsConfigurado, TtsError } from './tts.js';
 import { avaliarParecer } from './engine/parecer.js';
+import { replayDe } from './replay.js';
 import { carregarCalendario, eventosDoAtivo, proximosDoCalendario } from './news/calendario.js';
 import { authEnabled, csrfOk, applySecurityHeaders } from './security.js';
 import { handleAuthApi, requireUser, HttpError } from './auth.js';
@@ -150,7 +151,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   }
 
   // ---------- dados de mercado (com login ativo, só para quem entrou) ----------
-  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts', 'cotacoes', 'calendario'];
+  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts', 'cotacoes', 'calendario', 'replay'];
   if (!DATA.includes(route)) return false;
   await requireUser(req);
   const motores = (await loadAdminConfig()).motores;
@@ -188,6 +189,17 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     const b = body;
     if (+b.riscoPct > motores.risco.params.riscoMaxPct) throw new HttpError(400, `O administrador limitou o risco a ${String(motores.risco.params.riscoMaxPct).replace('.', ',')}% por operação.`);
     sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
+    return true;
+  }
+
+  // Replay de um dia passado vela a vela (treino na Mesa)
+  if (route === 'replay') {
+    if (!motores.dados.ativo) throw new HttpError(503, 'O motor de dados foi desligado pelo administrador.');
+    const { symbol, tf } = params(url);
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('dia') || '') ? url.searchParams.get('dia') : null;
+    const r = await replayDe(symbol, tf, dia);
+    if (r.erro) throw new HttpError(400, r.erro);
+    sendJSON(res, 200, r, r.simulado ? 0 : 300, { protegido: true });
     return true;
   }
 
