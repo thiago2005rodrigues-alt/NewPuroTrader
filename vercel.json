@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm test",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30,
+      "includeFiles": ".kiro/steering/memoria-mercado.md"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:route", "destination": "/api?route=:route" }
+  ]
+}

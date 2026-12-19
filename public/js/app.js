@@ -49,6 +49,11 @@ function switchTo(symbol, tf) {
   $('symName').textContent = `${symbol} · ${tf}`;
   $('chatLog').innerHTML = '';
   state.es?.close();
+  clearTimeout(state.pollTimer);
+  state.snap = null;
+  state.seen = new Set();
+  loadNews();
+  if (state.cfg.modo === 'polling') return poll(symbol, tf);
   const es = new EventSource(`/api/stream?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
   state.es = es;
   es.addEventListener('snapshot', (e) => {
@@ -80,7 +85,35 @@ function switchTo(symbol, tf) {
   });
   es.addEventListener('status', (e) => renderStatus(JSON.parse(e.data)));
   es.onerror = () => { $('feedBadge').textContent = 'reconectando…'; $('feedBadge').className = 'badge'; };
-  loadNews();
+}
+
+// Modo Vercel: sem processo contínuo no servidor, o navegador pede um snapshot a cada pollMs.
+async function poll(symbol, tf) {
+  let wait = 30000;
+  try {
+    const r = await fetch(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
+    const s = await r.json();
+    if (symbol !== state.symbol || tf !== state.tf) return;
+    if (s.erro) throw new Error(s.erro);
+    state.snap = s;
+    chart.setData(s.candles, s.analysis, s.spec.decimals);
+    renderAnalysis(s.analysis);
+    renderStatus(s.status);
+    $('feedBadge').title = `${s.status.motivoFallback || ''} Atualiza a cada ${s.pollMs / 1000}s.`.trim();
+    const first = state.seen.size === 0;
+    for (const m of s.narration) {
+      if (state.seen.has(m.id)) continue;
+      state.seen.add(m.id);
+      // o resumo só é falado ao abrir o ativo; depois, só o que mudou
+      if (m.tipo === 'resumo' && !first) continue;
+      addMsg(m.texto, 'ia', Date.now());
+    }
+    wait = s.pollMs;
+  } catch (err) {
+    $('feedBadge').textContent = `erro: ${err.message}`;
+    $('feedBadge').className = 'badge sim';
+  }
+  if (symbol === state.symbol && tf === state.tf) state.pollTimer = setTimeout(() => poll(symbol, tf), wait);
 }
 
 const fmt = (n) => (n == null ? '-' : Number(n).toFixed(state.snap?.spec?.decimals ?? 2));
@@ -176,14 +209,39 @@ async function onRisk(e) {
     : `<b>${d.lotes} lote(s)</b> (${esc(d.lote)}) · risco ${d.riscoReal} ${d.moeda} de ${d.riscoValor} permitidos${d.rr ? ` · R:R ${d.rr} · ganho potencial ${d.ganhoPotencial} ${d.moeda}` : ''}${d.aviso ? `<div class="warn">${esc(d.aviso)}</div>` : ''}<div style="color:var(--mut);font-size:11px">Valor do contrato varia por corretora. Confira na sua plataforma.</div>`;
 }
 
+const HORIZ = ['aovivo', '7d', '1m', '6m', '1a'];
+const PESO_H = { aovivo: 1, '7d': 0.8, '1m': 0.6, '6m': 0.4, '1a': 0.3 };
+
+// mesma conta de server/news/impact.js → consolidate()
+function consolidate(horizontes) {
+  const porHorizonte = {};
+  let total = 0;
+  let peso = 0;
+  for (const k of HORIZ) {
+    const items = horizontes[k].itens;
+    const s = items.reduce((a, n) => a + (n.direcao === 'alta' ? 1 : n.direcao === 'baixa' ? -1 : 0) * n.impacto, 0);
+    const w = items.reduce((a, n) => a + n.impacto, 0) || 1;
+    porHorizonte[k] = Number((s / w).toFixed(2));
+    total += porHorizonte[k] * PESO_H[k];
+    peso += PESO_H[k];
+  }
+  const geral = Number((total / peso).toFixed(2));
+  return { porHorizonte, geral, leitura: geral > 0.15 ? 'Noticiário pressiona para ALTA' : geral < -0.15 ? 'Noticiário pressiona para BAIXA' : 'Noticiário misto / sem direção' };
+}
+
+// Cada horizonte é uma requisição separada: assim cada um fica no cache pelo tempo certo (ao vivo 3 min, 1 ano 24 h).
 async function loadNews() {
   const symbol = state.symbol;
   $('newsInfo').textContent = 'atualizando…';
   try {
-    const d = await (await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}`)).json();
+    const list = await Promise.all(HORIZ.map(async (h) => {
+      const d = await (await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}&h=${h}`)).json();
+      if (d.erro) throw new Error(d.erro);
+      return [h, d];
+    }));
     if (symbol !== state.symbol) return;
-    if (d.erro) throw new Error(d.erro);
-    renderNews(d);
+    const horizontes = Object.fromEntries(list);
+    renderNews({ horizontes, termometro: consolidate(horizontes) });
   } catch (err) {
     $('newsInfo').textContent = `erro: ${err.message}`;
   }

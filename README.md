@@ -20,8 +20,21 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 16 testes do motor
+npm test                  # 21 testes (motor + API da Vercel)
 ```
+
+## Publicar na Vercel
+
+1. Em https://vercel.com/new clique em **Import** no repositório `NewPuroTrader`.
+2. Deixe o Framework Preset como **Other**. O `vercel.json` já define tudo (pasta `public/`, função `api/index.js`, testes no build).
+3. Em **Environment Variables** adicione `TWELVEDATA_API_KEY`, `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, `NDX_PROXY=QQQ` e, se quiser o chat livre, `ANTHROPIC_API_KEY`.
+4. Clique em **Deploy**. Cada push na `main` publica de novo sozinho.
+
+Diferença da Vercel para o modo local: a Vercel não mantém um processo ligado o tempo todo, então o site pede uma
+atualização a cada **5 s no BTC** e a cada **30 s em ouro, forex e Nasdaq** (120 s no H1 para cima), em vez de receber tick a tick.
+Esse intervalo protege a cota grátis da Twelve Data (800 créditos/dia ≈ 6,5 h de tela aberta em um ativo intraday).
+A CDN da Vercel guarda cada resposta por esse tempo, então vários visitantes gastam a mesma chamada.
+Para tick a tick, rode `npm start` num servidor contínuo (Render, Railway, Fly.io ou VPS).
 
 ## Chaves (todas têm plano grátis)
 
@@ -37,8 +50,12 @@ BTC usa a Binance, sem chave. Quando uma fonte falha, a tela mostra **SIMULADO**
 ## Estrutura
 
 ```
+api/index.js            função única da Vercel
+vercel.json             configuração da Vercel
 server/
-  index.js              rotas HTTP + SSE
+  index.js              servidor local (SSE ao vivo + estáticos)
+  routes.js             rotas da API (locais e Vercel)
+  snapshot.js           análise sem estado (Vercel)
   config.js             ativos, timeframes, chaves (.env)
   feeds/providers.js    Binance, Twelve Data, simulador
   feeds/hub.js          um canal ao vivo por ativo+timeframe

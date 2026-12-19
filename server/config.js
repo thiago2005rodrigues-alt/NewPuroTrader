@@ -22,8 +22,10 @@ export const KEYS = {
 };
 export const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
 export const TWELVEDATA_WS = process.env.TWELVEDATA_WS === '1';
-export const BINANCE_WS_URL = process.env.BINANCE_WS_URL || 'wss://stream.binance.com:9443/ws';
-export const BINANCE_REST_URL = process.env.BINANCE_REST_URL || 'https://api.binance.com';
+// Espelhos públicos de dados de mercado da Binance: funcionam também de servidores nos EUA (ex.: Vercel),
+// onde api.binance.com responde 451.
+export const BINANCE_WS_URL = process.env.BINANCE_WS_URL || 'wss://data-stream.binance.vision/ws';
+export const BINANCE_REST_URL = process.env.BINANCE_REST_URL || 'https://data-api.binance.vision';
 export const FORCE_SIMULATED = process.env.SIMULATED === '1';
 
 // Ativos. "td" = símbolo na Twelve Data; "binance" = par na Binance.
