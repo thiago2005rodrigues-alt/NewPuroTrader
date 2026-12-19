@@ -4,7 +4,7 @@
 import { KEYS, SYMBOLS } from '../config.js';
 import { scoreNews, consolidate } from './impact.js';
 import { fetchOgImage, safeImageUrl } from './ogimage.js';
-import { brapiGet, redact } from '../feeds/b3.js';
+import { brapiGet, brapiCached, redact } from '../feeds/b3.js';
 
 export const HORIZONS = {
   aovivo: { nome: 'Ao vivo (últimas 6h)', horas: 6, ttl: 3 * 60e3 },
@@ -93,11 +93,13 @@ let brapiNewsOffUntil = 0; // após 401/403 não insiste por 30 min (economiza c
 async function fromBrapiNews(symbol, sinceMs) {
   const cfg = QUERY[symbol].brapi;
   if (!cfg || Date.now() < brapiNewsOffUntil) return [];
-  const from = new Date(sinceMs).toISOString().slice(0, 19);
+  // Uma consulta de 1 ano por fonte, guardada por 10 min e filtrada por horizonte:
+  // os 5 quadros usam a mesma resposta em vez de 5 chamadas à brapi.
+  const from = new Date(Date.now() - 365 * 86400e3).toISOString().slice(0, 10);
   const out = [];
   try {
-    if (cfg.tickers) out.push(...mapBrapiNews(await brapiGet('/api/v2/news', { tickers: cfg.tickers, from, limit: 50 }), cfg));
-    if (cfg.market) out.push(...mapBrapiNews(await brapiGet('/api/v2/news/market', { from, limit: 50 }), cfg));
+    if (cfg.tickers) out.push(...mapBrapiNews(await brapiCached(`news:${cfg.tickers}`, 600, () => brapiGet('/api/v2/news', { tickers: cfg.tickers, from, limit: 50 })), cfg));
+    if (cfg.market) out.push(...mapBrapiNews(await brapiCached('news:market', 600, () => brapiGet('/api/v2/news/market', { from, limit: 50 })), cfg));
   } catch (e) {
     if (e.status === 401 || e.status === 403) brapiNewsOffUntil = Date.now() + 30 * 60e3;
     if (!out.length) throw new Error(redact(e.message));

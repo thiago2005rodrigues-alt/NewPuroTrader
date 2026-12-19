@@ -665,11 +665,14 @@ async function loadNews() {
   const symbol = state.symbol;
   $('newsInfo').textContent = 'Atualizando…';
   try {
-    const list = await Promise.all(HORIZ.map(async (h) => {
+    // um horizonte por vez: evita disparar várias consultas simultâneas à brapi (o plano aceita uma por vez)
+    const list = [];
+    for (const h of HORIZ) {
       const d = await (await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}&h=${h}`)).json();
       if (d.erro) throw new Error(d.erro);
-      return [h, d];
-    }));
+      if (!state.power || symbol !== state.symbol) return;
+      list.push([h, d]);
+    }
     if (!state.power || symbol !== state.symbol) return;
     const horizontes = Object.fromEntries(list);
     const termometro = consolidate(horizontes);

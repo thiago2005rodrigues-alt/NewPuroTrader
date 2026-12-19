@@ -59,12 +59,36 @@ const cache = new Map(); // chave -> { at, data }
 const inflight = new Map(); // chave -> Promise
 let blockedUntil = 0;
 const meta = new Map(); // símbolo -> { provedor, fonte, atrasoMin, aviso }
-export function _resetB3State() {
+
+// O plano gratuito da brapi aceita UMA requisição por vez. Todas as chamadas passam por esta fila.
+const MAX_CONCURRENT = 1;
+let active = 0;
+const waiters = [];
+async function withSlot(fn) {
+  if (active >= MAX_CONCURRENT) await new Promise((r) => waiters.push(r));
+  active++;
+  try {
+    return await fn();
+  } finally {
+    active--;
+    waiters.shift()?.();
+  }
+}
+// Espera entre novas tentativas quando a brapi diz que há outra requisição em andamento (ms)
+export const CONCURRENCY_RETRY_MS = [700, 1500];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let sleepFn = sleep;
+
+export function _resetB3State({ fastRetry = false } = {}) {
   cache.clear();
   inflight.clear();
   meta.clear();
   blockedUntil = 0;
+  active = 0;
+  waiters.length = 0;
+  sleepFn = fastRetry ? () => Promise.resolve() : sleep;
 }
+export const _brapiActive = () => active;
 
 // Uma única chamada por chave: abas, canais e polls simultâneos compartilham a mesma promessa e o mesmo cache.
 async function cached(key, ttlSec, fn) {
@@ -140,8 +164,14 @@ export class BrapiError extends Error {
   }
 }
 
+// 429 por requisições simultâneas é diferente de cota estourada: basta esperar a outra terminar.
+export function isConcurrencyLimit(status, body) {
+  return status === 429 && /simult[âa]ne|concurren|another request|aguarde uma requisi/i.test(`${body?.message || ''} ${body?.code || ''}`);
+}
+
 export function brapiErrorMessage(status, body) {
   const detalhe = body?.message ? ` Detalhe: ${redact(body.message)}` : '';
+  if (isConcurrencyLimit(status, body)) return 'brapi ocupada com outra consulta (o plano aceita uma por vez). Tentei de novo e ela seguiu ocupada.';
   if (status === 401) return `brapi recusou a autenticação (401): BRAPI_TOKEN ausente, inválido ou expirado.${detalhe}`;
   if (status === 403) return `brapi negou o acesso (403): o plano da chave não inclui este ativo, intervalo ou rota.${detalhe}`;
   if (status === 404) return `brapi não encontrou o ativo (404).${detalhe}`;
@@ -150,29 +180,47 @@ export function brapiErrorMessage(status, body) {
   return `brapi respondeu HTTP ${status}.${detalhe}`;
 }
 
-export async function brapiGet(path, params = {}) {
-  if (Date.now() < blockedUntil) throw new BrapiError('brapi pausada por 5 minutos após atingir o limite do plano (429).', 429);
-  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
+async function brapiOnce(url) {
   const headers = { accept: 'application/json', 'user-agent': UA };
   if (token()) headers.authorization = `Bearer ${token()}`;
-  let res;
-  try {
-    res = await fetch(`${BRAPI}${path}${qs ? `?${qs}` : ''}`, { headers, signal: AbortSignal.timeout(10000) });
-  } catch (e) {
-    throw new BrapiError(`brapi sem conexão (${redact(e.cause?.code || e.message)}).`, 0);
-  }
-  let body = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
-  if (!res.ok || body?.error) {
-    const status = res.ok ? Number(body?.code) || 400 : res.status;
-    if (status === 429) blockedUntil = Date.now() + 5 * 60e3;
+  return withSlot(async () => {
+    let res;
+    try {
+      res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+    } catch (e) {
+      throw new BrapiError(`brapi sem conexão (${redact(e.cause?.code || e.message)}).`, 0);
+    }
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    const status = res.ok ? (body?.error ? Number(body?.code) || 400 : 200) : res.status;
+    return { status, body };
+  });
+}
+
+export async function brapiGet(path, params = {}) {
+  if (Date.now() < blockedUntil) throw new BrapiError('brapi pausada por 5 minutos após atingir o limite de requisições do plano (429).', 429);
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
+  const url = `${BRAPI}${path}${qs ? `?${qs}` : ''}`;
+  for (let attempt = 0; ; attempt++) {
+    const { status, body } = await brapiOnce(url);
+    if (status === 200) return body;
+    // outra requisição em andamento (de outra instância do servidor): espera e tenta de novo, sem pausar a brapi
+    if (isConcurrencyLimit(status, body) && attempt < CONCURRENCY_RETRY_MS.length) {
+      await sleepFn(CONCURRENCY_RETRY_MS[attempt]);
+      continue;
+    }
+    if (status === 429 && !isConcurrencyLimit(status, body)) blockedUntil = Date.now() + 5 * 60e3;
     throw new BrapiError(brapiErrorMessage(status, body), status);
   }
-  return body;
+}
+
+// Cache compartilhado para outros módulos (notícias)
+export function brapiCached(key, ttlSec, fn) {
+  return cached(`brapi:${key}`, ttlSec, fn);
 }
 
 // ---------- provedores individuais ----------

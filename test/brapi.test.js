@@ -1,7 +1,7 @@
 // Provedor brapi com fetch simulado: histórico, H4, erros, fallback, ajuste de futuros, notícias e vazamento de chave.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { b3, brapiHistory, futuresSettlement, futureCandidates, redact, _resetB3State, brapiErrorMessage, minIntervalSec } from '../server/feeds/b3.js';
+import { b3, brapiHistory, brapiGet, futuresSettlement, futureCandidates, redact, _resetB3State, _brapiActive, brapiErrorMessage, isConcurrencyLimit, minIntervalSec } from '../server/feeds/b3.js';
 import { buildSnapshot } from '../server/snapshot.js';
 import { mapBrapiNews, getNews, _resetBrapiNews } from '../server/news/providers.js';
 import { handleApi } from '../server/routes.js';
@@ -36,7 +36,7 @@ beforeEach(() => {
   logs = [];
   console.log = (...a) => logs.push(a.join(' '));
   console.warn = (...a) => logs.push(a.join(' '));
-  _resetB3State();
+  _resetB3State({ fastRetry: true });
   _resetBrapiNews();
   _clearOgCache();
   process.env.BRAPI_TOKEN = TOKEN;
@@ -305,3 +305,53 @@ import * as stream from 'node:stream';
 function require_stream() {
   return stream;
 }
+
+// ---------- limite de requisições simultâneas (plano gratuito: uma por vez) ----------
+const busy = () => json({ error: true, message: 'Limite de requisições simultâneas atingido. Aguarde uma requisição terminar.' }, 429);
+
+test('429 de "requisições simultâneas" é reconhecido e não é tratado como cota estourada', () => {
+  assert.equal(isConcurrencyLimit(429, { message: 'Limite de requisições simultâneas atingido. Aguarde uma requisição terminar.' }), true);
+  assert.equal(isConcurrencyLimit(429, { message: 'Too many requests' }), false);
+  assert.equal(isConcurrencyLimit(503, { message: 'simultâneas' }), false);
+});
+
+test('nunca há mais de uma requisição à brapi em andamento no mesmo servidor', async () => {
+  let max = 0;
+  globalThis.fetch = async (url) => {
+    calls.push({ url: String(url), headers: {} });
+    max = Math.max(max, _brapiActive());
+    await new Promise((r) => setTimeout(r, 15));
+    return json({ results: [{ historicalDataPrice: bars(60, 300) }] });
+  };
+  await Promise.all([brapiGet('/api/quote/PETR4', { range: '5d' }), brapiGet('/api/quote/VALE3', { range: '5d' }), brapiGet('/api/v2/news', { tickers: 'ITUB4' })]);
+  assert.equal(calls.length, 3);
+  assert.equal(max, 1);
+});
+
+test('ocupada uma vez: espera, tenta de novo e usa a brapi, sem pausar', async () => {
+  let n = 0;
+  mockFetch([['brapi.dev/api/quote/PETR4', () => (++n === 1 ? busy() : json({ results: [{ historicalDataPrice: bars(80, 300) }] }))]]);
+  await b3.history('PETR4', 'M5');
+  assert.equal(n, 2);
+  assert.equal(b3.meta('PETR4').provedor, 'brapi');
+  // a brapi não ficou pausada: outro ativo ainda consulta a brapi
+  mockFetch([['brapi.dev/api/quote/VALE3', () => json({ results: [{ historicalDataPrice: bars(80, 300) }] })]]);
+  await b3.history('VALE3', 'M5');
+  assert.equal(b3.meta('VALE3').provedor, 'brapi');
+});
+
+test('ocupada em todas as tentativas: cai no Yahoo com mensagem clara e sem pausa de 5 minutos', async () => {
+  mockFetch([['brapi.dev', busy], ['finance.yahoo.com', () => json(yahoo())]]);
+  await b3.history('PETR4', 'M5');
+  const m = b3.meta('PETR4');
+  assert.equal(m.provedor, 'yahoo');
+  assert.match(m.aviso, /ocupada com outra consulta/);
+  assert.doesNotMatch(m.aviso, /5 minutos/);
+  assert.equal(calls.filter((c) => c.url.includes('brapi.dev')).length, 3); // 1 + 2 novas tentativas
+});
+
+test('os 5 horizontes de notícia usam uma única consulta à brapi', async () => {
+  mockFetch([['brapi.dev/api/v2/news', () => json({ results: [story(), ...[2, 3, 4, 5, 6].map((i) => story({ id: String(i), title: `Petrobras notícia ${i}` }))] })]]);
+  for (const h of ['aovivo', '7d', '1m', '6m', '1a']) await getNews('PETR4', h);
+  assert.equal(calls.filter((c) => c.url.includes('brapi.dev/api/v2/news')).length, 1);
+});
