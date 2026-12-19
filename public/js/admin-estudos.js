@@ -66,6 +66,18 @@ export async function renderEstudos(view, ui) {
       <p class="muted small" style="margin-top:8px">Taxa = acertos ÷ (acertos + erros) dos cenários em que a regra disparou. Com menos de ${min} resultados a amostra é pequena e a taxa pode enganar. Promover para ativa exige a amostra mínima e é sempre decisão do admin.</p>
     </div>
 
+    <section class="panel adm-sec" aria-labelledby="btTitle">
+      <h2 id="btTitle">Backtest das regras</h2>
+      <p class="muted small">Refaz a leitura do motor a cada vela do histórico e simula cada sinal: entrada no fechamento da vela, stop de 1 ATR, alvo de 2 ATR, até 30 velas. Regra de filtro acerta quando a operação que ela bloquearia daria prejuízo. Sem custos nem slippage.</p>
+      <form id="btForm" class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="field">Ativo<select name="symbol" id="btSym"></select></label>
+        <label class="field">Tempo gráfico<select name="tf" id="btTf"></select></label>
+        <button class="mini ok" type="submit">Rodar backtest</button>
+      </form>
+      <div id="btOut" role="status" aria-live="polite"></div>
+      <p class="warn small" style="margin-top:8px"><b>Resultado passado não garante resultado futuro.</b> Use o backtest para comparar regras entre si, não para esperar o mesmo resultado.</p>
+    </section>
+
     <form id="impForm" class="panel adm-sec">
       <h2>Importar fontes e regras</h2>
       <p class="muted">Cole o JSON gerado a partir dos estudos (esquema versão ${d.esquema.versao}). Regras importadas entram sempre em teste. Mesmo id substitui o existente.</p>
@@ -99,6 +111,33 @@ export async function renderEstudos(view, ui) {
       <td><span class="pill ${r.status === 'ativa' ? 'ok' : r.status === 'descartada' ? 'erro' : 'pendente'}">${esc(r.status)}</span></td>
       <td><div class="acts">${opsHtml(r)}${r.status !== 'ativa' ? `<button class="mini ok" data-st="ativa" ${pequena || ui.readOnly() ? 'disabled' : ''} title="${pequena ? `Precisa de ${min} resultados (tem ${s.amostra})` : 'Promover para ativa'}">Promover</button>` : `<button class="mini" data-st="em teste" ${dis()}>Voltar para teste</button>`}${r.status !== 'descartada' ? `<button class="mini danger" data-st="descartada" ${dis()}>Descartar</button>` : `<button class="mini" data-st="em teste" ${dis()}>Reabrir</button>`}</div></td></tr>`;
   }
+
+  // backtest
+  fetch('/api/config').then((r) => r.json()).then((cfg) => {
+    const sel = view.querySelector('#btSym');
+    if (!sel) return;
+    sel.innerHTML = cfg.plataformas.map((p) => `<optgroup label="${esc(p.nome)}">${p.ativos.map((a) => `<option value="${esc(a.symbol)}">${esc(a.symbol)}</option>`).join('')}</optgroup>`).join('');
+    view.querySelector('#btTf').innerHTML = cfg.timeframes.map((t) => `<option ${t === 'H1' ? 'selected' : ''}>${t}</option>`).join('');
+  }).catch(() => {});
+  view.querySelector('#btForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const out = view.querySelector('#btOut');
+    const f = e.target;
+    out.innerHTML = '<p class="muted">Rodando: o motor refaz a leitura vela a vela (alguns segundos)…</p>';
+    try {
+      const r = await call(`/api/admin/estudos/backtest?symbol=${encodeURIComponent(f.symbol.value)}&tf=${f.tf.value}`);
+      const quando = (t) => (t ? new Date(t * 1000).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—');
+      const nr = (x) => (x == null ? '—' : String(x).replace('.', ','));
+      out.innerHTML = `${r.simulado ? `<p class="warn">Dados simulados (a fonte não respondeu${r.motivo ? `: ${esc(r.motivo)}` : ''}): este resultado não tem valor, serve só para conferir a ferramenta.</p>` : ''}
+        <p class="small muted">${esc(r.symbol)} ${esc(r.tf)} · ${r.velas} velas · de ${quando(r.de)} a ${quando(r.ate)}</p>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Regra</th><th>Efeito</th><th class="num">Sinais</th><th class="num">Acerto</th><th class="num">Expectativa (R)</th><th class="num">Total (R)</th><th class="num">Rebaixamento máx. (R)</th></tr></thead><tbody>
+        ${r.regras.map((x) => `<tr><td><b>${esc(x.descricao)}</b><br><small class="muted">${esc(x.id)} · ${esc(x.status)}</small></td><td class="small">${esc(x.efeito)}</td><td class="num">${x.sinais}${x.amostraPequena && x.sinais ? '<br><small class="muted">amostra pequena</small>' : ''}</td><td class="num">${PCT(x.taxa)}</td><td class="num ${x.expectativa > 0 ? 'ok-t' : x.expectativa < 0 ? 'erro-t' : ''}">${x.filtro ? `<span title="No filtro, a expectativa é da operação que ele bloquearia: negativa é bom">${nr(x.expectativa)}</span>` : nr(x.expectativa)}</td><td class="num">${nr(x.totalR)}</td><td class="num">${nr(x.rebaixamento)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="small muted">${esc(r.aviso)} Expectativa = R médio por sinal. Rebaixamento = maior queda da soma de R. No filtro, R negativo na operação bloqueada significa que o filtro ajudou.</p>`;
+    } catch (err) {
+      out.innerHTML = `<p class="warn">O backtest não rodou: ${esc(err.message)}</p>`;
+    }
+  };
 
   // filtros
   const rerender = () => renderEstudos(view, ui);

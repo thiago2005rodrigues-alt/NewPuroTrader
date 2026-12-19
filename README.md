@@ -61,6 +61,14 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
   - a tela Ajustes também configura a Mesa.
 
+## Backtest das regras de estudo
+Em `/admin#/estudos`, o botão **Rodar backtest** escolhe um ativo e um tempo gráfico. O motor refaz a leitura a cada vela do histórico e avalia cada regra com as mesmas condições do site.
+- **Simulação:** entrada no fechamento da vela, stop de 1 ATR e alvo de 2 ATR, com até 30 velas. Stop e alvo na mesma vela contam como stop.
+- **Sobreposição:** um sinal novo da mesma regra só conta depois que o anterior resolve.
+- **Regra de filtro:** acerta quando a operação que ela bloquearia daria prejuízo.
+- **Relatório por regra:** sinais, acerto, expectativa (R médio), total de R e rebaixamento máximo, com aviso de amostra pequena.
+- **Limites:** sem custos nem slippage, e dado simulado é marcado como sem valor. Resultado passado não garante resultado futuro.
+
 ## Calendário econômico
 - Fonte pública e gratuita: a semana atual do ForexFactory em JSON (`nfs.faireconomy.media`, troque com `CALENDARIO_URL`), com cache de 1 hora. Se a fonte cair, o site usa a última cópia boa; sem nenhuma cópia, volta para os horários fixos.
 - Os eventos são filtrados pelas moedas que mexem com cada ativo (USD para quase tudo, EUR no EUR/USD, BRL na B3 e no USD/BRL). A rota é `/api/calendario?symbol=`.
@@ -126,7 +134,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 187 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 188 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Testes de navegador (CI)
