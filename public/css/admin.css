@@ -75,3 +75,4 @@ details.ops { margin-bottom: 6px; }
 details.ops > summary { list-style: none; display: inline-flex; align-items: center; }
 details.ops ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; min-width: 260px; }
 .ok-t { color: var(--up, #3ccf91); } .erro-t { color: var(--down, #f0727a); }
+.tbl-wrap:focus-visible { outline: 2px solid var(--cyan-400, #38bfd1); outline-offset: 2px; }

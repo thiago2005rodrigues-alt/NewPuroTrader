@@ -153,6 +153,17 @@ npm run demo              # força dados simulados, para testar sem chaves
 npm test                  # 198 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
+## Acessibilidade (WCAG 2.2 AA)
+O CI roda o axe-core com as regras WCAG 2.0, 2.1 e 2.2 nível A e AA em todas as telas (1440 e 390 px), na tela de acesso, nas 8 seções do admin e nos diálogos (paleta, replay). O teste falha com qualquer violação.
+- **Teclado:** tudo funciona sem mouse. Os separadores da Mesa mudam de largura pelas setas e informam o valor (`aria-valuenow`). As abas da gaveta trocam pelas setas. Esc fecha balões, diálogos e a confirmação da boleta.
+- **Leitor de tela:**
+  - balões ⓘ ligados por `aria-describedby`;
+  - toasts e prévias em regiões `aria-live`;
+  - o gráfico (canvas) tem uma descrição atualizada com ativo, preço, estrutura, viés e força do sinal;
+  - tabelas e listas que rolam recebem foco e nome.
+- **Reflow:** nada pede rolagem lateral em 320 px (WCAG 1.4.10).
+- **Contraste:** o tema escuro passa no nível AA, e há um tema de alto contraste em Ajustes.
+
 ## Desempenho (Core Web Vitals)
 Medido no Chromium da sandbox com 300 ms de latência em cada `/api` e a CPU 4 vezes mais lenta. O teste de navegador do CI confere os limites (LCP < 2,5 s, CLS < 0,1, INP < 200 ms) na Mesa, em 1440 e 390 px, e no Painel.
 

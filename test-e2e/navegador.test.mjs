@@ -240,3 +240,58 @@ test('desempenho: LCP < 2,5 s, CLS < 0,1 e INP < 200 ms na Mesa e no Painel (CPU
     await ctx.close();
   }
 });
+
+// ---------- acessibilidade WCAG 2.2 AA (axe-core) em todas as telas ----------
+const { readFileSync } = await import('node:fs');
+const AXE = readFileSync(process.env.AXE_PATH || require.resolve('axe-core/axe.min.js'), 'utf8');
+async function violacoes(p) {
+  await p.addScriptTag({ content: AXE });
+  return p.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })).violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`));
+}
+
+test('acessibilidade: nenhuma violação WCAG 2.2 AA (axe) nas telas do site, em 1440 e 390 px', async () => {
+  const telas = ['mesa', 'painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'relatorio', 'personalizar'];
+  const falhas = [];
+  for (const w of [1440, 390]) {
+    const p = await nova(ABERTO, { w, h: w > 500 ? 900 : 844 });
+    await p.goto(`http://localhost:${ABERTO}/#/mesa`);
+    await pronto(p);
+    for (const t of telas) {
+      await p.goto(`http://localhost:${ABERTO}/#/${t}`);
+      await p.waitForTimeout(t === 'noticias' ? 2000 : 900);
+      for (const v of await violacoes(p)) falhas.push(`${t}@${w}: ${v}`);
+    }
+    await p.context().close();
+  }
+  assert.deepEqual(falhas, []);
+});
+
+test('acessibilidade: acesso, admin e diálogos sem violação WCAG 2.2 AA', async () => {
+  const base = `http://localhost:${LOGIN}`;
+  const falhas = [];
+  const p = await nova(LOGIN, { w: 390, h: 844 });
+  await p.goto(base);
+  await p.waitForSelector('#authScreen:not([hidden])');
+  for (const v of await violacoes(p)) falhas.push(`acesso: ${v}`);
+  await p.goto(`${base}/admin`);
+  await p.waitForSelector('#admLoginForm');
+  await p.fill('#admLoginForm [name=nome]', 'admin');
+  await p.fill('#admLoginForm [name=senha]', 'senha-admin-teste-123');
+  await p.click('#admLoginForm button[type=submit]');
+  await p.waitForSelector('#admApp:not([hidden])');
+  for (const s of ['visao', 'acessos', 'video', 'dashboard', 'motores', 'agentes', 'auditoria', 'estudos']) {
+    await p.goto(`${base}/admin#/${s}`);
+    await p.waitForTimeout(700);
+    for (const v of await violacoes(p)) falhas.push(`admin ${s}: ${v}`);
+  }
+  const q = await nova(ABERTO);
+  await q.goto(`http://localhost:${ABERTO}/#/mesa`);
+  await pronto(q);
+  await q.keyboard.press('Control+k');
+  for (const v of await violacoes(q)) falhas.push(`paleta: ${v}`);
+  await q.keyboard.press('Escape');
+  await q.click('#replayBtn');
+  for (const v of await violacoes(q)) falhas.push(`replay: ${v}`);
+  assert.deepEqual(falhas, []);
+  for (const x of [p, q]) await x.context().close();
+});
