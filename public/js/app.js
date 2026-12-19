@@ -2,7 +2,8 @@ import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
 import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, parseDeepLink, carouselItems } from './prefs.js';
 import { api, playIntro, showAuth, maybeShowVideo } from './access.js';
-import { initTools, onSymbolChange, checkAlerts, renderDiario, decorateAssets, resumoParecer, refreshChips } from './tools.js';
+import { initTools, onSymbolChange, checkAlerts, renderDiario, decorateAssets, resumoParecer, refreshChips, getMercados, isFav, toggleFavorito, notasDiario } from './tools.js';
+import { initPalette } from './palette.js';
 import { forcaSinal, concordancia, viesFrase, rrTexto, riscoCenario, ordenarCenarios, resumoHermes, velaImportante, mudancasSessao } from './explica.js';
 import { initInfo, addInfo, refreshInfo } from './info.js';
 
@@ -59,11 +60,63 @@ function ensureTrading() {
   }
   return tradingP;
 }
-const onAnalysis = () => tradingMod?.onAnalysis();
-const onTick = (c) => tradingMod?.onTick(c);
+const onAnalysis = () => {
+  tradingMod?.onAnalysis();
+  mesaMod?.onAnalysis();
+};
+const onTick = (c) => {
+  tradingMod?.onTick(c);
+  mesaMod?.onTick(c);
+};
 const renderAll = () => tradingMod?.renderAll();
 const allTrades = () => tradingMod?.allTrades() || [];
-const TRADING_VIEWS = ['projecoes', 'conta', 'bot', 'cerebro', 'diario'];
+const TRADING_VIEWS = ['mesa', 'projecoes', 'conta', 'bot', 'cerebro', 'diario'];
+
+// ---------- Mesa (tela principal) ----------
+let mesaMod = null;
+let mesaP = null;
+function ensureMesa() {
+  if (!mesaP) {
+    mesaP = (async () => {
+      while (!tradingCtx) await new Promise((r) => setTimeout(r, 50));
+      const m = await import('./mesa.js');
+      await m.initMesa({
+        state, chart, api, addMsg, toast, switchTo, refreshInfo, ensureTrading,
+        fmtPrice: tradingCtx.fmtPrice,
+        plat, asset,
+        mercados: getMercados, isFav, toggleFav: toggleFavorito, notasDiario,
+        moduleOn: tradingCtx.moduleOn,
+        setModule,
+      });
+      mesaMod = m;
+      refreshInfo();
+      return m;
+    })();
+  }
+  return mesaP;
+}
+// liga ou desliga um módulo (conta, bot, cérebro, projeções) como o interruptor da tela dele
+function setModule(k, on) {
+  state.modules[k] = on;
+  store.setItem(`npt-mod-${k}`, on ? '1' : '0');
+  if (on) ensureTrading();
+  renderModules();
+  renderAll();
+  onAnalysis();
+}
+
+// ---------- toasts discretos no canto ----------
+function toast(texto, tipo = 'info') {
+  const box = $('toasts');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = `toast ${tipo}`;
+  el.textContent = texto;
+  box.append(el);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => el.classList.add('out'), 4200);
+  setTimeout(() => el.remove(), 4600);
+}
 // precisa da conta já? (tela aberta, bloco da conta no Painel ou algum módulo ligado)
 function needsTrading() {
   if (TRADING_VIEWS.includes(state.view)) return true;
@@ -151,6 +204,9 @@ async function init(pre) {
   applyPlatformUi();
   setupInfo();
   setupClockToggle();
+  setupTema();
+  setupPaleta();
+  setupProfile();
   window.addEventListener('hashchange', () => route(true));
   route(false);
   setPower(state.power, { initial: true });
@@ -247,14 +303,24 @@ function route(moveFocus) {
     state.tf = dl.tf;
     mudou = true;
   }
+  if (dl.t) {
+    state.jumpT = dl.t;
+    if (!mudou && state.snap) setTimeout(() => chart.jumpTo(dl.t), 50);
+  }
   if (mudou && state.booted && state.power) switchTo(state.symbol, state.tf);
+  const antes = state.view;
   state.view = view;
   document.body.dataset.view = view;
+  if (antes === 'mesa' && view !== 'mesa') mesaMod?.onLeave();
   document.querySelectorAll('.view').forEach((v) => (v.hidden = !state.power || v.dataset.view !== view));
   document.querySelectorAll('#sidenav a[data-route]').forEach((a) => (a.dataset.route === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   placeBlocks();
   closeDrawer();
-  if (view === 'personalizar') renderPersonalize();
+  if (view === 'personalizar') {
+    renderPersonalize();
+    setupMesaCfg();
+  }
+  if (view === 'mesa' && state.booted) ensureMesa().then((m) => m.onEnter());
   if (view === 'diario') ensureTrading().then(() => renderDiario(allTrades()));
   else if (TRADING_VIEWS.includes(view)) ensureTrading();
   renderAll();
@@ -280,8 +346,8 @@ function placeBlocks() {
       grid.append(el);
     }
     $('painelEmpty').hidden = visible.length > 0;
-  } else if (state.view === 'mercado') {
-    for (const slot of document.querySelectorAll('[data-view="mercado"] [data-slot]')) {
+  } else if (state.view === 'mercado' || state.view === 'mesa') {
+    for (const slot of document.querySelectorAll(`section.view[data-view="${state.view}"] [data-slot]`)) {
       if (!blockAllowed(slot.dataset.slot)) continue;
       const el = blockEl(slot.dataset.slot);
       el.classList.remove('w-larga');
@@ -456,8 +522,9 @@ function renderVoiceBtn() {
   }
 }
 
-function switchTo(symbol, tf) {
+function switchTo(symbol, tf, { jumpT = null } = {}) {
   if (!state.power) return;
+  if (jumpT) state.jumpT = jumpT;
   state.symbol = symbol;
   state.tf = tf;
   store.setItem(`npt-symbol-${state.platform}`, symbol);
@@ -484,6 +551,7 @@ function switchTo(symbol, tf) {
   document.body.classList.add('loading-data');
   setFeed('wait', 'Conectando…');
   onSymbolChange();
+  mesaMod?.onSymbolChange();
   loadNews();
   clearInterval(state.newsTimer);
   state.newsTimer = setInterval(loadNews, (state.pub?.motores?.noticias?.params?.atualizarMin || 3) * 60 * 1000);
@@ -583,7 +651,13 @@ function renderPrice() {
     const d = ((lastC.c - ref) / ref) * 100;
     $('change').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}% na vela`;
     $('change').className = `chg ${d >= 0 ? 'up' : 'down'}`;
+    $('barChg').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}%`;
+    $('barChg').className = `num ${d >= 0 ? 'up' : 'down'}`;
   }
+  $('barSym').textContent = state.symbol;
+  $('barPx').textContent = fmt(lastC.c);
+  $('barAsset').dataset.state = state.snap.status?.simulado ? 'sim' : 'live';
+  $('barAsset').title = state.snap.status?.simulado ? 'Dados simulados, sem cotação real' : `Fonte: ${state.snap.status?.fonteNome || ''}`;
 }
 
 function setFeed(kind, text, title = '') {
@@ -654,6 +728,12 @@ const LADO = { compra: 'Compra', venda: 'Venda', aguardar: 'Aguardar' };
 function renderAnalysis(a) {
   renderPrice();
   document.body.classList.remove('loading-data');
+  if (state.jumpT && state.snap?.candles?.length) {
+    const t = state.jumpT;
+    state.jumpT = null;
+    setTimeout(() => chart.jumpTo(t), 0);
+  }
+  mesaMod?.onFirstData();
   if (!a?.pronto) { $('biasLabel').textContent = a?.motivo || 'Carregando…'; return; }
   const { score, vies, fatores } = a.confluencia;
   const forca = forcaSinal(score);
@@ -853,6 +933,7 @@ async function loadNews() {
     if (!state.power || symbol !== state.symbol) return;
     const horizontes = Object.fromEntries(list);
     const termometro = consolidate(horizontes);
+    state.newsAlto = [...horizontes.aovivo.itens, ...horizontes['7d'].itens].filter((n) => n.impacto >= 70 && Date.now() - n.t < 6 * 3600e3 && !horizontes.aovivo.exemplo).sort((a, b) => b.impacto - a.impacto);
     state.news = { termometro, recentes: horizontes.aovivo.itens.length + horizontes['7d'].itens.length, contexto: horizontes['1m'].itens.length + horizontes['6m'].itens.length + horizontes['1a'].itens.length };
     refreshInfo();
     renderNews({ horizontes, termometro });
@@ -984,13 +1065,20 @@ async function boot() {
 async function start(me, pre) {
   // o casco (barra, menu e esqueletos) aparece antes de a configuração chegar
   document.body.classList.remove('gate');
-  if (me.authAtivo && (me.usuario || me.admin)) {
+  const nomePerfil = me.authAtivo && (me.usuario || me.admin) ? me.usuario?.nome || 'admin' : null;
+  $('profileInit').textContent = nomePerfil ? nomePerfil[0].toUpperCase() : '·';
+  $('profileName').textContent = nomePerfil ? `Perfil de ${nomePerfil}` : 'Perfil (modo aberto)';
+  $('profileText').textContent = nomePerfil ? `Conectado como ${nomePerfil}.` : 'Modo aberto: sem login, os dados ficam neste navegador.';
+  if (nomePerfil) {
     $('navUser').hidden = false;
-    $('navUserName').textContent = me.usuario?.nome || 'admin';
-    $('logoutBtn').onclick = async () => {
+    $('navUserName').textContent = nomePerfil;
+    const sair = async () => {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
       location.reload();
     };
+    $('logoutBtn').onclick = sair;
+    $('logoutBtn2').hidden = false;
+    $('logoutBtn2').onclick = sair;
   }
   const usuario = me.usuario?.nome || (me.admin ? 'admin' : 'local');
   const fmtPrice = (sym, v) => {
@@ -1024,7 +1112,9 @@ async function start(me, pre) {
     fmtPrice,
     moduleOn: (k) => state.power && state.modules[k] && !motorOff(k === 'projecoes' ? 'analise' : k === 'conta' ? 'risco' : k),
   };
+  tradingCtx.toast = toast;
   maybeTrading();
+  if (state.view === 'mesa') ensureMesa();
   maybeShowVideo(me.usuario?.nome).catch(() => {});
 }
 
@@ -1059,6 +1149,76 @@ function checkSessoes() {
     if (mud.length) hermes({ evento: mud.join('. ') });
   }
   state.sessoesAntes = agora;
+}
+
+// ---------- tema escuro de alto contraste ----------
+function setupTema() {
+  const on = store.getItem('npt-theme') === 'hc';
+  document.body.classList.toggle('theme-hc', on);
+  $('hcToggle').checked = on;
+  $('hcToggle').onchange = (e) => setTema(e.target.checked);
+}
+function setTema(hc) {
+  store.setItem('npt-theme', hc ? 'hc' : 'escuro');
+  document.body.classList.toggle('theme-hc', hc);
+  $('hcToggle').checked = hc;
+  toast(hc ? 'Tema de alto contraste ligado.' : 'Tema escuro padrão.', 'info');
+}
+
+// ---------- perfil na barra ----------
+function setupProfile() {
+  const b = $('profileBtn');
+  const menu = $('profileMenu');
+  const abrir = (open) => {
+    menu.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+  };
+  b.onclick = (e) => {
+    e.stopPropagation();
+    abrir(menu.hidden);
+  };
+  document.addEventListener('pointerdown', (e) => !menu.hidden && !e.target.closest('.profile') && abrir(false));
+  menu.addEventListener('keydown', (e) => e.key === 'Escape' && (abrir(false), b.focus()));
+}
+
+// ---------- paleta de comandos (Ctrl+K) ----------
+const TELAS = [['mesa', 'Mesa de operação'], ['painel', 'Painel'], ['mercado', 'Mercado'], ['noticias', 'Notícias'], ['projecoes', 'Projeções'], ['conta', 'Conta demo'], ['bot', 'Bot'], ['cerebro', 'Cérebro'], ['diario', 'Diário'], ['personalizar', 'Ajustes']];
+function setupPaleta() {
+  initPalette(() => {
+    const cmds = TELAS.map(([id, nome]) => ({ titulo: `Ir para ${nome}`, grupo: 'Tela', palavras: id, acao: () => (location.hash = `#/${id}`) }));
+    for (const p of state.cfg.plataformas) for (const a of p.ativos) cmds.push({ titulo: `Trocar para ${a.symbol}`, grupo: `${p.nome} · ${a.curto}`, palavras: `${a.nome} ${a.curto} ativo`, acao: () => (location.hash = `#/${state.view === 'mesa' || state.view === 'painel' || state.view === 'mercado' ? state.view : 'mesa'}?p=${p.id}&s=${encodeURIComponent(a.symbol)}`) });
+    for (const tf of state.cfg.timeframes) cmds.push({ titulo: `Tempo gráfico ${tf}`, grupo: 'Gráfico', palavras: 'timeframe', acao: () => switchTo(state.symbol, tf) });
+    cmds.push(
+      { titulo: 'Comprar (boleta da Mesa)', grupo: 'Operar', palavras: 'compra buy b', acao: async () => { location.hash = '#/mesa'; (await ensureMesa()).comprar(); } },
+      { titulo: 'Vender (boleta da Mesa)', grupo: 'Operar', palavras: 'venda sell s', acao: async () => { location.hash = '#/mesa'; (await ensureMesa()).vender(); } },
+      { titulo: state.modules.bot ? 'Desligar o bot automático' : 'Ligar o bot automático', grupo: 'Bot (só demo)', palavras: 'robo automatico alternar', acao: () => { setModule('bot', !state.modules.bot); if (state.modules.bot && !state.modules.conta) setModule('conta', true); toast(state.modules.bot ? 'Bot automático ligado (só demo).' : 'Bot automático desligado.', 'info'); } },
+      { titulo: state.modules.conta ? 'Desligar a conta demo' : 'Ligar a conta demo', grupo: 'Conta demo', palavras: 'demo conta', acao: () => setModule('conta', !state.modules.conta) },
+      { titulo: narrator.on ? 'Desligar a narração' : 'Ligar a narração', grupo: 'Voz', palavras: 'voz som falar', acao: () => $('voiceBtn').click() },
+      { titulo: document.body.classList.contains('theme-hc') ? 'Tema escuro padrão' : 'Tema de alto contraste', grupo: 'Aparência', palavras: 'tema contraste cor', acao: () => setTema(!document.body.classList.contains('theme-hc')) },
+      { titulo: 'Atalhos de teclado', grupo: 'Ajuda', palavras: 'teclas ajuda', acao: () => $('shortcutsDlg').showModal() },
+    );
+    return cmds;
+  });
+  $('paletteBtn').onclick = () => initPalette.abrir?.();
+}
+
+// ---------- Ajustes da Mesa (tela Personalizar) ----------
+async function setupMesaCfg() {
+  const { loadMesaCfg, saveMesaCfg } = await import('./mesa.js');
+  const f = $('mesaCfg');
+  const cfg = loadMesaCfg();
+  for (const k of ['lista', 'bot', 'gavetaAberta', 'confirmar']) f.querySelector(`[name="${k}"]`).checked = cfg[k] !== false;
+  f.querySelector('[name="graficos"]').value = String(cfg.graficos);
+  f.querySelector('[name="riscoPct"]').value = cfg.riscoPct;
+  f.onchange = () => {
+    const novo = { ...loadMesaCfg() };
+    for (const k of ['lista', 'bot', 'gavetaAberta', 'confirmar']) novo[k] = f.querySelector(`[name="${k}"]`).checked;
+    novo.graficos = Number(f.querySelector('[name="graficos"]').value);
+    novo.riscoPct = Math.max(0.1, Math.min(5, Number(f.querySelector('[name="riscoPct"]').value) || 1));
+    saveMesaCfg(novo);
+    $('persStatus').textContent = 'Ajustes da Mesa salvos.';
+    toast('Ajustes da Mesa salvos.', 'info');
+  };
 }
 
 // faixa fina das sessões: recolhida por padrão, lembra a escolha
@@ -1110,6 +1270,8 @@ function infoData() {
     regras: ativas || a?.regras?.observacoes?.length ? { ativas, obs: a?.regras?.observacoes?.length || 0 } : null,
     diario: tradingMod ? allTrades().length : 0,
     parecer: resumoParecer(),
+    boleta: mesaMod?.resumoMesa() || null,
+    semaforo: mesaMod?.semaforoAtual() || null,
     ...mods,
   };
 }
@@ -1126,6 +1288,8 @@ function setupInfo() {
   addInfo(document.querySelector('.quickbar'), 'operar', 'Operar agora');
   for (const [id, nome] of Object.entries(INFO_TELAS)) addInfo(document.querySelector(`[data-view="${id}"] .vhead`), id, nome);
   addInfo($('parecerCard'), 'parecer', 'Parecer da sua análise');
+  addInfo($('boleta').querySelector('.block-head'), 'boleta', 'Boleta');
+  addInfo($('botPanel').querySelector('.block-head'), 'painelbot', 'Painel do bot');
 }
 
 // sessão expirou ou foi bloqueada: volta para a tela de acesso

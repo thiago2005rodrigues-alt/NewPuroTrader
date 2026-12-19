@@ -106,6 +106,7 @@ const DIMS = {
   padrao: 'Padrão de vela',
   regra: 'Regra de estudo',
   veredito: 'Parecer da IA',
+  seguiuBot: 'Você e o bot',
 };
 
 export function stats(brain, { amostraMinima = 30 } = {}) {
@@ -123,6 +124,7 @@ export function stats(brain, { amostraMinima = 30 } = {}) {
   for (const r of regs) {
     for (const dim of ['symbol', 'tf', 'sessao', 'vies', 'estrutura']) add(dim, r[dim], r);
     if (r.veredito) add('veredito', r.veredito, r);
+    if (r.seguiuBot) add('seguiuBot', { seguiu: 'quando seguiu o bot', contrariou: 'quando contrariou o bot', 'sem sinal': 'bot sem sinal' }[r.seguiuBot] || r.seguiuBot, r);
     for (const p of r.padroes || []) add('padrao', p, r);
     for (const id of r.regras || []) add('regra', id, r);
   }

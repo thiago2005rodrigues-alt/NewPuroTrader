@@ -71,3 +71,7 @@
 }
 .meter-bar { height: 6px; max-width: 260px; margin-top: 6px; border-radius: 999px; background: var(--surface, #0f2a33); overflow: hidden; }
 .meter-bar i { display: block; height: 100%; background: var(--cyan-400, #38bfd1); border-radius: inherit; }
+details.ops { margin-bottom: 6px; }
+details.ops > summary { list-style: none; display: inline-flex; align-items: center; }
+details.ops ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; min-width: 260px; }
+.ok-t { color: var(--up, #3ccf91); } .erro-t { color: var(--down, #f0727a); }

@@ -11,7 +11,7 @@ Site de leitura de mercado ao vivo com IA, em três plataformas:
 WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro. O ajuste oficial do último pregão do contrato vigente (brapi `/api/v2/futures/quote`) aparece como informação extra.
 O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 
-- Menu lateral recolhível (gaveta no celular) com Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA, Diário e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
+- Menu lateral recolhível (gaveta no celular) com Mesa, Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA, Diário e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
 - Botão de liga/desliga do dashboard: desligado, para gráfico, notícias, voz, bot e cérebro, e lembra a escolha.
 - Painel personalizável: mostrar/ocultar blocos, ordem, largura e predefinições (Completo, Foco no gráfico, Notícias, Mínimo).
 - Gráfico de velas ao vivo com médias, zonas de suporte e resistência, pivôs e RSI; leitura de estrutura, padrões, rompimentos e sessões.
@@ -36,6 +36,30 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - rastreia o cenário favorecido como projeção virtual;
   - só sugere com amostra mínima e nunca aplica nada sozinho.
 - Os desfechos alimentam a estatística das regras em `/admin#/estudos`. Dado simulado não abre, não fecha e não conta resultado.
+
+## Mesa de operação (tela inicial, `#/mesa`)
+- **Três colunas redimensionáveis** (arraste ou setas no separador, fica salvo): lista de ativos com preço, variação, aberto/fechado, favoritos e busca; gráfico grande; boleta e painel do bot. Embaixo do gráfico, uma gaveta recolhível com Posições, Ordens pendentes, Histórico, Diário, Log do bot e Pareceres. Abaixo de 1100 px vira uma coluna, com Comprar e Vender fixos no rodapé.
+- **Boleta ligada ao gráfico:**
+  - Comprar e Vender, tipo a mercado, limite ou stop, e lote pelo risco % com a especificação da plataforma.
+  - Stop e alvo podem ser digitados ou arrastados no gráfico, e os dois ficam sincronizados.
+  - Prévia do risco em moeda e em R, do ganho no alvo e da força do sinal, e confirmação curta antes de enviar.
+  - "Usar cenário do bot", "Pedir parecer" e atalhos **B** (compra), **S** (venda) e **Esc** (cancela).
+- **Painel do bot:**
+  - semáforo "Operar agora: sim, esperar ou não operar" com o motivo;
+  - viés, força do sinal, risco, cenário favorecido com gatilho e invalidação;
+  - regras de estudo que disparam, com link para a fonte em `/admin#/estudos`, e horários de alto impacto;
+  - bot automático, só na demo, com a última decisão.
+- **Toda ordem guarda o que o bot dizia** (viés, força, cenário, parecer) e se você **seguiu ou contrariou** o bot. Cérebro, Histórico e Estudos comparam os dois casos.
+- **No gráfico:**
+  - posições e ordens com stop e alvo arrastáveis e o P&L ao vivo na linha;
+  - Zero a zero e Fechar direto na linha;
+  - marcas de entrada e saída nas velas;
+  - 1, 2 ou 4 gráficos com ativos ou tempos diferentes.
+- **Estudos ligados à Mesa:** cada regra mostra as operações em que disparou, com o desfecho. "Ver no gráfico" abre a Mesa na vela exata (`#/mesa?s=...&tf=...&t=...`).
+- **Em todo o site:**
+  - barra superior com plataforma, ativo atual e preço, comandos, liga/desliga, voz e perfil;
+  - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
+  - a tela Ajustes também configura a Mesa.
 
 ## Clareza, voz e análise própria
 - **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/explica.js`.
@@ -97,7 +121,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 178 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 186 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Publicar na Vercel

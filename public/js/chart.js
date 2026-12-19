@@ -34,12 +34,22 @@ export class CandleChart {
     this.onPlanoChange = null;
     this.onToolEnd = null;
     let dragLine = null;
+    let dragProj = null; // { item, campo } linha de posição/ordem sendo arrastada (Mesa)
+    this.onProjDrag = null;
+    this.onDraw = null;
+    this.marks = [];
+    this.projHits = [];
     let drag = null;
     const pos = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     canvas.addEventListener('mousedown', (e) => {
+      const ph = this.projHit(pos(e).y);
+      if (ph) {
+        dragProj = ph;
+        return;
+      }
       const hit = this.planoHit(pos(e).y);
       if (hit) {
         dragLine = hit;
@@ -64,6 +74,12 @@ export class CandleChart {
     });
     window.addEventListener('mouseup', (e) => {
       drag = null;
+      if (dragProj) {
+        const d = dragProj;
+        dragProj = null;
+        if (d.novo != null && d.novo !== d.item[d.campo]) this.onProjDrag?.(d.item, d.campo, d.novo);
+        this.draw();
+      }
       if (dragLine) {
         dragLine = null;
         this.onPlanoChange?.(this.plano, { fim: true });
@@ -79,13 +95,17 @@ export class CandleChart {
     });
     canvas.addEventListener('mousemove', (e) => {
       this.mouse = pos(e);
-      if (dragLine) {
+      if (dragProj) {
+        const pt = this.toData(this.mouse);
+        if (pt) dragProj.novo = pt.preco;
+      } else if (dragLine) {
         const pt = this.toData(this.mouse);
         if (pt) {
           this.plano = { ...this.plano, [dragLine]: pt.preco };
           this.onPlanoChange?.(this.plano, { fim: false });
         }
-      } else if (!this.tool) this.cv.style.cursor = this.planoHit(this.mouse.y) ? 'ns-resize' : '';
+      } else if (!this.tool) this.cv.style.cursor = this.planoHit(this.mouse.y) || this.projHit(this.mouse.y) ? 'ns-resize' : '';
+      this._dragProj = dragProj;
       if (drag) {
         const per = this.plotW / this.visible;
         this.offset = Math.max(0, Math.min(this.candles.length - 30, drag.off + Math.round((e.clientX - drag.x) / per)));
@@ -141,6 +161,23 @@ export class CandleChart {
     if (p.alvo != null) this.onToolEnd?.('analise');
     this.draw();
   }
+  projHit(yPx) {
+    if (yPx == null) return null;
+    let best = null;
+    for (const h of this.projHits) {
+      const d = Math.abs(h.y - yPx);
+      if (d <= 6 && (!best || d < best.d)) best = { ...h, d };
+    }
+    return best ? { item: best.item, campo: best.campo } : null;
+  }
+  // centraliza a vela do horário t e marca com uma faixa (usado pelo "Ver no gráfico" dos Estudos)
+  jumpTo(t) {
+    if (!this.candles.length || !t) return;
+    const i = Math.round(this.indexOf(t));
+    this.offset = Math.max(0, Math.min(this.candles.length - 30, this.candles.length - 1 - i - Math.floor(this.visible / 2)));
+    this.highlightT = t;
+    this.draw();
+  }
   setPlano(p) {
     this.plano = p;
     this.draw();
@@ -176,10 +213,11 @@ export class CandleChart {
       ctx.stroke();
       const txt = `${rotulo} ${f(v)}`;
       const w = ctx.measureText(txt).width + 14;
+      const lx = Math.max(4, this.plotW - (this.gap || 0) - w - 8); // perto do eixo, longe do HUD
       ctx.fillStyle = cor;
-      ctx.fillRect(x0 - w - 6, y(v) - 9, w, 18);
+      ctx.fillRect(lx, y(v) - 9, w, 18);
       ctx.fillStyle = '#05141a';
-      ctx.fillText(txt, x0 - w + 1, y(v));
+      ctx.fillText(txt, lx + 7, y(v));
       // alça de arrastar
       ctx.fillRect(x0 - 4, y(v) - 4, 8, 8);
       ctx.strokeStyle = '#05141a';
@@ -362,6 +400,42 @@ export class CandleChart {
     ctx.font = this.font;
   }
 
+  // marcas de entrada (triângulo) e saída (círculo verde ou vermelho) nas velas das operações
+  drawMarks({ ctx, x, y, start, end, per, mainH }) {
+    const c = this.candles;
+    if (this.highlightT) {
+      const i = Math.round(this.indexOf(this.highlightT));
+      if (i >= start && i < end) {
+        ctx.fillStyle = 'rgba(166,230,238,.10)';
+        ctx.fillRect(x(i) - per / 2, 0, per, mainH);
+      }
+    }
+    for (const m of this.marks || []) {
+      if (!m.t) continue;
+      const i = Math.round(this.indexOf(m.t));
+      if (i < start || i >= end || c[i] == null) continue;
+      const px = x(i);
+      const py = y(m.preco);
+      if (m.tipo === 'entrada') {
+        const up = m.lado === 'compra';
+        ctx.fillStyle = up ? '#3ccf91' : '#f0727a';
+        ctx.beginPath();
+        const yy = up ? y(c[i].l) + 10 : y(c[i].h) - 10;
+        ctx.moveTo(px, up ? yy - 6 : yy + 6);
+        ctx.lineTo(px - 5, up ? yy + 3 : yy - 3);
+        ctx.lineTo(px + 5, up ? yy + 3 : yy - 3);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = '#05141a';
+        ctx.fillStyle = m.ok ? '#3ccf91' : '#f0727a';
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
   setProjections(list) {
     this.projections = list || [];
     this.draw();
@@ -375,7 +449,14 @@ export class CandleChart {
       return i < 0 ? this.candles.length - 1 : i;
     };
     const right = this.plotW;
-    for (const p of this.projections) {
+    this.projHits = [];
+    for (const p0 of this.projections) {
+      const dp = this._dragProj;
+      const p = dp && dp.item === p0 && dp.novo != null ? { ...p0, [dp.campo]: dp.novo } : p0;
+      if (p.arrastavel) {
+        const campos = p.tipo === 'ordem' ? ['entrada', 'stop', 'alvo'] : ['stop', 'alvo'];
+        for (const c of campos) if (p[c] != null) this.projHits.push({ item: p0, campo: c, y: y(p[c]) });
+      }
       const i0 = idxAt(p.t0);
       if (i0 == null || i0 >= end) continue;
       const x0 = i0 < start ? 0 : x(i0) - per / 2;
@@ -409,13 +490,26 @@ export class CandleChart {
       line(p.alvo, '#3ccf91', dash);
       ctx.setLineDash([]);
       ctx.lineWidth = 1;
+      if (p.arrastavel) {
+        // etiquetas de preço nas linhas arrastáveis (stop e alvo à direita)
+        ctx.font = this.font;
+        for (const [c, cor, nome] of [['stop', '#f0727a', 'Stop'], ['alvo', '#3ccf91', 'Alvo']]) {
+          if (p[c] == null || p[c] < lo || p[c] > hi) continue;
+          const txt = `${nome} ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: this.decimals, maximumFractionDigits: this.decimals }).format(p[c])}`;
+          const w = ctx.measureText(txt).width + 10;
+          ctx.fillStyle = cor;
+          ctx.fillRect(right - w - 4, y(p[c]) - 8, w, 16);
+          ctx.fillStyle = '#05141a';
+          ctx.fillText(txt, right - w + 1, y(p[c]));
+        }
+      }
       if (p.rotulo) {
         const ty = Math.max(12, Math.min(this.H - 30, y(p.entrada) - 8));
         ctx.font = this.font;
         const w = ctx.measureText(p.rotulo).width + 10;
         ctx.fillStyle = 'rgba(5,20,26,.85)';
         ctx.fillRect(x0 + 4, ty - 8, w, 16);
-        ctx.fillStyle = p.tracejada ? '#a3b5bb' : p.estado === 'stop' ? '#f0727a' : p.estado === 'alvo' ? '#3ccf91' : '#e2ecef';
+        ctx.fillStyle = p.pnl != null ? (p.pnl >= 0 ? '#3ccf91' : '#f0727a') : p.tracejada ? '#a3b5bb' : p.estado === 'stop' ? '#f0727a' : p.estado === 'alvo' ? '#3ccf91' : '#e2ecef';
         ctx.fillText(p.rotulo, x0 + 9, ty);
       }
     }
@@ -550,6 +644,7 @@ export class CandleChart {
 
     this.drawTools({ ctx, x, y });
     this.drawPlano({ ctx, y });
+    this.drawMarks({ ctx, x, y, start, end, per, mainH });
 
     // linha do último preço
     const lastC = this.candles.at(-1);
@@ -583,6 +678,9 @@ export class CandleChart {
 
     // eixo do tempo (horário de Brasília): rótulos em horários redondos e, quando o dia muda, a data em destaque
     this.drawTimeAxis({ ctx, start, end, per, x, H });
+
+    this.yOf = y;
+    this.onDraw?.({ y, plotW: this.plotW, lo, hi, mainH });
 
     // mira
     if (this.mouse && this.mouse.y < mainH && this.mouse.x < this.plotW) {

@@ -1,7 +1,7 @@
 // Parecer sobre a análise do próprio usuário (entrada, stop e alvo marcados no gráfico).
 // Aplica as regras do motor e devolve veredito (Boa, Arriscada ou Ruim) com motivos objetivos (✓ a favor, ✗ contra).
 // É avaliação das regras do motor, não recomendação.
-import { riscoCenario, rrTexto, fmtNum, forcaSinal, LADO_VIES } from '../../public/js/explica.js';
+import { riscoCenario, rrTexto, fmtNum, forcaSinal, LADO_VIES, proximosEventos } from '../../public/js/explica.js';
 import { liquidity } from './mercados.js';
 
 const NOMES_SESSAO = { asia: 'Ásia', londres: 'Londres', novayork: 'Nova York', b3futuros: 'B3 WIN/WDO', b3acoes: 'B3 ações' };
@@ -15,31 +15,7 @@ export function validarPlano(p) {
   return null;
 }
 
-// Horários fixos de alto impacto nas próximas `horas` (não é um calendário econômico: são as janelas habituais).
-export function proximosEventos(date = new Date(), { horas = 3, classe = 'fx' } = {}) {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const fmtSp = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const parts = (f, d) => {
-    const o = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
-    return { dia: o.weekday, min: (Number(o.hour) % 24) * 60 + Number(o.minute) };
-  };
-  const JANELAS = [
-    { f: fmt, min: 8 * 60 + 30, texto: 'janela habitual de dados dos EUA (08:30 de Nova York: CPI, payroll, varejo)', classes: ['fx', 'index', 'crypto', 'b3futuro', 'b3indice', 'b3acao'] },
-    { f: fmt, min: 9 * 60 + 30, texto: 'abertura do pregão de Nova York', classes: ['fx', 'index', 'crypto'] },
-    { f: fmtSp, min: 10 * 60, texto: 'abertura do pregão de ações da B3', classes: ['b3acao', 'b3indice', 'b3futuro'] },
-  ];
-  const out = [];
-  for (let m = 0; m <= horas * 60; m += 5) {
-    const d = new Date(date.getTime() + m * 60e3);
-    for (const j of JANELAS) {
-      if (!j.classes.includes(classe)) continue;
-      const p = parts(j.f, d);
-      if (['Sat', 'Sun'].includes(p.dia)) continue;
-      if (p.min >= j.min && p.min < j.min + 5 && !out.some((e) => e.texto === j.texto)) out.push({ texto: j.texto, emMin: m });
-    }
-  }
-  return out;
-}
+export { proximosEventos };
 
 const dentro = (v, z, tol) => v >= z.lo - tol && v <= z.hi + tol;
 

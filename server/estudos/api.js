@@ -38,7 +38,7 @@ export async function handleEstudosApi(route, req, body) {
     const regras = b.regras.map((r) => {
       const s = stats.regras[r.id] || { disparos: 0, acertos: 0, erros: 0, porDia: {}, porOrigem: {} };
       const t = taxa(s);
-      return { ...r, stats: { disparos: s.disparos, acertos: s.acertos, erros: s.erros, porOrigem: s.porOrigem, porDia: s.porDia, amostra: t.amostra, taxa: t.taxa } };
+      return { ...r, stats: { disparos: s.disparos, acertos: s.acertos, erros: s.erros, porOrigem: s.porOrigem, porDia: s.porDia, porBot: s.porBot || null, operacoes: s.operacoes || [], amostra: t.amostra, taxa: t.taxa } };
     });
     return { fontes: b.fontes, regras, origem: bibliotecaOrigem(), config: cfg, esquema: { versao: VERSAO, campos: CAMPOS, operadores: Object.keys(OPERADORES), categorias: CATEGORIAS, tipos: TIPOS_FONTE, paises: PAISES } };
   }

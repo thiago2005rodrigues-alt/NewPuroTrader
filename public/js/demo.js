@@ -144,6 +144,33 @@ export function partialClose(acc, id, fracao, preco, t, passo = 0.01) {
   return p;
 }
 
+// Move stop e/ou alvo de uma posição aberta (arrastando a linha no gráfico ou digitando na boleta)
+export function moverNiveis(acc, id, { stop, alvo } = {}) {
+  const p = acc.posicoes.find((x) => x.id === id);
+  if (!p) throw new Error('Posição não encontrada.');
+  const d = dirOf(p.lado);
+  const novoStop = stop ?? p.stop;
+  const novoAlvo = alvo === undefined ? p.alvo : alvo;
+  if (!(novoStop > 0)) throw new Error('Toda operação precisa de stop.');
+  if (novoAlvo != null && (novoAlvo - p.entrada) * d <= 0) throw new Error(`O alvo precisa ficar ${d > 0 ? 'acima' : 'abaixo'} da entrada.`);
+  if (novoAlvo != null && (novoAlvo - novoStop) * d <= 0) throw new Error('O stop precisa ficar do outro lado do alvo.');
+  p.stop = novoStop;
+  p.alvo = novoAlvo;
+  acc.atualizado = Date.now();
+  return p;
+}
+
+// Move preço, stop ou alvo de uma ordem pendente
+export function moverOrdem(acc, id, { preco, stop, alvo } = {}) {
+  const o = acc.ordens.find((x) => x.id === id);
+  if (!o) throw new Error('Ordem não encontrada.');
+  const n = { preco: preco ?? o.preco, stop: stop ?? o.stop, alvo: alvo === undefined ? o.alvo : alvo };
+  validarNiveis(o.lado, n.preco, n.stop, n.alvo);
+  Object.assign(o, n);
+  acc.atualizado = Date.now();
+  return o;
+}
+
 export function breakeven(acc, id) {
   const p = acc.posicoes.find((x) => x.id === id);
   if (!p) throw new Error('Posição não encontrada.');

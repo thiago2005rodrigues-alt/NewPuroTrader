@@ -57,11 +57,13 @@ function setupFavs() {
   };
   renderFavs();
 }
+// favorito abre na tela de gráfico atual (Painel, Mercado ou Mesa); nas outras, na Mesa
+const telaGrafico = () => (['painel', 'mercado', 'mesa'].includes(C?.state?.view) ? C.state.view : 'mesa');
 export function renderFavs() {
   if (!C) return;
   const st = C.state;
   $('favBar').innerHTML = T.favs.length
-    ? T.favs.map((f, i) => `<a class="fav-chip" href="${esc(deepLink({ p: f.p, s: f.s, tf: f.tf }))}" ${f.p === st.platform && f.s === st.symbol && f.tf === st.tf ? 'aria-current="true"' : ''}><kbd>${i + 1}</kbd><span translate="no">${esc(f.s)}</span><small>${esc(f.tf)}</small></a>`).join('')
+    ? T.favs.map((f, i) => `<a class="fav-chip" href="${esc(deepLink({ p: f.p, s: f.s, tf: f.tf, view: telaGrafico() }))}" ${f.p === st.platform && f.s === st.symbol && f.tf === st.tf ? 'aria-current="true"' : ''}><kbd>${i + 1}</kbd><span translate="no">${esc(f.s)}</span><small>${esc(f.tf)}</small></a>`).join('')
     : '<span class="muted small">Sem favoritos. Use Favoritar para fixar o ativo e o tempo gráfico atuais.</span>';
   const fav = T.favs.some((f) => f.p === st.platform && f.s === st.symbol && f.tf === st.tf);
   $('favToggle').setAttribute('aria-pressed', String(fav));
@@ -78,7 +80,7 @@ function setupShortcuts() {
     if (document.querySelector('dialog[open]') && e.key !== 'Escape') return;
     const k = e.key;
     if (/^[1-9]$/.test(k) && T.favs[+k - 1]) {
-      location.hash = deepLink(T.favs[+k - 1]);
+      location.hash = deepLink({ ...T.favs[+k - 1], view: telaGrafico() });
       e.preventDefault();
     } else if (k === '?') {
       $('shortcutsDlg').showModal();
@@ -105,6 +107,15 @@ async function refreshMarkets() {
   decorateAssets();
 }
 export const refreshChips = () => refreshMarkets();
+export const getMercados = () => T.mercados;
+export const isFav = (p, s) => T.favs.some((f) => f.p === p && f.s === s);
+export function toggleFavorito(p, s, tf) {
+  const ja = T.favs.find((f) => f.p === p && f.s === s);
+  T.favs = ja ? T.favs.filter((f) => f !== ja) : toggleFav(T.favs, { p, s, tf });
+  save('favoritos', T.favs);
+  renderFavs();
+}
+export const notasDiario = () => T.diario?.notas || {};
 export function decorateAssets() {
   if (!T.mercados) return;
   const plat = C.state.platform;
@@ -142,7 +153,7 @@ function openNowDialog() {
     : '<li class="muted">Nada aberto agora. Cripto abre 24 horas.</li>';
   list.querySelectorAll('button').forEach((b) => (b.onclick = () => {
     $('openNowDlg').close();
-    location.hash = deepLink({ p: b.dataset.p, s: b.dataset.s, tf: C.state.tf });
+    location.hash = deepLink({ p: b.dataset.p, s: b.dataset.s, tf: C.state.tf, view: telaGrafico() });
   }));
   $('openNowDlg').showModal();
 }
@@ -163,7 +174,8 @@ function setTool(tool) {
   const next = C.chart.tool === tool ? null : tool;
   C.chart.setTool(next);
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === next)));
-  if (next === 'analise') abrirAnalise();
+  // na Mesa, "Minha análise" marca os níveis da boleta (o parecer sai pela própria boleta)
+  if (next === 'analise' && C.state.view !== 'mesa') abrirAnalise();
 }
 function setupChartTools() {
   document.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
