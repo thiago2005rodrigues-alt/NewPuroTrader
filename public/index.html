@@ -8,6 +8,8 @@
   <title>newpurotrader · leitura de mercado ao vivo com IA</title>
   <meta name="description" content="Gráfico ao vivo, cenários com stop e alvo, narração por voz e notícias com impacto para MT5, B3 e cripto." />
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
@@ -109,6 +111,7 @@
         <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta demo</span></a></li>
         <li><a href="#/bot" data-route="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Bot</span></a></li>
         <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro IA</span></a></li>
+        <li><a href="#/diario" data-route="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h7M9 12h7"/></svg><span>Diário</span></a></li>
         <li><a href="#/personalizar" data-route="personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Personalizar</span></a></li>
       </ul>
       <div id="navUser" class="nav-user" hidden>
@@ -121,6 +124,16 @@
 
     <main id="main" tabindex="-1">
       <!-- seletor de ativo e tempo gráfico (Painel, Mercado, Notícias, Projeções) -->
+      <div class="quickbar" aria-label="Operar agora">
+        <span class="qb-label">Operar agora</span>
+        <div id="favBar" class="favs" role="group" aria-label="Favoritos (atalhos 1 a 9)"></div>
+        <button id="favToggle" class="chip-btn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+          <span>Favoritar</span>
+        </button>
+        <button id="openNowBtn" class="chip-btn" type="button" aria-haspopup="dialog">Mercado aberto agora</button>
+        <button id="shortcutsBtn" class="chip-btn" type="button" aria-haspopup="dialog" aria-label="Atalhos de teclado (tecla ?)">?</button>
+      </div>
       <div class="toolbar">
         <nav id="assets" class="assets" aria-label="Ativos"></nav>
         <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"></div>
@@ -188,17 +201,48 @@
         <div id="cerebroView"></div>
       </section>
 
+      <section class="view" data-view="diario" aria-labelledby="t-diario" hidden>
+        <header class="vhead">
+          <div><h1 id="t-diario">Diário de operações</h1><p>Anote o que pensou em cada operação da conta demo e marque com etiquetas (ex.: pressa, plano seguido, notícia). O relatório da semana junta tudo.</p></div>
+        </header>
+        <div id="diarioView"></div>
+      </section>
+
       <section class="view" data-view="personalizar" aria-labelledby="t-pers" hidden>
         <header class="vhead">
           <div><h1 id="t-pers">Personalizar o Painel</h1><p>Escolha os blocos, a ordem e a largura. Fica salvo neste navegador.</p></div>
           <button id="resetLayout" class="btn btn-ghost" type="button">Restaurar padrão</button>
         </header>
         <div class="presets" role="group" aria-label="Predefinições"></div>
+        <label class="tg big-font"><input id="fontToggle" type="checkbox" /> Texto maior em todo o site</label>
         <ol id="blockList" class="blist"></ol>
         <p id="persStatus" class="sr-only" role="status"></p>
       </section>
     </main>
   </div>
+
+  <dialog id="shortcutsDlg" class="dlg" aria-labelledby="shTitle">
+    <h2 id="shTitle">Atalhos de teclado</h2>
+    <dl class="keys">
+      <div><dt><kbd>1</kbd> a <kbd>9</kbd></dt><dd>Abrir o favorito da barra Operar agora</dd></div>
+      <div><dt><kbd>P</kbd></dt><dd>Painel</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>Mercado (gráfico grande)</dd></div>
+      <div><dt><kbd>N</kbd></dt><dd>Notícias</dd></div>
+      <div><dt><kbd>F</kbd></dt><dd>Gráfico em tela cheia</dd></div>
+      <div><dt><kbd>H</kbd> <kbd>T</kbd> <kbd>R</kbd> <kbd>U</kbd></dt><dd>Linha, tendência, retângulo e régua</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Sai da ferramenta de desenho ou fecha esta janela</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>Mostra esta lista</dd></div>
+    </dl>
+    <p class="muted small">Os atalhos não funcionam enquanto você digita num campo.</p>
+    <form method="dialog"><button class="btn">Fechar</button></form>
+  </dialog>
+
+  <dialog id="openNowDlg" class="dlg" aria-labelledby="onTitle">
+    <h2 id="onTitle">Mercado aberto agora</h2>
+    <p class="muted small">Horário de Brasília. Em destaque, o que tem mais liquidez neste momento.</p>
+    <ul id="openNowList" class="open-list"></ul>
+    <form method="dialog"><button class="btn">Fechar</button></form>
+  </dialog>
 
   <!-- Blocos do Painel. Ficam aqui até serem colocados na tela ativa. -->
   <div id="blockStore" hidden>
@@ -208,6 +252,25 @@
     </section>
 
     <section class="block stage" data-block="grafico" aria-labelledby="symName">
+      <div class="chart-tools" role="toolbar" aria-label="Ferramentas do gráfico">
+        <div class="seg" role="group" aria-label="Desenhar">
+          <button type="button" data-tool="hline" aria-pressed="false" title="Linha horizontal (H)">Linha</button>
+          <button type="button" data-tool="trend" aria-pressed="false" title="Linha de tendência (T)">Tendência</button>
+          <button type="button" data-tool="rect" aria-pressed="false" title="Retângulo (R)">Retângulo</button>
+          <button type="button" data-tool="ruler" aria-pressed="false" title="Régua (U)">Régua</button>
+        </div>
+        <button type="button" id="clearDraw" class="chip-btn">Limpar desenhos</button>
+        <form id="alertForm" class="alert-form">
+          <label for="alertPrice" class="sr-only">Preço do alerta</label>
+          <input id="alertPrice" type="number" step="any" inputmode="decimal" placeholder="Alerta em…" />
+          <button class="chip-btn" type="submit">Criar alerta</button>
+        </form>
+        <span class="spacer"></span>
+        <span id="mtfChip" class="mtf" role="status"></span>
+        <button type="button" id="pngBtn" class="chip-btn" title="Salvar o gráfico como imagem">PNG</button>
+        <button type="button" id="fsBtn" class="chip-btn" title="Tela cheia (F)" aria-pressed="false">Tela cheia</button>
+      </div>
+      <div id="alertList" class="alert-list" aria-live="polite"></div>
       <div class="hud">
         <span id="hudFeed" class="live hud-feed" data-state="wait"><span class="dot" aria-hidden="true"></span><span>Conectando…</span></span>
         <h2 id="symName">Carregando…</h2>
@@ -224,6 +287,7 @@
         <div class="legend" aria-hidden="true"><span class="e20">Média 20</span><span class="e50">Média 50</span><span class="z">Zona</span></div>
       </div>
       <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
+      <p id="ohlc" class="ohlc num" aria-live="off"></p>
     </section>
 
     <section class="block" data-block="leitura" aria-labelledby="readTitle">

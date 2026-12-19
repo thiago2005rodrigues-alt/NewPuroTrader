@@ -11,7 +11,7 @@ Site de leitura de mercado ao vivo com IA, em três plataformas:
 WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro. O ajuste oficial do último pregão do contrato vigente (brapi `/api/v2/futures/quote`) aparece como informação extra.
 O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 
-- Menu lateral recolhível (gaveta no celular) com Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
+- Menu lateral recolhível (gaveta no celular) com Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA, Diário e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
 - Botão de liga/desliga do dashboard: desligado, para gráfico, notícias, voz, bot e cérebro, e lembra a escolha.
 - Painel personalizável: mostrar/ocultar blocos, ordem, largura e predefinições (Completo, Foco no gráfico, Notícias, Mínimo).
 - Gráfico de velas ao vivo com médias, zonas de suporte e resistência, pivôs e RSI; leitura de estrutura, padrões, rompimentos e sessões.
@@ -20,7 +20,6 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - Notícias: dois carrosséis com imagem no Painel (recentes para a esquerda, contexto para a direita) e a tela Notícias com 6 quadros (ao vivo, 7 dias, 1 mês, 6 meses, 1 ano e termômetro).
 - Calculadora de lote por plataforma: lote de CFD, contratos de WIN (R$ 0,20/ponto) e WDO (R$ 10/ponto), ações em lote de 100 + fracionário, frações de cripto.
 - Agentes e skills do Kiro em `.kiro/`, memória de mercado em `.kiro/steering/memoria-mercado.md`, visual em `.kiro/skills/design-newpurotrader/SKILL.md`.
-- Projeções, Conta demo, Bot e Cérebro IA já têm tela e botão liga/desliga; a lógica chega na próxima etapa.
 
 ## Conta demo, projeções, bot e cérebro (só simulação)
 - **Conta demo:** local, sincronizada com o servidor quando há login. Saldo inicial de US$ 10.000, ou R$ 50.000 na B3.
@@ -37,6 +36,16 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - rastreia o cenário favorecido como projeção virtual;
   - só sugere com amostra mínima e nunca aplica nada sozinho.
 - Os desfechos alimentam a estatística das regras em `/admin#/estudos`. Dado simulado não abre, não fecha e não conta resultado.
+
+## Mercado direto e ferramentas
+- **Operar agora:** barra de favoritos (estrela no ativo) com atalhos de teclado **1 a 9** e link direto, por exemplo `#/mercado?p=b3&s=WDO&tf=M5`.
+- Cada ativo mostra **aberto ou fechado**, a sessão atual e quanto falta para abrir ou fechar. O botão **Mercado aberto agora** lista o que está aberto e destaca o ativo com mais liquidez no momento (`/api/mercados`).
+- O site lembra o último ativo e o tempo gráfico de cada plataforma.
+- Gráfico: OHLC e variação no cursor; linha horizontal, linha de tendência e retângulo salvos por ativo; régua; tela cheia; exportar PNG; viés do H1 (ou D1) ao lado do tempo gráfico atual.
+- **Alertas de preço** com som e notificação do navegador (só depois de você permitir). Funcionam com a página aberta.
+- **Diário:** nota e tags em cada operação da conta demo e relatório semanal (resultado, acerto, R médio, por tag e por ativo).
+- **PWA:** dá para instalar o site. O service worker guarda só o casco (HTML, CSS, JS, ícones), nunca dados de mercado, `/api` ou `/admin`.
+- Tema de fonte maior e tela de atalhos (tecla **?**). `/api/health` informa se o servidor está de pé.
 
 ## Estudos (regras com fonte)
 - `biblioteca/fontes.json` e `biblioteca/regras.json` (esquema versionado, validado em `server/estudos/schema.js`).
@@ -67,7 +76,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 140 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
+npm test                  # 151 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas e API)
 ```
 
 ## Publicar na Vercel
@@ -113,12 +122,16 @@ server/
   engine/analysis.js    estrutura, SNR, velas, rompimentos, cenários, narração
   engine/sessions.js    sessões e horários (horário de verão automático)
   engine/risk.js        lote por risco
+  engine/mercados.js    aberto/fechado, contagem regressiva e liquidez por ativo
   news/providers.js     Google Notícias, Finnhub, Alpha Vantage, GDELT por horizonte
   news/ogimage.js       imagem de capa das notícias com proteção contra SSRF
   news/impact.js        pontuação de impacto e direção por ativo
   llm.js                chat (Claude ou regras)
 public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz, carrosséis)
-  js/prefs.js           layout do Painel, rotas e carrossel (testável sem navegador)
+  js/prefs.js           layout do Painel, rotas, link direto e favoritos (testável sem navegador)
+  js/tools.js           Operar agora, ferramentas do gráfico, alertas e Diário
+  js/journal.js         notas, tags e relatório semanal do Diário
+  sw.js                 service worker (só o casco do site)
 test/                   testes do motor
 .kiro/agents/           10 agentes
 .kiro/skills/           23 skills
