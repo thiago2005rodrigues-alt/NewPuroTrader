@@ -11,6 +11,7 @@ import { snapshotMetrics } from './metrics.js';
 import { spDate } from './engine/sessions.js';
 import { brapiConfigured } from './feeds/b3.js';
 import { KEYS } from './config.js';
+import { ttsConfigurado, usoHoje } from './tts.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -294,12 +295,13 @@ export async function handleAuthApi(route, req, res, url, body) {
         dados: 'Twelve Data (MT5), Binance (cripto e BTC), brapi.dev → Yahoo Finance (B3), simulado quando todas falham',
         noticias: 'brapi.dev e Google Notícias (B3), Finnhub, Alpha Vantage e GDELT',
         analise: 'motor local (estrutura, zonas, velas, rompimentos, RSI)',
-        voz: 'síntese de voz do navegador',
+        voz: ttsConfigurado() ? 'ElevenLabs nos resumos importantes (fallback: voz do navegador)' : 'voz do navegador (ElevenLabs não configurada: faltam ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID)',
         risco: 'calculadora local por plataforma',
         bot: 'conta demo (nenhuma ordem real)',
         cerebro: 'estatística do histórico da conta demo e dos cenários rastreados',
       },
-      chaves: { twelvedata: Boolean(KEYS.twelvedata), finnhub: Boolean(KEYS.finnhub), alphavantage: Boolean(KEYS.alphavantage), brapi: brapiConfigured(), anthropic: Boolean(KEYS.anthropic) },
+      voz: { configurada: ttsConfigurado(), uso: await usoHoje(), limite: cfg.motores.voz.params.limiteDiario, modelo: cfg.motores.voz.params.modelo },
+      chaves: { elevenlabs: ttsConfigurado(), twelvedata: Boolean(KEYS.twelvedata), finnhub: Boolean(KEYS.finnhub), alphavantage: Boolean(KEYS.alphavantage), brapi: brapiConfigured(), anthropic: Boolean(KEYS.anthropic) },
     };
   }
 

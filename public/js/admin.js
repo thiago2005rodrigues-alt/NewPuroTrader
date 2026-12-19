@@ -313,11 +313,22 @@ const MOTORES = {
   dados: ['Dados de mercado', []],
   noticias: ['Notícias', [['atualizarMin', 'Atualizar a cada (min)', 1, 60]]],
   analise: ['Análise (leitura e cenários)', [['minVelas', 'Mínimo de velas', 60, 400]]],
-  voz: ['Voz (narração)', []],
+  voz: ['Voz (narração)', [['limiteDiario', 'Limite diário da ElevenLabs (caracteres)', 0, 2000000]]],
   risco: ['Risco (calculadora)', [['riscoMaxPct', 'Risco máximo por operação (%)', 0.5, 5]]],
   bot: ['Bot (só conta demo)', []],
   cerebro: ['Cérebro (estatística do histórico)', [['amostraMinima', 'Amostra mínima para sugerir', 10, 500]]],
 };
+// Motores > Voz: modelo e uso do dia (a chave nunca chega ao navegador, só se ela existe)
+function vozExtra(m) {
+  const v = m.voz || {};
+  const uso = v.uso || { caracteres: 0, pedidos: 0, cache: 0 };
+  const pct = v.limite ? Math.min(100, Math.round((uso.caracteres / v.limite) * 100)) : 0;
+  return `<label class="field" style="max-width:260px;margin-top:8px">Modelo
+      <select name="voz-modelo"><option value="flash" ${v.modelo !== 'multilingual' ? 'selected' : ''}>Flash v2.5 (rápido, mais barato)</option><option value="multilingual" ${v.modelo === 'multilingual' ? 'selected' : ''}>Multilingual v2 (mais natural)</option></select></label>
+    <p class="small" style="margin-top:8px">${v.configurada ? 'ElevenLabs configurada.' : 'ElevenLabs não configurada: defina ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID na Vercel. Até lá, o site usa a voz do navegador.'}</p>
+    <p class="small">Uso de hoje: <b class="num">${uso.caracteres.toLocaleString('pt-BR')}</b> de ${Number(v.limite || 0).toLocaleString('pt-BR')} caracteres (${pct}%), ${uso.pedidos} áudio${uso.pedidos === 1 ? '' : 's'} gerado${uso.pedidos === 1 ? '' : 's'} e ${uso.cache} repetido${uso.cache === 1 ? '' : 's'} do cache.</p>
+    <div class="meter-bar" role="img" aria-label="Uso do dia: ${pct}% do limite"><i style="width:${pct}%"></i></div>`;
+}
 async function renderMotores(view) {
   const m = await call('/api/admin/motores');
   const saude = Object.values(m.saude);
@@ -326,6 +337,7 @@ async function renderMotores(view) {
     <form id="mForm" class="panel">
       ${Object.entries(MOTORES).map(([k, [nome, ps]]) => `<div class="motor"><div><h3>${nome}</h3><p>${esc(m.fontes[k])}</p>
         ${ps.map(([p, label, min, max]) => `<label class="field" style="max-width:260px;margin-top:8px">${label}<input type="number" step="any" name="${k}-${p}" min="${min}" max="${max}" value="${m.motores[k].params[p]}" /></label>`).join('')}
+        ${k === 'voz' ? vozExtra(m) : ''}
       </div><label class="tg"><input type="checkbox" name="${k}-ativo" ${m.motores[k].ativo ? 'checked' : ''}/> Ligado</label></div>`).join('')}
       <div class="row" style="margin-top:12px"><button class="btn" type="submit" ${dis()}>Salvar motores</button></div>
     </form>
@@ -336,6 +348,7 @@ async function renderMotores(view) {
     e.preventDefault();
     const f = e.target;
     const valor = Object.fromEntries(Object.entries(MOTORES).map(([k, [, ps]]) => [k, { ativo: f.elements[`${k}-ativo`].checked, params: Object.fromEntries(ps.map(([p]) => [p, +f.elements[`${k}-${p}`].value])) }]));
+    valor.voz.params.modelo = f.elements['voz-modelo'].value;
     await call('/api/admin/config/motores', { method: 'POST', body: { valor } });
     toast('Motores salvos.');
   };

@@ -83,7 +83,7 @@
 
     <div class="plat">
       <label for="platformSel">Plataforma</label>
-      <select id="platformSel"></select>
+      <select id="platformSel"><option value="mt5">MetaTrader 5</option><option value="b3">B3</option><option value="cripto">Cripto</option></select>
     </div>
 
     <span id="feedBadge" class="live" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
@@ -136,7 +136,7 @@
       </div>
       <div class="toolbar">
         <nav id="assets" class="assets" aria-label="Ativos"></nav>
-        <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"></div>
+        <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"><button type="button" data-tf="M1" aria-pressed="false">M1</button><button type="button" data-tf="M5" aria-pressed="false">M5</button><button type="button" data-tf="M15" aria-pressed="false">M15</button><button type="button" data-tf="H1" aria-pressed="false">H1</button><button type="button" data-tf="H4" aria-pressed="false">H4</button><button type="button" data-tf="D1" aria-pressed="false">D1</button></div>
       </div>
 
       <section id="offScreen" class="off-screen" hidden aria-labelledby="offTitle">
@@ -148,7 +148,9 @@
 
       <section class="view" data-view="painel" aria-labelledby="t-painel">
         <h1 id="t-painel" class="sr-only">Painel</h1>
-        <div id="painelGrid" class="pgrid"></div>
+        <div id="painelGrid" class="pgrid">
+          <p id="skelNote" class="sr-only" role="status">Carregando o painel…</p>
+        </div>
         <p id="painelEmpty" class="empty-state" hidden>Todos os blocos estão ocultos. Escolha o que mostrar em <a href="#/personalizar">Personalizar</a>.</p>
       </section>
 
@@ -230,6 +232,7 @@
       <div><dt><kbd>N</kbd></dt><dd>Notícias</dd></div>
       <div><dt><kbd>F</kbd></dt><dd>Gráfico em tela cheia</dd></div>
       <div><dt><kbd>H</kbd> <kbd>T</kbd> <kbd>R</kbd> <kbd>U</kbd></dt><dd>Linha, tendência, retângulo e régua</dd></div>
+      <div><dt><kbd>A</kbd></dt><dd>Minha análise: marcar entrada, stop e alvo</dd></div>
       <div><dt><kbd>Esc</kbd></dt><dd>Sai da ferramenta de desenho ou fecha esta janela</dd></div>
       <div><dt><kbd>?</kbd></dt><dd>Mostra esta lista</dd></div>
     </dl>
@@ -259,6 +262,7 @@
           <button type="button" data-tool="rect" aria-pressed="false" title="Retângulo (R)">Retângulo</button>
           <button type="button" data-tool="ruler" aria-pressed="false" title="Régua (U)">Régua</button>
         </div>
+        <button type="button" data-tool="analise" class="chip-btn analise-btn" aria-pressed="false" title="Minha análise: marque entrada, stop e alvo (A)">Minha análise</button>
         <button type="button" id="clearDraw" class="chip-btn">Limpar desenhos</button>
         <form id="alertForm" class="alert-form">
           <label for="alertPrice" class="sr-only">Preço do alerta</label>
@@ -286,15 +290,19 @@
         </div>
         <div class="legend" aria-hidden="true"><span class="e20">Média 20</span><span class="e50">Média 50</span><span class="z">Zona</span></div>
       </div>
-      <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
+      <div class="chart-wrap">
+        <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
+        <div class="chart-skel" aria-hidden="true"><div class="skel skel-area"></div></div>
+      </div>
       <p id="ohlc" class="ohlc num" aria-live="off"></p>
+      <section id="parecerCard" class="parecer-card" aria-labelledby="parecerTitle" hidden></section>
     </section>
 
     <section class="block" data-block="leitura" aria-labelledby="readTitle">
       <div class="block-head"><h2 id="readTitle">Leitura agora</h2><small id="readWhen" class="num"></small></div>
-      <dl id="facts" class="facts"></dl>
-      <h3>Cenários</h3>
-      <div id="scenarios" class="scenarios"></div>
+      <dl id="facts" class="facts"><div class="skel skel-fact" aria-hidden="true"></div><div class="skel skel-fact" aria-hidden="true"></div><div class="skel skel-fact" aria-hidden="true"></div><div class="skel skel-fact" aria-hidden="true"></div><div class="skel skel-fact" aria-hidden="true"></div><div class="skel skel-fact" aria-hidden="true"></div></dl>
+      <div id="scenariosHead" class="block-head sub"><h3>Cenários</h3></div>
+      <div id="scenarios" class="scenarios"><div class="skel skel-scn" aria-hidden="true"></div><div class="skel skel-scn short" aria-hidden="true"></div></div>
       <div id="ruleNotes" class="rule-notes" hidden></div>
       <p id="biasWhy" class="muted small">A pontuação mostra quantos sinais concordam. Não é chance de acerto.</p>
     </section>

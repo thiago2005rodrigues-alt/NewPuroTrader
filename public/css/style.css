@@ -611,3 +611,110 @@ body.font-lg { zoom: 1.12; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ===================== Fase 5: clareza, voz e análise própria ===================== */
+/* ⓘ no canto superior direito de cada card */
+.block, .vhead, .quickbar, .price-row, .bias-top, .rule-notes, .parecer-card { position: relative; }
+.info-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; margin-left: auto; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); cursor: help; transition: color 150ms var(--ease), background 150ms var(--ease); }
+.info-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.info-btn:hover, .info-btn[aria-expanded='true'] { color: var(--cyan-200); background: rgb(56 191 209 / 0.12); }
+.info-btn:focus-visible { outline: 2px solid var(--cyan-400); outline-offset: 1px; }
+.block-head .info-btn { margin-left: 0; order: 9; align-self: center; }
+.block-head.sub { margin: 4px 0 8px; align-items: center; }
+.block-head.sub h3 { margin: 0; }
+[data-block="sessoes"] > .info-btn, [data-block="grafico"] > .info-btn, .vhead > .info-btn, .rule-notes > .info-btn, .parecer-card > .info-btn { position: absolute; top: 8px; right: 8px; }
+[data-block="grafico"] > .info-btn { top: auto; bottom: 8px; right: 8px; z-index: 4; }
+[data-block="sessoes"] { padding-right: 40px !important; }
+.vhead { padding-right: 36px; }
+.quickbar .info-btn { margin-left: 0; }
+.price-row .info-btn, .bias-top .info-btn { width: 20px; height: 20px; margin-left: 4px; }
+.bias-top { align-items: center; }
+details.block > summary .info-btn { margin-left: auto; margin-right: 6px; }
+.info-pop { position: fixed; z-index: 60; max-width: 320px; padding: 10px 12px; border-radius: var(--r-m); background: #0d2731; box-shadow: var(--float); color: var(--ink); font-size: 13px; line-height: 1.45; animation: pop-in 150ms var(--ease); }
+.info-pop strong { display: block; font-size: 12.5px; color: var(--cyan-200); margin-bottom: 4px; }
+.info-pop p { margin: 0; }
+.info-pop .info-uso { margin-top: 6px; color: var(--ink-2); font-size: 12.5px; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* força do sinal e risco */
+.bias-top #biasScore { display: inline-flex; align-items: baseline; gap: 6px; margin-left: auto; }
+.forca { font-weight: 650; color: var(--ink); }
+.forca[data-n='Fraca'] { color: var(--ink-2); }
+.forca[data-n='Forte'] { color: var(--cyan-200); }
+#biasScore small { font-size: 11px; color: var(--ink-3); }
+.risk-line, .rr-line { font-size: 12.5px; margin-top: 6px !important; }
+.risk-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 650; font-size: 11.5px; background: rgb(226 173 79 / 0.14); color: var(--warn); }
+.risk-tag[data-r='baixo'] { background: rgb(60 207 145 / 0.13); color: var(--up); }
+.risk-tag[data-r='alto'] { background: rgb(240 114 122 / 0.14); color: var(--down); }
+.scn.weak { opacity: 0.75; border-left-color: var(--line-strong) !important; background: transparent; }
+.scn.weak .tag { color: var(--ink-3); }
+.scenarios details.more { margin-top: 2px; }
+.scenarios details.more > summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); padding: 6px 0; list-style: none; }
+.scenarios details.more > summary::before { content: '▸ '; }
+.scenarios details.more[open] > summary::before { content: '▾ '; }
+.scenarios details.more > .scn { margin-top: 8px; }
+.msg.hermes { border-left-color: var(--cyan-400); color: var(--ink); }
+
+/* esqueleto com brilho (primeiro carregamento) */
+.skel { position: relative; overflow: hidden; border-radius: 6px; background: var(--raised); }
+.skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(166 230 238 / 0.07), transparent); animation: shimmer 1.3s infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+.skel-line { height: 12px; margin: 8px 0; }
+.skel-line.short { width: 40%; }
+.skel-price { height: 32px; width: 30%; margin: 10px 0; }
+.skel-block { height: 64px; margin: 10px 0; }
+.skel-area { height: 100%; min-height: 380px; border-radius: 0; }
+.skel-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-m); background: rgb(10 31 39 / 0.45); min-height: 220px; }
+.skel-chart { min-height: 560px; display: flex; flex-direction: column; }
+.skel-chart .skel-area { flex: 1; margin-top: 10px; border-radius: 6px; }
+.facts .skel-line { margin: 4px 0; }
+.chart-wrap { position: relative; }
+.chart-skel { display: none; position: absolute; inset: 0; }
+body.loading-data .chart-skel { display: block; }
+@media (prefers-reduced-motion: reduce) { .skel::after, .info-pop { animation: none; } }
+
+/* Minha análise e parecer */
+.analise-btn[aria-pressed='true'] { background: var(--cyan-900); border-color: var(--cyan-700); color: var(--cyan-200); }
+.parecer-card { padding: 14px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+.plano-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: end; }
+.plano-form .seg { grid-column: 1 / -1; justify-self: start; }
+.plano-form label { display: grid; gap: 3px; font-size: 12px; color: var(--ink-3); }
+.plano-form input { min-width: 0; width: 100%; }
+.plano-resumo { margin: 8px 0 0; color: var(--ink-2); }
+.plano-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.parecer-out { margin-top: 12px; }
+.parecer-res.is-old { opacity: 0.55; }
+.parecer-res > p { margin: 6px 0; font-size: 13.5px; }
+.verdict-line { display: flex; align-items: center; gap: 8px; }
+.verdict-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 12.5px; background: rgb(226 173 79 / 0.16); color: var(--warn); }
+.verdict-tag[data-v='Boa'] { background: rgb(60 207 145 / 0.15); color: var(--up); }
+.verdict-tag[data-v='Ruim'] { background: rgb(240 114 122 / 0.16); color: var(--down); }
+.motivos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; font-size: 13px; }
+.motivos li { display: grid; grid-template-columns: 18px 1fr; gap: 4px; color: var(--ink-2); }
+.motivos li > svg { width: 16px; height: 16px; margin-top: 2px; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.motivos li.ok > svg { stroke: var(--up); }
+.motivos li.ko > svg { stroke: var(--down); }
+.parecer-aviso { margin: 10px 0 0; }
+@media (min-width: 1200px) {
+  .stage:has(.parecer-card:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: 'tools tools' 'chart card'; }
+  .stage:has(.parecer-card:not([hidden])) > .chart-tools { grid-area: tools; }
+  .stage:has(.parecer-card:not([hidden])) > .chart-wrap { grid-area: chart; min-width: 0; }
+  .stage:has(.parecer-card:not([hidden])) > .parecer-card { grid-area: card; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; max-height: 640px; }
+}
+.block-head:has(> .info-btn) { justify-content: flex-start; }
+.block-head:has(> .info-btn) > :first-child { margin-right: auto; }
+.bias-top { gap: 8px; }
+/* o HUD não bloqueia cliques no gráfico (só os botões dele recebem clique) */
+.stage .hud { pointer-events: none; }
+.stage .hud button, .stage .hud a, .stage .hud [title] { pointer-events: auto; }
+
+.skel-fact { height: 38px; }
+.skel-scn { height: 230px; margin-bottom: 8px; }
+.skel-scn.short { height: 90px; }
+.clock { min-height: 49px; }
+
+/* espaço reservado para o que chega depois da configuração (evita o conteúdo pular) */
+.assets { min-height: 71px; }
+.quickbar { min-height: 34px; }
+#mtfChip { display: inline-block; min-width: 280px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+@media (max-width: 600px) { #mtfChip { min-width: 0; } }

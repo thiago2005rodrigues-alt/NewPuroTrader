@@ -14,6 +14,13 @@
 | `ADMIN_USER` | opcional | nome do admin; padrão `admin` |
 | `SUPABASE_URL` | guardar contas de verdade | Supabase → Project Settings → API → Project URL |
 | `SUPABASE_SERVICE_KEY` | guardar contas de verdade | Supabase → Project Settings → API → `service_role` (secreta, nunca no front) |
+| `ELEVENLABS_API_KEY` | opcional: voz ElevenLabs nos resumos | elevenlabs.io → Profile → API Keys (secreta, fica só no servidor) |
+| `ELEVENLABS_VOICE_ID` | opcional: voz ElevenLabs nos resumos | elevenlabs.io → Voices → escolha uma voz que fale português → Copy voice ID |
+
+Sem as duas da ElevenLabs, a narração usa a voz do navegador. Com elas, só os resumos importantes (vela fechada que muda a leitura e abertura ou fechamento de sessão) vão para a ElevenLabs.
+- O limite diário de caracteres e o modelo (Flash v2.5 ou Multilingual v2) ficam em `/admin` → **Motores → Voz**, que também mostra o uso do dia.
+- Cada áudio fica em cache pelo hash do texto: na memória da instância e, com Supabase, no bucket privado `tts` (migração `0002_tts.sql`). Texto repetido não gasta caracteres.
+- Sem chave, limite estourado ou erro da ElevenLabs, o navegador troca sozinho para a própria voz.
 
 Sem Supabase, contas, configurações e vídeos ficam num arquivo local.
 - **No seu computador** (`.data/store.json`) isso funciona bem.
@@ -26,7 +33,9 @@ Sem Supabase, contas, configurações e vídeos ficam num arquivo local.
 4. A migração `supabase/migrations/0001_acesso.sql` será aplicada pelo Claude (ou cole no SQL Editor do Supabase). Ela cria:
    - as tabelas `usuarios`, `config_admin`, `videos`, `auditoria` e `dados_usuario`, com RLS ligada e sem política pública;
    - o bucket privado `videos` (até 100 MB, mp4 e webm).
-5. Abra `/admin`, entre e aprove os pedidos em **Acessos**.
+5. Aplique também `supabase/migrations/0002_tts.sql` (bucket privado `tts` para o cache da voz).
+6. Opcional: cadastre `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` e faça **Redeploy**.
+7. Abra `/admin`, entre e aprove os pedidos em **Acessos**.
 
 ## Segurança
 - **Senha:** guardada com `scrypt` e salt aleatório. A comparação é em tempo constante.
@@ -36,6 +45,7 @@ Sem Supabase, contas, configurações e vídeos ficam num arquivo local.
 - **Tentativas de login:** 5 falhas em 10 min, por IP e por usuário, bloqueiam por 10 min.
   - Credencial errada recebe sempre a mesma mensagem genérica.
   - "Pendente" e "bloqueado" só aparecem depois da senha certa.
+- **Voz:** a `ELEVENLABS_API_KEY` só existe no servidor. A rota `/api/tts` nunca devolve a chave nem o corpo de erro da ElevenLabs (só o código HTTP), e o admin mostra apenas se ela está configurada.
 - **CSRF:** todo POST exige o cabeçalho `X-NPT: 1`, e a API não libera CORS.
 - **Cabeçalhos:** CSP (só scripts do próprio site; fontes do Google; imagens e vídeos https), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`.
 - **Cache:** com login ativo, os dados de mercado não vão para o cache público da CDN.

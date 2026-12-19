@@ -21,7 +21,7 @@ export const DEFAULTS = {
     dados: { ativo: true, params: {} },
     noticias: { ativo: true, params: { atualizarMin: 3 } },
     analise: { ativo: true, params: { minVelas: 60 } },
-    voz: { ativo: true, params: {} },
+    voz: { ativo: true, params: { limiteDiario: 20000, modelo: 'flash' } },
     risco: { ativo: true, params: { riscoMaxPct: 5 } },
     bot: { ativo: true, params: {} },
     cerebro: { ativo: true, params: { amostraMinima: 30 } },
@@ -59,6 +59,8 @@ export function normalizeMotores(raw) {
   for (const id of MOTOR_IDS) m[id].ativo = bool(raw[id]?.ativo, true);
   m.noticias.params.atualizarMin = num(raw.noticias?.params?.atualizarMin, 3, 1, 60);
   m.analise.params.minVelas = num(raw.analise?.params?.minVelas, 60, 60, 400);
+  m.voz.params.limiteDiario = Math.round(num(raw.voz?.params?.limiteDiario, 20000, 0, 2_000_000));
+  m.voz.params.modelo = ['flash', 'multilingual'].includes(raw.voz?.params?.modelo) ? raw.voz.params.modelo : 'flash';
   m.risco.params.riscoMaxPct = num(raw.risco?.params?.riscoMaxPct, 5, 0.5, 5);
   m.cerebro.params.amostraMinima = num(raw.cerebro?.params?.amostraMinima, 30, 10, 500);
   return m;

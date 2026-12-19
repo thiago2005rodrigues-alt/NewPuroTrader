@@ -6,7 +6,9 @@ import { SESSIONS } from './engine/sessions.js';
 import { getNews, getAllNews, HORIZONS } from './news/providers.js';
 import { positionSize } from './engine/risk.js';
 import { buildSnapshot, pollSeconds } from './snapshot.js';
-import { chat } from './llm.js';
+import { chat, redigirParecer } from './llm.js';
+import { sintetizar, ttsConfigurado, TtsError } from './tts.js';
+import { avaliarParecer } from './engine/parecer.js';
 import { authEnabled, csrfOk, applySecurityHeaders } from './security.js';
 import { handleAuthApi, requireUser, HttpError } from './auth.js';
 import { loadAdminConfig } from './adminconfig.js';
@@ -26,6 +28,16 @@ export function sendJSON(res, code, body, cacheSeconds = 0, { protegido = false 
   if (cacheSeconds > 0 && code === 200) cc = protegido && authEnabled() ? 'private, no-store' : `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}`;
   res.setHeader('cache-control', cc);
   res.end(JSON.stringify(body));
+}
+
+export function sendBinary(res, buf, tipo, extra = {}) {
+  res.statusCode = 200;
+  applySecurityHeaders(res);
+  res.setHeader('content-type', tipo);
+  res.setHeader('content-length', buf.length);
+  res.setHeader('cache-control', 'private, max-age=86400');
+  for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
+  res.end(buf);
 }
 
 export async function readBody(req, limit = 20000) {
@@ -66,7 +78,7 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
   }
 }
 
-const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos'];
+const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos', 'analise'];
 
 async function routeApi(route, req, res, url, { snapshotFor }) {
   if (!csrfOk(req)) throw new HttpError(403, 'Requisição recusada: falta o cabeçalho de segurança X-NPT.');
@@ -93,7 +105,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
 
   if (route === 'health') {
     const store = getStore();
-    sendJSON(res, 200, { ok: true, versao: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'local', authAtivo: authEnabled(), armazenamento: store.tipo, hora: new Date().toISOString() });
+    sendJSON(res, 200, { ok: true, versao: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'local', authAtivo: authEnabled(), armazenamento: store.tipo, vozPremium: ttsConfigurado(), hora: new Date().toISOString() });
     return true;
   }
 
@@ -137,7 +149,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   }
 
   // ---------- dados de mercado (com login ativo, só para quem entrou) ----------
-  const DATA = ['snapshot', 'news', 'risk', 'chat'];
+  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts'];
   if (!DATA.includes(route)) return false;
   await requireUser(req);
   const motores = (await loadAdminConfig()).motores;
@@ -175,6 +187,40 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     const b = body;
     if (+b.riscoPct > motores.risco.params.riscoMaxPct) throw new HttpError(400, `O administrador limitou o risco a ${String(motores.risco.params.riscoMaxPct).replace('.', ',')}% por operação.`);
     sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
+    return true;
+  }
+
+  // Voz ElevenLabs (só os resumos importantes). Erro = o navegador usa a própria voz.
+  if (route === 'tts' && req.method === 'POST') {
+    if (!motores.voz.ativo) throw new HttpError(503, 'A voz foi desligada pelo administrador.');
+    try {
+      const { audio, cache } = await sintetizar(body.texto, { limiteDiario: motores.voz.params.limiteDiario, modelo: motores.voz.params.modelo });
+      sendBinary(res, audio, 'audio/mpeg', { 'x-npt-cache': cache || 'nao' });
+    } catch (e) {
+      if (!(e instanceof TtsError)) throw e;
+      sendJSON(res, e.status, { erro: e.message, motivo: e.motivo, fallback: true });
+    }
+    return true;
+  }
+
+  // Parecer sobre a análise do próprio usuário
+  if (route === 'parecer' && req.method === 'POST') {
+    if (!motores.analise.ativo) throw new HttpError(503, 'O motor de análise foi desligado pelo administrador.');
+    const b = body;
+    if (!SYMBOLS[b.symbol] || !TIMEFRAMES[b.tf]) throw new HttpError(400, 'Ativo ou tempo gráfico inválido.');
+    const plano = { lado: b.lado, entrada: Number(b.entrada), stop: Number(b.stop), alvo: Number(b.alvo) };
+    const snap = await cachedSnapshot(b.symbol, b.tf, snapshotFor);
+    let noticias = [];
+    if (motores.noticias.ativo) {
+      try {
+        noticias = (await getNews(b.symbol, 'aovivo')).itens || [];
+      } catch {}
+    }
+    const spec = SYMBOLS[b.symbol];
+    const p = avaliarParecer({ analise: snap.analysis, plano, mercado: snap.status?.mercado, classe: spec.classe, noticias, decimals: spec.decimals, moeda: spec.classe.startsWith('b3') ? 'BRL' : 'USD', simulado: Boolean(snap.status?.simulado) });
+    if (p.erro) throw new HttpError(400, p.erro);
+    const texto = await redigirParecer(p, { symbol: b.symbol, tf: b.tf, plano });
+    sendJSON(res, 200, { ...p, texto: texto || p.resumo, via: texto ? 'claude' : 'regras', simulado: Boolean(snap.status?.simulado), plano, symbol: b.symbol, tf: b.tf, t: Date.now() });
     return true;
   }
 

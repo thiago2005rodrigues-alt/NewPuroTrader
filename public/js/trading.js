@@ -2,7 +2,8 @@
 // Tudo é simulação: nenhuma ordem vai para corretora.
 import { createAccount, sizeByRisk, openPosition, placeOrder, cancelOrder, closePosition, partialClose, breakeven, processCandles, processLive, openResult, metrics, resultadoDoDia, toCSV, pickNewer, SALDO_PADRAO } from './demo.js';
 import { normalizeBot, decide, BOT_PADRAO } from './bot.js';
-import { createBrain, contextOf, record, trackScenario, advanceVirtual, stats, suggestions } from './cerebro.js';
+import { createBrain, contextOf, record, trackScenario, trackParecer, advanceVirtual, stats, suggestions } from './cerebro.js';
+import { rrTexto, riscoCenario } from './explica.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (id) => document.getElementById(id);
@@ -265,7 +266,7 @@ function updateChart() {
     for (const h of (acc?.historico || []).filter((x) => x.symbol === sym).slice(-3)) {
       list.push({ lado: h.lado, entrada: h.projecao.entrada, stop: h.stopInicial, alvo: h.alvo, t0: h.projecao.t ?? h.aberta, t1: h.fechada, estado: h.motivo, destaque: S.review === h.id, rotulo: `${h.desfecho} · ${money(h.resultado, acc.moeda)}${h.r != null ? ` · ${String(h.r).replace('.', ',')} R` : ''}` });
     }
-    for (const v of S.brain.virtuais.filter((x) => x.contexto.symbol === sym && x.contexto.tf === st.tf)) list.push({ lado: v.lado, entrada: v.entrada, stop: v.stop, alvo: v.alvo, t0: v.criado, estado: 'virtual', tracejada: true, rotulo: `Rastreado pelo cérebro${v.ativa ? ' · em andamento' : ' · aguardando entrada'}` });
+    for (const v of S.brain.virtuais.filter((x) => !x.parecerId && x.contexto.symbol === sym && x.contexto.tf === st.tf)) list.push({ lado: v.lado, entrada: v.entrada, stop: v.stop, alvo: v.alvo, t0: v.criado, estado: 'virtual', tracejada: true, rotulo: `Rastreado pelo cérebro${v.ativa ? ' · em andamento' : ' · aguardando entrada'}` });
     const fav = st.snap?.analysis?.cenarios?.find((c) => c.favorecido && c.entrada != null && !c.bloqueado);
     if (fav && !list.some((x) => x.estado === 'virtual')) list.push({ lado: fav.lado, entrada: fav.entrada, stop: fav.stop, alvo: fav.alvo, t0: st.snap.candles.at(-2)?.t, estado: 'virtual', tracejada: true, rotulo: `Cenário favorecido · ${fav.titulo}` });
   }
@@ -489,8 +490,8 @@ function renderProjecoes() {
 }
 
 const BOT_CAMPOS = [
-  ['pontuacaoMin', 'Pontuação mínima (0 a 100)', 'number', '1'],
-  ['rrMin', 'Risco:retorno mínimo', 'number', '0.1'],
+  ['pontuacaoMin', 'Força do sinal mínima (0 a 100; 25 = moderada, 50 = forte)', 'number', '1'],
+  ['rrMin', 'Alvo mínimo em vezes o risco (1,5 = ganhar R$ 1,50 para cada R$ 1 arriscado)', 'number', '0.1'],
   ['riscoPct', 'Risco por operação (%)', 'number', '0.1'],
   ['maxPosicoes', 'Máximo de posições e ordens', 'number', '1'],
   ['horaInicio', 'Começa às (Brasília)', 'time', null],
@@ -538,12 +539,29 @@ function renderCerebro() {
     </dl>
     <div class="ph wide"><h2>O que o histórico mostra</h2>${sug.length ? `<ul class="ph-list">${sug.map((x) => `<li class="${x.tipo === 'filtrar' ? 'down' : 'up'}">${esc(x.texto)}</li>`).join('')}</ul><p class="muted small" style="margin-top:8px">São sugestões. Nada é aplicado sozinho: para filtrar, crie ou ajuste uma regra em Estudos.</p>` : `<p class="empty">Ainda sem sugestões. Elas aparecem quando um contexto junta pelo menos ${min} resultados e o resultado médio é claramente positivo ou negativo.</p>`}</div>
     <div class="ph wide"><h2>Por contexto</h2>${s.porContexto.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Contexto</th><th class="num">Amostra</th><th class="num">Acertos</th><th class="num">Erros</th><th class="num">Taxa</th><th class="num">R médio</th></tr></thead><tbody>${s.porContexto.slice(0, 60).map((g) => `<tr><td>${esc(g.nome)}: <b>${esc(g.valor)}</b></td><td class="num">${g.amostra}${g.amostraPequena ? ' <small class="muted">pequena</small>' : ''}</td><td class="num">${g.acertos}</td><td class="num">${g.erros}</td><td class="num">${pct(g.taxa)}</td><td class="num ${g.mediaR > 0 ? 'up' : g.mediaR < 0 ? 'down' : ''}">${g.mediaR == null ? '—' : String(g.mediaR).replace('.', ',')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nenhum resultado ainda. Ligue o cérebro e deixe o Painel aberto: ele rastreia o cenário favorecido sozinho.</p>'}</div>
+    ${pareceresHtml()}
     <div class="ph wide"><h2>Limitações</h2><ul class="ph-list">
       <li>É estatística do seu próprio histórico: conta quantas vezes cada contexto deu certo ou errado. Não é uma IA aprendendo sozinha.</li>
       <li>Amostra pequena engana. Com menos de ${min} resultados, trate qualquer taxa como ruído.</li>
       <li>Resultado passado não garante resultado futuro. O mercado muda.</li>
       <li>Stop e alvo na mesma vela contam como erro (pior caso). Dados simulados não entram.</li>
     </ul></div>`;
+}
+
+const DESFECHO = { alvo: ['up', 'Alvo'], stop: ['down', 'Stop'], 'não entrou': ['muted', 'Não entrou'] };
+function pareceresHtml() {
+  const lista = S.brain.pareceres || [];
+  if (!lista.length) return '<div class="ph wide"><h2>Pareceres da sua análise</h2><p class="empty">Nenhum parecer ainda. No gráfico, use "Minha análise", marque entrada, stop e alvo e peça o parecer.</p></div>';
+  const porV = {};
+  for (const p of lista.filter((x) => x.desfecho === 'alvo' || x.desfecho === 'stop')) {
+    const g = (porV[p.veredito] ||= { alvo: 0, stop: 0 });
+    g[p.desfecho]++;
+  }
+  const resumo = Object.entries(porV).map(([v, g]) => `${v}: ${g.alvo} no alvo e ${g.stop} no stop`).join(' · ');
+  return `<div class="ph wide"><h2>Pareceres da sua análise</h2>${resumo ? `<p class="small">${esc(resumo)}</p>` : ''}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Ativo</th><th>Lado</th><th class="num">Entrada</th><th class="num">Stop</th><th class="num">Alvo</th><th>Parecer</th><th>Desfecho</th></tr></thead><tbody>
+    ${lista.slice(0, 30).map((p) => { const [cls, txt] = DESFECHO[p.desfecho] || ['muted', 'Em andamento']; return `<tr><td>${quando(p.criado)}</td><td translate="no">${esc(p.symbol)} · ${esc(p.tf)}</td><td>${LADO[p.lado]}</td><td class="num">${fmtPx(p.symbol, p.entrada)}</td><td class="num">${fmtPx(p.symbol, p.stop)}</td><td class="num">${fmtPx(p.symbol, p.alvo)}</td><td><span class="verdict-tag" data-v="${esc(p.veredito)}">${esc(p.veredito)}</span></td><td class="${cls}">${txt}${p.r != null && p.desfecho !== 'não entrou' ? ` · ${String(p.r).replace('.', ',')} R` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
 }
 
 // botão "Operar este cenário" nos cartões
@@ -556,6 +574,34 @@ export function bindScenarioButtons(container, analysis) {
       C.addMsg(e.message, 'ia', Date.now(), false);
     }
   }));
+}
+
+// ---------- Minha análise ----------
+// Guarda o parecer no cérebro (o desfecho entra na estatística por veredito)
+export function registrarParecer(parecer) {
+  if (!S.brain || !C.state.snap?.candles?.length) return null;
+  if (C.state.snap.status?.simulado) return null; // dado simulado não conta resultado
+  const t = C.state.snap.candles.at(-2)?.t;
+  const item = trackParecer(S.brain, { parecer, contexto: ctxAgora(), t });
+  if (item) save('cerebro');
+  return item;
+}
+export function testarPlano(plano) {
+  return operarCenario({ ...plano, titulo: 'Minha análise', favorecido: false }, { origem: 'minha-analise' });
+}
+export const pareceres = () => S.brain?.pareceres || [];
+
+// Resumo para os balões ⓘ
+export function resumoModulos() {
+  if (!S.demo) return {};
+  const acc = conta();
+  const sym = C.state.symbol;
+  return {
+    conta: { ligada: on('conta'), saldo: money(acc.saldo, acc.moeda), abertas: acc.posicoes.length, dia: money(resultadoDoDia(acc, hojeInicioMs()), acc.moeda) },
+    projecoes: { ligado: on('projecoes'), abertas: acc.posicoes.filter((p) => p.symbol === sym).length + acc.ordens.filter((o) => o.symbol === sym).length },
+    bot: { ligado: on('bot'), ultimo: S.bot.log[0]?.texto || null },
+    cerebro: (() => { const s = stats(S.brain); return { total: s.total, taxa: s.taxa }; })(),
+  };
 }
 
 // operações fechadas de todas as contas (para o diário)

@@ -1,6 +1,7 @@
 // Bot da conta demo: decide, com regras simples e explicadas, se entra no cenário favorecido.
 // Só simula. Nunca envia ordem a corretora real.
 import { metrics, resultadoDoDia } from './demo.js';
+import { forcaSinal, rrTexto } from './explica.js';
 
 export const BOT_PADRAO = {
   pontuacaoMin: 35,
@@ -46,8 +47,8 @@ export function decide({ analysis, conta, cfg, symbol, agora, hojeInicioMs, merc
   const fav = analysis.cenarios.find((x) => x.favorecido && x.lado !== 'aguardar' && !x.bloqueado);
   if (!fav) return no('Nenhum cenário favorecido (o favorecido é "ficar de fora" ou foi bloqueado por regra).');
   const score = Math.abs(analysis.confluencia.score);
-  if (score < c.pontuacaoMin) return no(`Pontuação ${score} abaixo do mínimo de ${c.pontuacaoMin}.`);
-  if (!(fav.rr >= c.rrMin)) return no(`Risco:retorno ${fav.rr} abaixo do mínimo de ${c.rrMin}.`);
+  if (score < c.pontuacaoMin) return no(`Força do sinal ${score} (${forcaSinal(score).nivel.toLowerCase()}) abaixo do mínimo de ${c.pontuacaoMin}.`);
+  if (!(fav.rr >= c.rrMin)) return no(`Alvo de ${String(fav.rr).replace('.', ',')} vez o risco, abaixo do mínimo de ${String(c.rrMin).replace('.', ',')}.`);
   if (c.soRegrasAtivas && !analysis.confluencia.fatores.some((f) => f.regra)) return no('Nenhuma regra de estudo ativa confirmou o cenário.');
-  return { entrar: true, motivo: `${fav.titulo}: pontuação ${score}, risco:retorno 1:${fav.rr}${analysis.confluencia.fatores.some((f) => f.regra) ? ', com regra de estudo ativa' : ''}.`, cenario: fav, riscoPct: c.riscoPct };
+  return { entrar: true, motivo: `${fav.titulo}: força do sinal ${forcaSinal(score).nivel.toLowerCase()} (${score}), ${rrTexto(fav.rr, symbol && /^(WIN|WDO|IBOV|PETR4|VALE3|ITUB4|BOVA11)$/.test(symbol) ? 'BRL' : 'USD')}${analysis.confluencia.fatores.some((f) => f.regra) ? ', com regra de estudo ativa' : ''}.`, cenario: fav, riscoPct: c.riscoPct };
 }

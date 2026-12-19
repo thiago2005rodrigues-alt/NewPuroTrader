@@ -98,3 +98,35 @@ test('notícias trazem o campo imagem em todos os itens', async () => {
     assert.ok(it.imagem === null || /^https:\/\//.test(it.imagem));
   }
 });
+
+test('parecer avalia o plano do usuário e valida os níveis', async () => {
+  const post = (b) => fetch(`${base}/api/parecer`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-npt': '1' }, body: JSON.stringify(b) });
+  const snap = await (await fetch(`${base}/api/snapshot?symbol=XAU/USD&tf=M5`)).json();
+  const p = snap.analysis.preco;
+  const atr = snap.analysis.atr;
+  const r = await post({ symbol: 'XAU/USD', tf: 'M5', lado: 'compra', entrada: p, stop: p - atr, alvo: p + atr * 2 });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(['Boa', 'Arriscada', 'Ruim'].includes(d.veredito));
+  assert.ok(d.motivos.length >= 6);
+  assert.equal(d.simulado, true);
+  assert.equal(d.via, 'regras');
+  assert.ok(d.motivos.some((m) => /simulados/.test(m.texto)));
+  const ruim = await post({ symbol: 'XAU/USD', tf: 'M5', lado: 'compra', entrada: p, stop: p + 1, alvo: p + 2 });
+  assert.equal(ruim.status, 400);
+  assert.match((await ruim.json()).erro, /stop fica abaixo/);
+  assert.equal((await post({ symbol: 'XXX', tf: 'M5', lado: 'compra' })).status, 400);
+});
+
+test('tts sem ElevenLabs configurada responde 503 com fallback para a voz do navegador', async () => {
+  const salvo = process.env.ELEVENLABS_API_KEY;
+  delete process.env.ELEVENLABS_API_KEY;
+  const r = await fetch(`${base}/api/tts`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-npt': '1' }, body: JSON.stringify({ texto: 'Londres abriu.' }) });
+  assert.equal(r.status, 503);
+  const d = await r.json();
+  assert.equal(d.fallback, true);
+  assert.equal(d.motivo, 'sem-chave');
+  if (salvo !== undefined) process.env.ELEVENLABS_API_KEY = salvo;
+  const h = await (await fetch(`${base}/api/health`)).json();
+  assert.equal(typeof h.vozPremium, 'boolean');
+});
