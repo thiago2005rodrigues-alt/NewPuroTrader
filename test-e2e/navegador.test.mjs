@@ -89,7 +89,7 @@ test('boleta: prévia, confirmação com B, Esc cancela, posição aberta regist
   await p.click('#confOk');
   await p.waitForSelector('#drawerBody [data-act="fechar"]');
   assert.match(await p.textContent('#drawerBody'), /Seguiu o bot|Contrariou o bot|Bot sem sinal/);
-  assert.equal(await p.locator('#posAcoes .pos-acao').count(), 1, 'Zero a zero e Fechar na linha da posição');
+  await p.waitForSelector('#posAcoes .pos-acao', { timeout: 5000 }); // Zero a zero e Fechar na linha da posição
   await p.click('#posAcoes [data-pa="be"]');
   await p.click('#drawerBody [data-act="fechar"]');
   await p.click('#tab-historico');

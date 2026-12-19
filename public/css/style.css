@@ -1121,3 +1121,9 @@ body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { di
   .relatorio .tbl th, .relatorio .tbl td { color: #111 !important; border-color: #ccc !important; background: #fff !important; }
   .rel-curva path.up { stroke: #0a7a4b; } .rel-curva path.down { stroke: #b3242d; } .rel-curva .zero { stroke: #999; }
 }
+/* espaço reservado no celular para o que chega depois (lista de ativos, chip do H1, texto do rodapé) */
+@media (max-width: 1099px) {
+  .ml-list { min-height: 60px; }
+  .boleta-dock #dockInfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 18px; }
+}
+@media (max-width: 600px) { .stage-head .mtf { min-height: 18px; } }
