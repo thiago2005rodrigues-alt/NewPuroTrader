@@ -1,5 +1,6 @@
 // Fontes de preço. Cada fonte expõe: history(symbol, tf) -> velas; subscribe(symbol, onTick) -> unsubscribe
 import { KEYS, TWELVEDATA_WS, BINANCE_WS_URL, BINANCE_REST_URL, SYMBOLS, TIMEFRAMES, FORCE_SIMULATED } from '../config.js';
+import { b3 } from './b3.js';
 
 const log = (...a) => console.log('[feed]', ...a);
 
@@ -12,6 +13,7 @@ async function getJSON(url, timeoutMs = 10000) {
 // ---------------- Binance (BTC, sem chave, tempo real) ----------------
 const binance = {
   id: 'binance',
+  meta: () => ({ atrasoMin: 0, fonte: 'Binance' }),
   async history(symbol, tf) {
     const s = SYMBOLS[symbol];
     const data = await getJSON(`${BINANCE_REST_URL}/api/v3/klines?symbol=${s.binance}&interval=${TIMEFRAMES[tf].binance}&limit=500`);
@@ -41,6 +43,7 @@ const binance = {
 // ---------------- Twelve Data (ouro, forex, índices) ----------------
 const twelvedata = {
   id: 'twelvedata',
+  meta: () => ({ atrasoMin: 0, fonte: 'Twelve Data' }),
   async history(symbol, tf) {
     const s = SYMBOLS[symbol];
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(s.td)}&interval=${TIMEFRAMES[tf].td}&outputsize=500&order=ASC&timezone=UTC&apikey=${KEYS.twelvedata}`;
@@ -107,10 +110,13 @@ function rand(seed) {
 }
 const simulated = {
   id: 'simulado',
+  meta: () => ({ atrasoMin: 0, fonte: 'simulador' }),
   async history(symbol, tf) {
     const s = SYMBOLS[symbol];
     const sec = TIMEFRAMES[tf].sec;
-    const r = rand(symbol.length * 7919 + sec);
+    // semente por ativo: ativos com nomes do mesmo tamanho não ficam com gráficos iguais
+    const seed = [...symbol].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const r = rand((seed + sec) % 4294967296);
     const now = Math.floor(Date.now() / 1000 / sec) * sec;
     const out = [];
     let p = s.base;
@@ -142,8 +148,9 @@ const simulated = {
 export function pickProvider(symbol) {
   const s = SYMBOLS[symbol];
   if (FORCE_SIMULATED) return simulated;
-  if (s.binance) return binance;
-  if (KEYS.twelvedata) return twelvedata;
+  if (s.fonte === 'binance') return binance;
+  if (s.fonte === 'b3') return b3;
+  if (s.fonte === 'twelvedata' && KEYS.twelvedata) return twelvedata;
   return simulated;
 }
 

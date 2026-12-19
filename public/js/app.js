@@ -1,57 +1,360 @@
 import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
+import { BLOCKS, PRESETS, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, carouselItems } from './prefs.js';
+import { renderCarousel, setPaused, installImageFallback } from './carousel.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
-
-const SHORT = { 'XAU/USD': 'Ouro', 'BTC/USD': 'Bitcoin', 'EUR/USD': 'Euro', NDX: 'Nasdaq 100', 'USD/BRL': 'Dólar x real' };
+const store = window.localStorage;
 const BRT = 'America/Sao_Paulo';
+const MODULES = { projecoes: 'Projeções', conta: 'Conta demo', bot: 'Bot', cerebro: 'Cérebro' };
+const MODULE_GENDER = { projecoes: 'as', conta: 'a', bot: 'o', cerebro: 'o' };
 
-const state = { symbol: localStorage.getItem('npt-symbol') || 'XAU/USD', tf: localStorage.getItem('npt-tf') || 'M5', cfg: null, snap: null, es: null, history: [], lastPrice: null };
+const state = {
+  cfg: null,
+  platform: store.getItem('npt-platform') || 'mt5',
+  symbol: null,
+  tf: store.getItem('npt-tf') || 'M5',
+  snap: null,
+  es: null,
+  pollTimer: null,
+  newsTimer: null,
+  clockTimer: null,
+  history: [],
+  lastPrice: null,
+  seen: new Set(),
+  power: store.getItem('npt-power') !== '0',
+  layout: loadLayout(store),
+  view: 'painel',
+  modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, store.getItem(`npt-mod-${k}`) === '1'])),
+  carPaused: store.getItem('npt-car-paused') === '1',
+};
 const chart = new CandleChart($('chart'));
 const narrator = new Narrator();
+const mqMobile = window.matchMedia('(max-width: 900px)');
 
 const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: BRT });
 const timeSecFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: BRT });
 const dateTimeFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: BRT });
+const shortWhen = (t) => (Date.now() - t < 20 * 3600e3 ? timeFmt.format(new Date(t)) : dateTimeFmt.format(new Date(t)));
 
+const plat = () => state.cfg.plataformas.find((p) => p.id === state.platform) || state.cfg.plataformas[0];
+const asset = (sym = state.symbol) => plat().ativos.find((a) => a.symbol === sym);
+const curSymbol = (moeda) => (moeda === 'BRL' ? 'R$' : 'US$');
+
+// =====================================================================
+// Início
+// =====================================================================
 async function init() {
+  installImageFallback();
   state.cfg = await (await fetch('/api/config')).json();
-  if (!state.cfg.symbols[state.symbol]) state.symbol = 'XAU/USD';
+  if (!state.cfg.plataformas.some((p) => p.id === state.platform)) state.platform = state.cfg.plataformaPadrao;
   if (!state.cfg.timeframes.includes(state.tf)) state.tf = 'M5';
 
-  $('assets').innerHTML = Object.keys(state.cfg.symbols)
-    .map((k) => `<button type="button" data-sym="${esc(k)}" aria-pressed="false"><b translate="no">${esc(k)}</b><span>${esc(SHORT[k] || state.cfg.symbols[k].nome)}</span></button>`)
-    .join('');
+  // plataforma
+  const sel = $('platformSel');
+  sel.innerHTML = state.cfg.plataformas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+  sel.value = state.platform;
+  sel.onchange = () => setPlatform(sel.value);
+
+  // ativos e tempo gráfico
   $('assets').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sym]');
     if (b && b.dataset.sym !== state.symbol) switchTo(b.dataset.sym, state.tf);
   });
-
   $('tfs').innerHTML = state.cfg.timeframes.map((tf) => `<button type="button" data-tf="${tf}" aria-pressed="false">${tf}</button>`).join('');
   $('tfs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tf]');
     if (b && b.dataset.tf !== state.tf) switchTo(state.symbol, b.dataset.tf);
   });
 
+  // voz
   renderVoiceBtn();
   $('voiceBtn').onclick = () => {
     narrator.toggle();
     renderVoiceBtn();
     addMsg(narrator.on ? 'Narração ligada. Vou falar cada mudança no gráfico, e o chat continua aberto.' : 'Narração desligada. As mudanças continuam aparecendo aqui no chat.', 'ia');
   };
+
   $('chatForm').onsubmit = onChat;
   $('riskForm').onsubmit = onRisk;
-  switchTo(state.symbol, state.tf);
-  setInterval(loadNews, 3 * 60 * 1000);
-  setInterval(() => state.status && renderClock(state.status.mercado), 60 * 1000);
+  $('carPause').onclick = () => {
+    state.carPaused = !state.carPaused;
+    store.setItem('npt-car-paused', state.carPaused ? '1' : '0');
+    renderCarPause();
+  };
+  renderCarPause();
+
+  setupNav();
+  setupModules();
+  setupPersonalize();
+  $('powerBtn').onclick = () => setPower(!state.power);
+  $('powerOn').onclick = () => setPower(true);
+
+  applyPlatformUi();
+  window.addEventListener('hashchange', () => route(true));
+  route(false);
+  setPower(state.power, { initial: true });
+  document.fonts?.ready.then(() => chart.draw());
 }
 
+// =====================================================================
+// Plataforma
+// =====================================================================
+function setPlatform(id) {
+  state.platform = id;
+  store.setItem('npt-platform', id);
+  applyPlatformUi();
+  if (state.power) switchTo(state.symbol, state.tf);
+}
+
+function applyPlatformUi() {
+  const p = plat();
+  const saved = store.getItem(`npt-symbol-${p.id}`);
+  state.symbol = p.ativos.some((a) => a.symbol === saved) ? saved : p.ativos[0].symbol;
+  $('platformSel').value = p.id;
+  $('assets').innerHTML = p.ativos
+    .map((a) => `<button type="button" data-sym="${esc(a.symbol)}" aria-pressed="false"><b translate="no">${esc(a.symbol)}</b><span>${esc(a.curto)}</span></button>`)
+    .join('');
+  document.querySelectorAll('.cur').forEach((el) => (el.textContent = curSymbol(p.moeda)));
+  $('riskForm').saldo.value = p.moeda === 'BRL' ? '5000' : '1000';
+  $('riskOut').textContent = '';
+  document.querySelectorAll('[data-conta="saldo"]').forEach((el) => (el.textContent = `${curSymbol(p.moeda)} —`));
+  renderClock(state.snap?.status?.mercado);
+}
+
+// =====================================================================
+// Liga/desliga do dashboard
+// =====================================================================
+function setPower(on, { initial = false } = {}) {
+  state.power = on;
+  store.setItem('npt-power', on ? '1' : '0');
+  document.body.classList.toggle('power-off', !on);
+  const b = $('powerBtn');
+  b.setAttribute('aria-pressed', String(on));
+  $('powerLabel').textContent = on ? 'Dashboard ligado' : 'Dashboard desligado';
+  b.title = on ? 'Desligar o dashboard: para gráfico, notícias, voz, bot e cérebro' : 'Ligar o dashboard';
+  $('offScreen').hidden = on;
+  document.querySelectorAll('.view').forEach((v) => (v.hidden = !on || v.dataset.view !== state.view));
+  renderModules();
+  if (on) {
+    switchTo(state.symbol, state.tf);
+    clearInterval(state.clockTimer);
+    state.clockTimer = setInterval(() => renderClock(state.snap?.status?.mercado), 60e3);
+  } else {
+    stopLive();
+    clearInterval(state.newsTimer);
+    clearInterval(state.clockTimer);
+    narrator.stop();
+    setFeed('off', 'Dashboard desligado');
+    if (!initial) $('powerOn').focus();
+  }
+  if (on && !initial && document.activeElement === document.body) $('main').focus();
+}
+
+function stopLive() {
+  state.es?.close();
+  state.es = null;
+  clearTimeout(state.pollTimer);
+  state.pollTimer = null;
+}
+
+// =====================================================================
+// Rotas por hash e posicionamento dos blocos
+// =====================================================================
+function route(moveFocus) {
+  const view = parseRoute(location.hash);
+  state.view = view;
+  document.body.dataset.view = view;
+  document.querySelectorAll('.view').forEach((v) => (v.hidden = !state.power || v.dataset.view !== view));
+  document.querySelectorAll('#sidenav a[data-route]').forEach((a) => (a.dataset.route === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  placeBlocks();
+  closeDrawer();
+  if (view === 'personalizar') renderPersonalize();
+  if (moveFocus) $('main').focus({ preventScroll: true });
+  window.scrollTo({ top: 0 });
+}
+
+function blockEl(id) {
+  return document.querySelector(`[data-block="${id}"]`);
+}
+
+function placeBlocks() {
+  const storeEl = $('blockStore');
+  // devolve tudo ao depósito
+  for (const b of BLOCKS) storeEl.append(blockEl(b.id));
+  if (state.view === 'painel') {
+    const grid = $('painelGrid');
+    const visible = state.layout.order.filter((id) => state.layout.visible[id]);
+    for (const id of visible) {
+      const el = blockEl(id);
+      el.classList.toggle('w-larga', state.layout.width[id] === 'larga');
+      grid.append(el);
+    }
+    $('painelEmpty').hidden = visible.length > 0;
+  } else if (state.view === 'mercado') {
+    for (const slot of document.querySelectorAll('[data-view="mercado"] [data-slot]')) {
+      const el = blockEl(slot.dataset.slot);
+      el.classList.remove('w-larga');
+      slot.append(el);
+    }
+  }
+  requestAnimationFrame(() => chart.resize());
+}
+
+// =====================================================================
+// Menu lateral (recolhível no desktop, gaveta no celular)
+// =====================================================================
+function setupNav() {
+  if (store.getItem('npt-nav') === 'mini') document.body.classList.add('nav-mini');
+  const btn = $('navBtn');
+  const sync = () => {
+    const mobile = mqMobile.matches;
+    const open = mobile ? document.body.classList.contains('drawer-open') : !document.body.classList.contains('nav-mini');
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', mobile ? (open ? 'Fechar menu' : 'Abrir menu') : open ? 'Recolher menu' : 'Expandir menu');
+    $('scrim').hidden = !(mobile && open);
+    const nav = $('sidenav');
+    if (mobile && !open) nav.setAttribute('inert', '');
+    else nav.removeAttribute('inert');
+  };
+  btn.onclick = () => {
+    if (mqMobile.matches) {
+      document.body.classList.toggle('drawer-open');
+      sync();
+      if (document.body.classList.contains('drawer-open')) $('sidenav').querySelector('a')?.focus();
+    } else {
+      document.body.classList.toggle('nav-mini');
+      store.setItem('npt-nav', document.body.classList.contains('nav-mini') ? 'mini' : 'full');
+      sync();
+      requestAnimationFrame(() => chart.resize());
+    }
+  };
+  $('scrim').onclick = () => closeDrawer(true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) closeDrawer(true);
+  });
+  mqMobile.addEventListener('change', () => {
+    document.body.classList.remove('drawer-open');
+    sync();
+  });
+  closeDrawer.sync = sync;
+  sync();
+}
+function closeDrawer(returnFocus = false) {
+  if (!document.body.classList.contains('drawer-open')) return;
+  document.body.classList.remove('drawer-open');
+  closeDrawer.sync?.();
+  if (returnFocus) $('navBtn').focus();
+}
+
+// =====================================================================
+// Módulos (Projeções, Conta demo, Bot, Cérebro): por enquanto só o estado liga/desliga
+// =====================================================================
+function setupModules() {
+  document.querySelectorAll('.switch[data-module]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.module;
+      state.modules[k] = !state.modules[k];
+      store.setItem(`npt-mod-${k}`, state.modules[k] ? '1' : '0');
+      renderModules();
+    };
+  });
+}
+function renderModules() {
+  document.querySelectorAll('.switch[data-module]').forEach((b) => {
+    const k = b.dataset.module;
+    const on = state.power && state.modules[k];
+    b.setAttribute('aria-pressed', String(on));
+    b.disabled = !state.power;
+    const g = MODULE_GENDER[k];
+    const nome = MODULES[k];
+    b.querySelector('.sw-label').textContent = !state.power ? `${nome} parad${g === 'as' ? 'as' : g === 'a' ? 'a' : 'o'} (dashboard desligado)` : `${nome} ${on ? `ligad${g}` : `desligad${g}`}`;
+  });
+  $('contaEstado').textContent = state.power && state.modules.conta ? 'Ligada' : 'Desligada';
+}
+
+// =====================================================================
+// Personalizar
+// =====================================================================
+const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+function setupPersonalize() {
+  document.querySelector('.presets').innerHTML = Object.entries(PRESETS)
+    .map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="false">${esc(p.nome)}</button>`)
+    .join('');
+  document.querySelector('.presets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    commitLayout(applyPreset(b.dataset.preset), `Predefinição ${PRESETS[b.dataset.preset].nome} aplicada.`);
+  });
+  $('resetLayout').onclick = () => commitLayout(applyPreset('completo'), 'Layout padrão restaurado.');
+  $('blockList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const id = b.closest('li').dataset.id;
+    const nome = BLOCKS.find((x) => x.id === id).nome;
+    if (b.dataset.act === 'up' || b.dataset.act === 'down') {
+      commitLayout(moveBlock(state.layout, id, b.dataset.act), `${nome} ${b.dataset.act === 'up' ? 'subiu' : 'desceu'}.`, `[data-id="${id}"] [data-act="${b.dataset.act}"]`);
+    } else if (b.dataset.act === 'width') {
+      commitLayout(setWidth(state.layout, id, b.dataset.w), `${nome} com largura ${b.dataset.w}.`, `[data-id="${id}"] [data-w="${b.dataset.w}"]`);
+    }
+  });
+  $('blockList').addEventListener('change', (e) => {
+    if (e.target.type !== 'checkbox') return;
+    const id = e.target.closest('li').dataset.id;
+    commitLayout(toggleBlock(state.layout, id, e.target.checked), `${BLOCKS.find((x) => x.id === id).nome} ${e.target.checked ? 'visível' : 'oculto'} no Painel.`, `[data-id="${id}"] input`);
+  });
+}
+
+function commitLayout(layout, msg, refocus) {
+  state.layout = layout;
+  saveLayout(store, layout);
+  renderPersonalize();
+  placeBlocks();
+  $('persStatus').textContent = msg;
+  if (refocus) {
+    const el = document.querySelector(`#blockList ${refocus}`);
+    if (el && !el.disabled) el.focus();
+    else document.querySelector(`#blockList ${refocus.split(' ')[0]} input`)?.focus();
+  }
+}
+
+function renderPersonalize() {
+  const current = presetMatching(state.layout);
+  document.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === current)));
+  const n = state.layout.order.length;
+  $('blockList').innerHTML = state.layout.order
+    .map((id, i) => {
+      const b = BLOCKS.find((x) => x.id === id);
+      const on = state.layout.visible[id];
+      const w = state.layout.width[id];
+      return `<li data-id="${id}" class="${on ? '' : 'is-off'}">
+        <input type="checkbox" id="vis-${id}" ${on ? 'checked' : ''} aria-describedby="desc-${id}" />
+        <label for="vis-${id}"><span class="bname">${esc(b.nome)}</span><br /><span class="bdesc" id="desc-${id}">${esc(b.descricao)}</span></label>
+        <div class="wsel" role="group" aria-label="Largura de ${esc(b.nome)}">
+          <button type="button" data-act="width" data-w="normal" aria-pressed="${w === 'normal'}">Normal</button>
+          <button type="button" data-act="width" data-w="larga" aria-pressed="${w === 'larga'}">Larga</button>
+        </div>
+        <div class="moves">
+          <button type="button" data-act="up" aria-label="Subir ${esc(b.nome)}" ${i === 0 ? 'disabled' : ''}>${ICON_UP}</button>
+          <button type="button" data-act="down" aria-label="Descer ${esc(b.nome)}" ${i === n - 1 ? 'disabled' : ''}>${ICON_DOWN}</button>
+        </div>
+      </li>`;
+    })
+    .join('');
+}
+
+// =====================================================================
+// Dados ao vivo
+// =====================================================================
 function renderVoiceBtn() {
   const b = $('voiceBtn');
   b.setAttribute('aria-pressed', String(narrator.on));
   $('voiceLabel').textContent = narrator.on ? 'Narração ligada' : 'Narração desligada';
+  b.setAttribute('aria-label', narrator.on ? 'Narração ligada, clique para desligar' : 'Narração desligada, clique para ligar');
   $('chatMode').textContent = narrator.on ? 'Voz e texto' : 'Só texto';
   if (!narrator.supported) {
     b.disabled = true;
@@ -60,21 +363,29 @@ function renderVoiceBtn() {
 }
 
 function switchTo(symbol, tf) {
+  if (!state.power) return;
   state.symbol = symbol;
   state.tf = tf;
-  localStorage.setItem('npt-symbol', symbol);
-  localStorage.setItem('npt-tf', tf);
+  store.setItem(`npt-symbol-${state.platform}`, symbol);
+  store.setItem('npt-tf', tf);
   document.querySelectorAll('#assets [data-sym]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sym === symbol)));
   document.querySelectorAll('#tfs [data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
-  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(state.cfg.symbols[symbol].nome)} · ${tf}</span>`;
+  const a = asset(symbol);
+  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.nome)} · ${tf}</span>`;
+  $('refNote').hidden = !a.referencia;
+  $('refNote').textContent = a.referencia || '';
+  $('ajusteNote').hidden = true;
   $('chatLog').innerHTML = '<p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>';
+  renderRiskSpec();
   document.title = `${symbol} · newpurotrader`;
-  state.es?.close();
-  clearTimeout(state.pollTimer);
+  stopLive();
   state.snap = null;
   state.lastPrice = null;
   state.seen = new Set();
+  setFeed('wait', 'Conectando…');
   loadNews();
+  clearInterval(state.newsTimer);
+  state.newsTimer = setInterval(loadNews, 3 * 60 * 1000);
   if (state.cfg.modo === 'polling') return poll(symbol, tf);
 
   const es = new EventSource(`/api/stream?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
@@ -107,7 +418,7 @@ function switchTo(symbol, tf) {
     addMsg(m.texto, 'ia', m.t);
   });
   es.addEventListener('status', (e) => renderStatus(JSON.parse(e.data)));
-  es.onerror = () => setFeed('wait', 'Reconectando…');
+  es.onerror = () => state.power && setFeed('wait', 'Reconectando…');
 }
 
 // Modo Vercel: sem processo contínuo no servidor, o navegador pede um snapshot a cada pollMs.
@@ -116,7 +427,7 @@ async function poll(symbol, tf) {
   try {
     const r = await fetch(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
     const s = await r.json();
-    if (symbol !== state.symbol || tf !== state.tf) return;
+    if (!state.power || symbol !== state.symbol || tf !== state.tf) return;
     if (s.erro) throw new Error(s.erro);
     state.snap = s;
     chart.setData(s.candles, s.analysis, s.spec.decimals);
@@ -126,18 +437,18 @@ async function poll(symbol, tf) {
     for (const m of s.narration) {
       if (state.seen.has(m.id)) continue;
       state.seen.add(m.id);
-      // o resumo só é falado ao abrir o ativo; depois, só o que mudou
-      if (m.tipo === 'resumo' && !first) continue;
+      if (m.tipo === 'resumo' && !first) continue; // o resumo só é falado ao abrir o ativo
       addMsg(m.texto, 'ia', Date.now());
     }
     wait = s.pollMs;
   } catch (err) {
+    if (!state.power) return;
     setFeed('sim', `Sem conexão com os dados: ${err.message}. Nova tentativa em 30 s.`);
   }
-  if (symbol === state.symbol && tf === state.tf) state.pollTimer = setTimeout(() => poll(symbol, tf), wait);
+  if (state.power && symbol === state.symbol && tf === state.tf) state.pollTimer = setTimeout(() => poll(symbol, tf), wait);
 }
 
-const decimals = () => state.snap?.spec?.decimals ?? 2;
+const decimals = () => state.snap?.spec?.decimals ?? asset()?.decimals ?? 2;
 const fmt = (n) => (n == null || Number.isNaN(n) ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: decimals(), maximumFractionDigits: decimals() }).format(n));
 const raw = (n) => (n == null ? '' : Number(n).toFixed(decimals()));
 
@@ -155,25 +466,32 @@ function renderPrice() {
   const ref = cs.at(-2)?.c;
   if (ref) {
     const d = ((lastC.c - ref) / ref) * 100;
-    $('change').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}% na vela`;
+    $('change').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}% na vela`;
     $('change').className = `chg ${d >= 0 ? 'up' : 'down'}`;
   }
 }
 
 function setFeed(kind, text, title = '') {
-  const b = $('feedBadge');
-  b.dataset.state = kind;
-  $('feedText').textContent = text;
-  b.title = title;
+  for (const b of [$('feedBadge'), $('hudFeed')]) {
+    b.dataset.state = kind;
+    b.lastElementChild.textContent = text;
+    b.title = title;
+  }
 }
 
 function renderStatus(st, pollMs) {
-  state.status = st;
-  const fonte = { binance: 'Binance', twelvedata: 'Twelve Data', simulado: 'simulador' }[st.fonte] || st.fonte;
-  if (st.simulado) setFeed('sim', 'Simulado, sem dados reais', st.motivoFallback || 'Configure as chaves de dados no servidor.');
-  else setFeed('live', pollMs ? `Ao vivo · ${fonte} · a cada ${pollMs / 1000} s` : `Ao vivo · ${fonte}`);
+  if (!state.power) return;
+  if (state.snap) state.snap.status = st;
+  const fonte = st.fonteNome || st.fonte;
+  const atraso = st.atrasoMin ? ` · atraso de cerca de ${st.atrasoMin} min` : '';
+  if (st.simulado) setFeed('sim', 'Simulado, sem dados reais', st.motivoFallback || 'A fonte de dados não respondeu ou não está configurada.');
+  else setFeed('live', `Ao vivo · ${fonte}${atraso}${pollMs ? ` · a cada ${pollMs / 1000} s` : ''}`, [atraso ? `${fonte} entrega a cotação com cerca de ${st.atrasoMin} minutos de atraso.` : '', st.aviso || ''].filter(Boolean).join(' '));
+  const aj = st.ajuste;
+  $('ajusteNote').hidden = !aj;
+  if (aj) $('ajusteNote').textContent = `Ajuste oficial do último pregão (${aj.contrato}, vence ${new Date(`${aj.vencimento}T12:00:00Z`).toLocaleDateString('pt-BR')}): ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(aj.ajuste)} · brapi.dev`;
   renderClock(st.mercado);
-  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos].join(' ');
+  const ref = st.referencia ? ` ${st.referencia}` : '';
+  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos, st.aviso && !st.simulado ? st.aviso : ''].filter(Boolean).join(' ') + (st.atrasoMin && !st.simulado ? ` Cotação com atraso de cerca de ${st.atrasoMin} minutos.` : '') + ref;
   for (const ev of st.mercado.eventos) if (!state.lastEvents?.includes(ev)) addMsg(ev, 'ia');
   state.lastEvents = st.mercado.eventos;
 }
@@ -181,38 +499,33 @@ function renderStatus(st, pollMs) {
 // ---------- relógio de sessões (horário de Brasília) ----------
 function tzOffsetMin(tz, date) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(date).map((x) => [x.type, x.value]));
-  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
-  return Math.round((asUTC - date.getTime()) / 60000);
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - date.getTime()) / 60000);
 }
-const SESS = [
-  { id: 'asia', nome: 'Ásia', tz: 'Asia/Tokyo', abre: 9 * 60, fecha: 18 * 60 },
-  { id: 'londres', nome: 'Londres', tz: 'Europe/London', abre: 8 * 60, fecha: 17 * 60 },
-  { id: 'novayork', nome: 'Nova York', tz: 'America/New_York', abre: 8 * 60, fecha: 17 * 60 },
-];
 function renderClock(mercado) {
   const now = new Date();
   const brt = tzOffsetMin(BRT, now);
   const pct = (m) => `${(((m % 1440) + 1440) % 1440) / 14.4}%`;
+  const defs = state.cfg.sessoes.filter((s) => plat().sessoes.includes(s.id));
   const parts = [];
-  for (const s of SESS) {
+  defs.forEach((s, lane) => {
     const start = (((s.abre - tzOffsetMin(s.tz, now) + brt) % 1440) + 1440) % 1440;
     const len = s.fecha - s.abre;
-    const on = mercado.sessions.find((x) => x.id === s.id)?.ativa ? ' on' : '';
-    const lane = SESS.indexOf(s);
+    const on = mercado?.sessions?.find((x) => x.id === s.id)?.ativa ? ' on' : '';
     const top = lane * 11 + 3;
     const pieces = start + len > 1440 ? [[start, 1440 - start], [0, start + len - 1440]] : [[start, len]];
     parts.push(`<span class="track" style="top:${top}px"></span>`);
     pieces.forEach(([a, l]) => parts.push(`<span class="seg-s${on}" style="top:${top}px;left:${pct(a)};width:${l / 14.4}%"></span>`));
     const hh = (m) => `${Math.floor(m / 60) % 24}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
-    // rótulo fora da barra, do lado com mais espaço
     const center = (start + len / 2) % 1440;
-    const lblLeft = start + len <= 1440 && center < 720 ? `left:calc(${pct(start + len)} + 4px)` : `right:calc(${100 - start / 14.4}% + 4px)`;
-    parts.push(`<span class="lbl${on}" style="top:${top - 2}px;${lblLeft}">${s.nome} ${hh(start)}–${hh(start + len)}</span>`);
-  }
+    const pos = start + len <= 1440 && center < 720 ? `left:calc(${pct(start + len)} + 4px)` : `right:calc(${100 - start / 14.4}% + 4px)`;
+    parts.push(`<span class="lbl${on}" style="top:${top - 2}px;${pos}">${esc(s.nome)} ${hh(start)}–${hh(start + len)}</span>`);
+  });
   const nowMin = (((now.getUTCHours() * 60 + now.getUTCMinutes() + brt) % 1440) + 1440) % 1440;
-  const ativas = mercado.sessions.filter((s) => s.ativa).map((s) => s.nome);
-  $('clock').setAttribute('aria-label', `Sessões em horário de Brasília. Agora ${timeFmt.format(now)}. ${ativas.length ? `Abertas: ${ativas.join(', ')}.` : 'Nenhuma sessão principal aberta.'}`);
-  $('clock').innerHTML = `${parts.join('')}<span class="now" style="left:${pct(nowMin)}"></span><span class="hours" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></span>`;
+  const ativas = (mercado?.sessions || []).filter((s) => s.ativa && plat().sessoes.includes(s.id)).map((s) => s.nome);
+  const clock = $('clock');
+  clock.style.height = `${defs.length * 11 + 16}px`;
+  clock.setAttribute('aria-label', `Sessões em horário de Brasília. Agora ${timeFmt.format(now)}. ${ativas.length ? `Abertas: ${ativas.join(', ')}.` : 'Nenhuma sessão desta plataforma aberta.'}`);
+  clock.innerHTML = `${parts.join('')}<span class="now" style="left:${pct(nowMin)};height:${defs.length * 11 + 1}px"></span><span class="hours" aria-hidden="true" style="top:${defs.length * 11 + 3}px"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></span>`;
 }
 
 // ---------- leitura ----------
@@ -231,7 +544,7 @@ function renderAnalysis(a) {
   $('readWhen').textContent = lastClosed ? `vela das ${timeFmt.format(new Date(lastClosed.t * 1000))}` : '';
   const facts = [
     ['Estrutura', a.estrutura.tendencia],
-    ['RSI 14', a.rsi?.toFixed(1)],
+    ['RSI 14', a.rsi?.toFixed(1).replace('.', ',')],
     ['Variação média (ATR)', fmt(a.atr)],
     ['Médias 20 / 50', `${fmt(a.ema20)} / ${fmt(a.ema50)}`],
     ['Padrão de vela', a.padroes.map((p) => p.nome).join(', ') || 'nenhum'],
@@ -240,7 +553,6 @@ function renderAnalysis(a) {
   $('facts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd></div>`).join('');
   $('biasWhy').textContent = `${fatores.length} sinais considerados. A pontuação mostra quantos concordam, não a chance de acerto.`;
   $('biasWhy').title = fatores.map((f) => `${f.peso > 0 ? '+' : ''}${f.peso} ${f.texto}`).join('\n');
-
   $('scenarios').innerHTML = a.cenarios.map((c, i) => `
     <article class="scn${c.favorecido ? ' fav' : ''}" data-lado="${c.lado}">
       <div class="t"><span>${esc(c.titulo)}</span><span class="tag">${c.favorecido ? 'Favorecido · ' : ''}${LADO[c.lado]}</span></div>
@@ -254,11 +566,12 @@ function renderAnalysis(a) {
     const f = $('riskForm');
     f.entrada.value = raw(c.entrada); f.stop.value = raw(c.stop); f.alvo.value = raw(c.alvo);
     f.closest('details').open = true;
-    f.saldo.focus();
+    if (!f.closest('#blockStore')) f.saldo.focus();
   }));
 }
 
 function addMsg(texto, who = 'ia', t = Date.now(), speak = true) {
+  if (!state.power) return;
   const log = $('chatLog');
   log.querySelector('.empty')?.remove();
   const d = document.createElement('div');
@@ -275,6 +588,7 @@ async function onChat(e) {
   const input = $('chatInput');
   const q = input.value.trim();
   if (!q) return input.focus();
+  if (!state.power) return;
   input.value = '';
   addMsg(q, 'user');
   state.history.push({ role: 'user', texto: q });
@@ -289,25 +603,43 @@ async function onChat(e) {
   }
 }
 
-async function onRisk(e) {
-  e.preventDefault();
-  const f = new FormData(e.target);
-  const body = Object.fromEntries(f.entries());
-  body.symbol = state.symbol;
-  const out = $('riskOut');
-  out.textContent = 'Calculando…';
-  const r = await fetch('/api/risk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const d = await r.json();
-  const money = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: d.moeda || 'USD' }).format(v);
-  out.innerHTML = d.erro
-    ? `<span class="warn">${esc(d.erro)}</span>`
-    : `<div class="big">${String(d.lotes).replace('.', ',')} lote${d.lotes === 1 ? '' : 's'}</div>
-       <div class="muted">Risco de ${money(d.riscoReal)} (limite ${money(d.riscoValor)})${d.rr ? `, risco:retorno 1:${String(d.rr).replace('.', ',')}, ganho no alvo ${money(d.ganhoPotencial)}` : ''}.</div>
-       ${d.aviso ? `<p class="warn">${esc(d.aviso)}</p>` : ''}
-       <p class="muted" style="font-size:12px;margin-top:4px">1 lote = ${esc(d.lote)}. O tamanho do contrato muda entre corretoras.</p>`;
+// ---------- calculadora ----------
+function renderRiskSpec() {
+  const a = asset();
+  $('riskSpec').textContent = a.contrato
+    ? `${plat().nome}: 1 ${a.contrato.unidade} = ${a.contrato.lote}. Mínimo ${String(a.contrato.loteMin).replace('.', ',')}. O tamanho do contrato muda entre corretoras.`
+    : `${a.nome} é um índice e não é negociado diretamente. Use WIN (mini índice) ou BOVA11 (ETF) para calcular posição.`;
 }
 
-// ---------- notícias ----------
+const PLURAL = { lote: 'lotes', contrato: 'contratos', 'ação': 'ações', cota: 'cotas' };
+async function onRisk(e) {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  body.symbol = state.symbol;
+  body.platform = state.platform;
+  const out = $('riskOut');
+  out.textContent = 'Calculando…';
+  try {
+    const d = await (await fetch('/api/risk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (d.erro) {
+      out.innerHTML = `<span class="warn">${esc(d.erro)}</span>`;
+      return;
+    }
+    const money = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: d.moeda }).format(v);
+    const q = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 5 }).format(d.lotes);
+    const unit = d.lotes === 1 ? d.unidade : PLURAL[d.unidade] || d.unidade;
+    const padrao = d.lotesPadrao != null ? `<div class="muted">${d.lotesPadrao} lote${d.lotesPadrao === 1 ? '' : 's'} padrão de 100 + ${d.fracionario} no fracionário.</div>` : '';
+    out.innerHTML = `<div class="big">${q} ${esc(unit)}</div>${padrao}
+       <div class="muted">Risco de ${money(d.riscoReal)} (limite ${money(d.riscoValor)})${d.rr ? `, risco:retorno 1:${String(d.rr).replace('.', ',')}, ganho no alvo ${money(d.ganhoPotencial)}` : ''}.</div>
+       ${d.aviso ? `<p class="warn">${esc(d.aviso)}</p>` : ''}`;
+  } catch (err) {
+    out.innerHTML = `<span class="warn">Não foi possível calcular (${esc(err.message)}). Tente de novo.</span>`;
+  }
+}
+
+// =====================================================================
+// Notícias: 6 quadros (tela Notícias), carrosséis e termômetro (Painel)
+// =====================================================================
 const HORIZ = ['aovivo', '7d', '1m', '6m', '1a'];
 const PESO_H = { aovivo: 1, '7d': 0.8, '1m': 0.6, '6m': 0.4, '1a': 0.3 };
 
@@ -328,8 +660,8 @@ function consolidate(horizontes) {
   return { porHorizonte, geral, leitura: geral > 0.15 ? 'O noticiário pressiona para alta' : geral < -0.15 ? 'O noticiário pressiona para baixa' : 'O noticiário está dividido' };
 }
 
-// Cada horizonte é uma requisição separada: assim cada um fica no cache pelo tempo certo (ao vivo 3 min, 1 ano 24 h).
 async function loadNews() {
+  if (!state.power) return;
   const symbol = state.symbol;
   $('newsInfo').textContent = 'Atualizando…';
   try {
@@ -338,22 +670,54 @@ async function loadNews() {
       if (d.erro) throw new Error(d.erro);
       return [h, d];
     }));
-    if (symbol !== state.symbol) return;
+    if (!state.power || symbol !== state.symbol) return;
     const horizontes = Object.fromEntries(list);
-    renderNews({ horizontes, termometro: consolidate(horizontes) });
+    const termometro = consolidate(horizontes);
+    renderNews({ horizontes, termometro });
+    renderCarousels(horizontes);
+    $('thermoBox').innerHTML = thermoHtml(horizontes, termometro, false);
   } catch (err) {
     $('newsInfo').textContent = `As notícias não carregaram (${err.message}). Nova tentativa em 3 minutos.`;
   }
 }
 
+function renderCarousels(horizontes) {
+  const top = carouselItems(horizontes, ['aovivo', '7d'], { sort: 'recentes' });
+  const bottom = carouselItems(horizontes, ['1m', '6m', '1a'], { exclude: new Set(top.map((n) => n.titulo.toLowerCase())), sort: 'impacto' });
+  renderCarousel($('carTop'), top, { fmtTime: shortWhen, empty: 'Nenhuma notícia recente para este ativo.' });
+  renderCarousel($('carBottom'), bottom, { fmtTime: (t) => dateTimeFmt.format(new Date(t)), empty: 'Nenhuma notícia de contexto para este ativo.' });
+  renderCarPause();
+}
+
+function renderCarPause() {
+  const b = $('carPause');
+  b.setAttribute('aria-pressed', String(state.carPaused));
+  b.lastElementChild.textContent = state.carPaused ? 'Continuar' : 'Pausar';
+  b.setAttribute('aria-label', state.carPaused ? 'Continuar a rolagem das notícias' : 'Pausar a rolagem das notícias');
+  setPaused([$('carTop'), $('carBottom')], state.carPaused);
+}
+
 const DIR = { alta: ['up', 'Pressiona alta'], baixa: ['down', 'Pressiona baixa'], neutro: ['muted', 'Sem direção'] };
+
+function thermoHtml(horizontes, termometro, withNote = true) {
+  const bar = (v) => {
+    const w = Math.min(50, Math.abs(v) * 50);
+    return `<span class="dbar"><i style="${v >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `right:50%;width:${w}%;background:var(--down)`}"></i></span>`;
+  };
+  const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}`;
+  return `<div class="thermo">
+      <p class="verdict ${termometro.geral > 0.15 ? 'up' : termometro.geral < -0.15 ? 'down' : ''}">${esc(termometro.leitura)}</p>
+      ${HORIZ.map((k) => `<div class="trow"><span>${esc(horizontes[k].nome.replace(/ \(.*\)/, ''))}</span>${bar(termometro.porHorizonte[k])}<b>${sign(termometro.porHorizonte[k])}</b></div>`).join('')}
+      ${withNote ? '<p>De −1 (pressão de baixa) a +1 (pressão de alta), ponderado pelo impacto. Notícia recente pesa mais. Quando o termômetro e o viés do gráfico concordam, o cenário fica mais forte.</p>' : ''}
+    </div>`;
+}
 
 function renderNews({ horizontes, termometro }) {
   const anyExample = HORIZ.some((k) => horizontes[k].exemplo);
-  $('newsInfo').textContent = `${anyExample ? 'Quadros marcados como exemplo ainda não têm fonte de notícia configurada. ' : ''}Atualizado às ${timeFmt.format(new Date())}.`;
+  $('newsInfo').textContent = `${anyExample ? 'Quadros marcados como exemplo ainda não têm fonte de notícia respondendo. ' : ''}Atualizado às ${timeFmt.format(new Date())}.`;
   const panel = (h) => `
     <section class="np" aria-label="Notícias: ${esc(h.nome)}">
-      <div class="np-head"><h3 style="color:var(--ink);font-size:13.5px">${esc(h.nome)}</h3><small>${h.exemplo ? 'exemplo' : `${h.itens.length} notícias`}</small></div>
+      <div class="np-head"><h2 style="font-size:13.5px">${esc(h.nome)}</h2><small>${h.exemplo ? 'exemplo' : `${h.itens.length} notícias`}</small></div>
       <ul class="np-list">${h.itens.map((n) => {
         const [cls, label] = DIR[n.direcao];
         const title = safeUrl(n.url) ? `<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">${esc(n.titulo)}</a>` : `<strong>${esc(n.titulo)}</strong>`;
@@ -367,20 +731,8 @@ function renderNews({ horizontes, termometro }) {
           <p class="why">${esc(n.porque)}</p></li>`;
       }).join('') || '<li class="empty">Nenhuma notícia relevante neste período.</li>'}</ul>
     </section>`;
-  const bar = (v) => {
-    const w = Math.min(50, Math.abs(v) * 50);
-    return `<span class="dbar"><i style="${v >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `right:50%;width:${w}%;background:var(--down)`}"></i></span>`;
-  };
-  const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}`;
-  const thermo = `
-    <section class="np thermo" aria-label="Termômetro do noticiário">
-      <div class="np-head"><h3 style="color:var(--ink);font-size:13.5px">Termômetro</h3></div>
-      <p class="verdict ${termometro.geral > 0.15 ? 'up' : termometro.geral < -0.15 ? 'down' : ''}">${esc(termometro.leitura)}</p>
-      ${HORIZ.map((k) => `<div class="trow"><span>${esc(horizontes[k].nome.replace(/ \(.*\)/, ''))}</span>${bar(termometro.porHorizonte[k])}<b>${sign(termometro.porHorizonte[k])}</b></div>`).join('')}
-      <p>De −1 (pressão de baixa) a +1 (pressão de alta), ponderado pelo impacto. Notícia recente pesa mais. Quando o termômetro e o viés do gráfico concordam, o cenário fica mais forte.</p>
-    </section>`;
+  const thermo = `<section class="np thermo" aria-label="Termômetro do noticiário"><div class="np-head"><h2 style="font-size:13.5px">Termômetro</h2></div>${thermoHtml(horizontes, termometro).replace('<div class="thermo">', '<div>')}</section>`;
   $('newsGrid').innerHTML = HORIZ.map((k) => panel(horizontes[k])).join('') + thermo;
 }
 
 init();
-document.fonts?.ready.then(() => chart.draw());

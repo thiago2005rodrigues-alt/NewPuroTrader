@@ -5,6 +5,24 @@ import { CandleSeries } from './candles.js';
 import { pickProvider, simulated } from './providers.js';
 import { analyze, narrate } from '../engine/analysis.js';
 import { marketStatus } from '../engine/sessions.js';
+import { safeSettlement, redact } from './b3.js';
+
+// Mesmo formato no modo local (SSE) e na Vercel (snapshot)
+export function statusFor(provider, symbol, motivoFallback, spec, ajuste = null) {
+  const simulado = provider?.id === 'simulado';
+  const m = provider?.meta?.(symbol) || {};
+  return {
+    fonte: simulado ? 'simulado' : m.provedor || provider?.id,
+    fonteNome: m.fonte || provider?.id,
+    simulado,
+    motivoFallback: motivoFallback || null,
+    atrasoMin: simulado ? 0 : m.atrasoMin || 0,
+    referencia: spec.referencia || null,
+    aviso: simulado ? null : m.aviso || null,
+    ajuste,
+    mercado: marketStatus(spec.classe),
+  };
+}
 
 const channels = new Map();
 
@@ -26,14 +44,21 @@ class Channel {
     try {
       this.series.load(await provider.history(this.symbol, this.tf));
     } catch (e) {
-      console.warn(`[hub] ${provider.id} falhou para ${this.symbol} ${this.tf}: ${e.message}. Usando simulado.`);
+      console.warn(`[hub] ${provider.id} falhou para ${this.symbol} ${this.tf}: ${redact(e.message)}. Usando simulado.`);
       provider = simulated;
       this.series.load(await provider.history(this.symbol, this.tf));
-      this.fallbackReason = e.message;
+      this.fallbackReason = redact(e.message);
     }
     this.provider = provider;
     this.unsub = provider.subscribe(this.symbol, (p, ts, v) => this.onTick(p, ts, v), this.series.candles.at(-1)?.c);
     this.recompute(true);
+    if (this.symbol === 'WIN' || this.symbol === 'WDO') {
+      const loadAjuste = async () => {
+        this.ajuste = await safeSettlement(this.symbol);
+      };
+      await loadAjuste();
+      this.ajusteTimer = setInterval(loadAjuste, 30 * 60e3);
+    }
     this.timer = setInterval(() => this.broadcast('tick', this.tickPayload()), 1000);
     this.statusTimer = setInterval(() => this.broadcast('status', this.statusPayload()), 30000);
   }
@@ -63,7 +88,7 @@ class Channel {
   }
 
   statusPayload() {
-    return { fonte: this.provider?.id, simulado: this.provider?.id === 'simulado', motivoFallback: this.fallbackReason || null, mercado: marketStatus(this.spec.classe) };
+    return statusFor(this.provider, this.symbol, this.fallbackReason, this.spec, this.ajuste);
   }
 
   analysisPayload() {
@@ -94,6 +119,7 @@ class Channel {
     this.unsub?.();
     clearInterval(this.timer);
     clearInterval(this.statusTimer);
+    clearInterval(this.ajusteTimer);
   }
 }
 

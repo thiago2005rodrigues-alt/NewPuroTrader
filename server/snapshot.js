@@ -3,7 +3,8 @@
 import { SYMBOLS, TIMEFRAMES } from './config.js';
 import { pickProvider, simulated } from './feeds/providers.js';
 import { analyze, narrate } from './engine/analysis.js';
-import { marketStatus } from './engine/sessions.js';
+import { statusFor } from './feeds/hub.js';
+import { safeSettlement, redact } from './feeds/b3.js';
 
 // Intervalo de atualização (e cache na CDN) por ativo/timeframe.
 // Twelve Data grátis = 800 créditos/dia e 8/min: 30 s dá ~6,5 h de tela aberta por dia em um ativo.
@@ -22,7 +23,7 @@ export async function buildSnapshot(symbol, tf) {
   try {
     candles = await provider.history(symbol, tf);
   } catch (e) {
-    motivoFallback = e.message;
+    motivoFallback = redact(e.message);
     provider = simulated;
     candles = await provider.history(symbol, tf);
   }
@@ -40,7 +41,7 @@ export async function buildSnapshot(symbol, tf) {
     spec,
     candles: candles.slice(-500),
     analysis: cur,
-    status: { fonte: provider.id, simulado: provider.id === 'simulado', motivoFallback, mercado: marketStatus(spec.classe) },
+    status: statusFor(provider, symbol, motivoFallback, spec, await safeSettlement(symbol)),
     narration,
     pollMs: pollSeconds(symbol, tf) * 1000,
   };

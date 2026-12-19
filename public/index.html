@@ -6,48 +6,177 @@
   <meta name="theme-color" content="#05141a" />
   <meta name="color-scheme" content="dark" />
   <title>newpurotrader · leitura de mercado ao vivo com IA</title>
-  <meta name="description" content="Gráfico ao vivo, cenários com stop e alvo, narração por voz e notícias com impacto para ouro, bitcoin, euro, Nasdaq e dólar." />
+  <meta name="description" content="Gráfico ao vivo, cenários com stop e alvo, narração por voz e notícias com impacto para MT5, B3 e cripto." />
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
-<body>
-  <a class="skip" href="#main">Pular para o gráfico</a>
+<body data-view="painel">
+  <a class="skip" href="#main">Pular para o conteúdo</a>
 
   <header class="bar">
-    <a class="brand" href="/" translate="no" aria-label="newpurotrader, início">
+    <button id="navBtn" class="icon-ghost" type="button" aria-controls="sidenav" aria-expanded="true" aria-label="Recolher menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="#/painel" translate="no" aria-label="newpurotrader, ir para o Painel">
       <img src="/assets/logo.svg" width="30" height="30" alt="" />
       <span class="wordmark">newpurotrader</span>
     </a>
 
-    <nav id="assets" class="assets" aria-label="Ativos"></nav>
+    <div class="plat">
+      <label for="platformSel">Plataforma</label>
+      <select id="platformSel"></select>
+    </div>
+
+    <span id="feedBadge" class="live" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
 
     <div class="bar-right">
-      <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"></div>
       <button id="voiceBtn" class="voice" type="button" aria-pressed="false">
         <svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
         <svg class="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         <span id="voiceLabel">Narração desligada</span>
       </button>
+      <button id="powerBtn" class="power" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+        <span id="powerLabel">Dashboard ligado</span>
+      </button>
     </div>
   </header>
 
-  <div class="strip">
-    <span id="feedBadge" class="live" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
-    <div id="clock" class="clock" aria-label="Sessões de mercado em horário de Brasília"></div>
-    <p id="marketNote" class="note"></p>
+  <div class="frame">
+    <nav id="sidenav" class="sidenav" aria-label="Telas">
+      <ul>
+        <li><a href="#/painel" data-route="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span>Painel</span></a></li>
+        <li><a href="#/mercado" data-route="mercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M17 3v18"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="6" rx="1"/></svg><span>Mercado</span></a></li>
+        <li><a href="#/noticias" data-route="noticias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span>Notícias</span></a></li>
+        <li><a href="#/projecoes" data-route="projecoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5" /></svg><span>Projeções</span></a></li>
+        <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta demo</span></a></li>
+        <li><a href="#/bot" data-route="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Bot</span></a></li>
+        <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro IA</span></a></li>
+        <li><a href="#/personalizar" data-route="personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Personalizar</span></a></li>
+      </ul>
+      <p class="nav-note">Leitura e simulação. Nenhuma ordem é enviada a corretoras.</p>
+    </nav>
+    <div id="scrim" class="scrim" hidden></div>
+
+    <main id="main" tabindex="-1">
+      <!-- seletor de ativo e tempo gráfico (Painel, Mercado, Notícias, Projeções) -->
+      <div class="toolbar">
+        <nav id="assets" class="assets" aria-label="Ativos"></nav>
+        <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"></div>
+      </div>
+
+      <section id="offScreen" class="off-screen" hidden aria-labelledby="offTitle">
+        <img src="/assets/logo.svg" width="56" height="56" alt="" />
+        <h1 id="offTitle">Dashboard desligado</h1>
+        <p>Nada está sendo buscado agora: gráfico, notícias, voz, bot e cérebro estão parados. Suas preferências continuam salvas.</p>
+        <button id="powerOn" class="btn btn-lg" type="button">Ligar dashboard</button>
+      </section>
+
+      <section class="view" data-view="painel" aria-labelledby="t-painel">
+        <h1 id="t-painel" class="sr-only">Painel</h1>
+        <div id="painelGrid" class="pgrid"></div>
+        <p id="painelEmpty" class="empty-state" hidden>Todos os blocos estão ocultos. Escolha o que mostrar em <a href="#/personalizar">Personalizar</a>.</p>
+      </section>
+
+      <section class="view" data-view="mercado" aria-labelledby="t-mercado" hidden>
+        <h1 id="t-mercado" class="sr-only">Mercado</h1>
+        <div class="mgrid">
+          <div data-slot="sessoes" class="m-top"></div>
+          <div data-slot="grafico" class="m-main"></div>
+          <div class="m-side"><div data-slot="leitura"></div><div data-slot="chat"></div></div>
+        </div>
+      </section>
+
+      <section class="view" data-view="noticias" aria-labelledby="newsTitle" hidden>
+        <div class="news-head">
+          <h1 id="newsTitle">Notícias que movem o ativo</h1>
+          <p id="newsInfo" role="status"></p>
+        </div>
+        <div id="newsGrid" class="news-grid"></div>
+      </section>
+
+      <section class="view" data-view="projecoes" aria-labelledby="t-proj" hidden>
+        <header class="vhead">
+          <div><h1 id="t-proj">Projeções</h1><p>Faixas prováveis de preço para a próxima vela, a sessão e o dia, calculadas a partir da volatilidade e das zonas.</p></div>
+          <button class="switch" type="button" data-module="projecoes" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Projeções desligadas</span></button>
+        </header>
+        <div class="ph-grid">
+          <article class="ph"><h2>Próxima vela</h2><dl class="ph-dl"><div><dt>Faixa provável</dt><dd>—</dd></div><div><dt>Viés</dt><dd>—</dd></div></dl></article>
+          <article class="ph"><h2>Até o fim da sessão</h2><dl class="ph-dl"><div><dt>Máxima provável</dt><dd>—</dd></div><div><dt>Mínima provável</dt><dd>—</dd></div></dl></article>
+          <article class="ph"><h2>Dia</h2><dl class="ph-dl"><div><dt>Faixa do dia</dt><dd>—</dd></div><div><dt>Zonas no caminho</dt><dd>—</dd></div></dl></article>
+        </div>
+        <p class="ph-note">O cálculo das projeções chega na próxima etapa. Projeção é faixa provável, não previsão.</p>
+      </section>
+
+      <section class="view" data-view="conta" aria-labelledby="t-conta" hidden>
+        <header class="vhead">
+          <div><h1 id="t-conta">Conta demo</h1><p>Conta simulada para treinar os cenários com dinheiro de mentira. Nada é enviado a corretoras.</p></div>
+          <button class="switch" type="button" data-module="conta" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Conta demo desligada</span></button>
+        </header>
+        <div class="ph-grid">
+          <article class="ph"><h2>Saldo</h2><p class="ph-big num" data-conta="saldo">—</p><p class="muted">Saldo inicial configurável na próxima etapa.</p></article>
+          <article class="ph"><h2>Resultado do dia</h2><p class="ph-big num">—</p></article>
+          <article class="ph"><h2>Posições abertas</h2><p class="ph-big num">0</p></article>
+        </div>
+        <div class="ph wide"><h2>Histórico de operações simuladas</h2><p class="empty">Nenhuma operação ainda.</p></div>
+      </section>
+
+      <section class="view" data-view="bot" aria-labelledby="t-bot" hidden>
+        <header class="vhead">
+          <div><h1 id="t-bot">Bot</h1><p>Robô que segue os cenários da IA na conta demo. Ele só opera na simulação.</p></div>
+          <button class="switch" type="button" data-module="bot" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Bot desligado</span></button>
+        </header>
+        <div class="ph-grid">
+          <article class="ph"><h2>Regras</h2><ul class="ph-list"><li>Entra só no cenário favorecido com risco:retorno de 1:1,5 ou mais</li><li>Risco fixo por operação, definido na calculadora</li><li>Para no limite de perda diária</li></ul></article>
+          <article class="ph"><h2>Estado</h2><dl class="ph-dl"><div><dt>Modo</dt><dd>Somente conta demo</dd></div><div><dt>Operações hoje</dt><dd>0</dd></div></dl></article>
+        </div>
+        <div class="ph wide"><h2>Registro do bot</h2><p class="empty">O bot ainda não registrou nenhuma ação.</p></div>
+      </section>
+
+      <section class="view" data-view="cerebro" aria-labelledby="t-cerebro" hidden>
+        <header class="vhead">
+          <div><h1 id="t-cerebro">Cérebro IA</h1><p>Memória da IA: o que ela aprendeu com os cenários que deram certo e errado, por ativo e horário.</p></div>
+          <button class="switch" type="button" data-module="cerebro" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Cérebro desligado</span></button>
+        </header>
+        <div class="ph-grid">
+          <article class="ph"><h2>Aprendizados</h2><p class="empty">Nenhum aprendizado registrado.</p></article>
+          <article class="ph"><h2>Acerto por cenário</h2><p class="empty">Sem dados suficientes.</p></article>
+          <article class="ph"><h2>Fontes consultadas</h2><ul class="ph-list"><li>Memória de mercado do projeto</li><li>Notícias pontuadas</li><li>Histórico da conta demo</li></ul></article>
+        </div>
+      </section>
+
+      <section class="view" data-view="personalizar" aria-labelledby="t-pers" hidden>
+        <header class="vhead">
+          <div><h1 id="t-pers">Personalizar o Painel</h1><p>Escolha os blocos, a ordem e a largura. Fica salvo neste navegador.</p></div>
+          <button id="resetLayout" class="btn btn-ghost" type="button">Restaurar padrão</button>
+        </header>
+        <div class="presets" role="group" aria-label="Predefinições"></div>
+        <ol id="blockList" class="blist"></ol>
+        <p id="persStatus" class="sr-only" role="status"></p>
+      </section>
+    </main>
   </div>
 
-  <main id="main" class="shell">
-    <section class="stage" aria-labelledby="symName">
+  <!-- Blocos do Painel. Ficam aqui até serem colocados na tela ativa. -->
+  <div id="blockStore" hidden>
+    <section class="block" data-block="sessoes" aria-label="Sessões de mercado">
+      <div id="clock" class="clock" aria-label="Sessões de mercado em horário de Brasília"></div>
+      <p id="marketNote" class="note"></p>
+    </section>
+
+    <section class="block stage" data-block="grafico" aria-labelledby="symName">
       <div class="hud">
-        <h1 id="symName">Carregando…</h1>
+        <span id="hudFeed" class="live hud-feed" data-state="wait"><span class="dot" aria-hidden="true"></span><span>Conectando…</span></span>
+        <h2 id="symName">Carregando…</h2>
         <div class="price-row">
           <span id="price" class="price">—</span>
           <span id="change" class="chg"></span>
         </div>
+        <p id="refNote" class="ref" hidden></p>
+        <p id="ajusteNote" class="ajuste" hidden></p>
         <div class="bias">
           <div class="bias-top"><span id="biasLabel" class="bias-label">—</span><span id="biasScore" class="muted num"></span></div>
           <div class="meter" aria-hidden="true"><i id="biasBar"></i></div>
@@ -57,57 +186,76 @@
       <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
     </section>
 
-    <aside class="rail" aria-label="Leitura da IA">
-      <section class="block" aria-labelledby="readTitle">
-        <div class="block-head"><h2 id="readTitle">Leitura agora</h2><small id="readWhen" class="num"></small></div>
-        <dl id="facts" class="facts"></dl>
-        <h3>Cenários</h3>
-        <div id="scenarios" class="scenarios" style="margin-top:8px"></div>
-        <p id="biasWhy" class="muted" style="font-size:12px;margin-top:10px">A pontuação mostra quantos sinais concordam. Não é chance de acerto.</p>
-      </section>
+    <section class="block" data-block="leitura" aria-labelledby="readTitle">
+      <div class="block-head"><h2 id="readTitle">Leitura agora</h2><small id="readWhen" class="num"></small></div>
+      <dl id="facts" class="facts"></dl>
+      <h3>Cenários</h3>
+      <div id="scenarios" class="scenarios"></div>
+      <p id="biasWhy" class="muted small">A pontuação mostra quantos sinais concordam. Não é chance de acerto.</p>
+    </section>
 
-      <section class="block" aria-labelledby="chatTitle">
-        <div class="block-head"><h2 id="chatTitle">Ao vivo</h2><small id="chatMode">Só texto</small></div>
-        <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions">
-          <p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>
-        </div>
-        <form id="chatForm" class="composer">
-          <label for="chatInput" class="sr-only">Pergunta para a IA</label>
-          <input id="chatInput" name="pergunta" autocomplete="off" placeholder="Pergunte, por exemplo: onde fica o stop…" />
-          <button class="icon-btn" type="submit" aria-label="Enviar pergunta">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
-        </form>
-      </section>
+    <section class="block" data-block="chat" aria-labelledby="chatTitle">
+      <div class="block-head"><h2 id="chatTitle">Ao vivo</h2><small id="chatMode">Só texto</small></div>
+      <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions">
+        <p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>
+      </div>
+      <form id="chatForm" class="composer">
+        <label for="chatInput" class="sr-only">Pergunta para a IA</label>
+        <input id="chatInput" name="pergunta" autocomplete="off" placeholder="Pergunte, por exemplo: onde fica o stop…" />
+        <button class="icon-btn" type="submit" aria-label="Enviar pergunta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+    </section>
 
-      <details class="block risk">
-        <summary>Calculadora de lote
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </summary>
-        <form id="riskForm" class="risk-grid">
-          <label>Saldo (US$)<input name="saldo" type="number" inputmode="decimal" step="any" value="1000" autocomplete="off" /></label>
-          <label>Risco por operação (%)<input name="riscoPct" type="number" inputmode="decimal" step="0.1" value="1" autocomplete="off" /></label>
-          <label>Entrada<input name="entrada" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
-          <label>Stop<input name="stop" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
-          <label>Alvo<input name="alvo" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
-          <button class="btn" type="submit">Calcular lote</button>
-        </form>
-        <div id="riskOut" class="risk-out" role="status"></div>
-      </details>
-    </aside>
-  </main>
+    <section class="block" data-block="carrosseis" aria-labelledby="carTitle">
+      <div class="block-head">
+        <h2 id="carTitle">Notícias</h2>
+        <button id="carPause" class="chip-btn" type="button" aria-pressed="false">
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
+          <span>Pausar</span>
+        </button>
+      </div>
+      <div id="carTop" class="car" data-dir="left" role="region" aria-roledescription="carrossel" aria-label="Notícias mais recentes, ao vivo e 7 dias"></div>
+      <div id="carBottom" class="car" data-dir="right" role="region" aria-roledescription="carrossel" aria-label="Notícias de contexto, 1 mês, 6 meses e 1 ano"></div>
+    </section>
 
-  <section class="news" aria-labelledby="newsTitle">
-    <div class="news-head">
-      <h2 id="newsTitle">Notícias que movem o ativo</h2>
-      <p id="newsInfo" role="status"></p>
-    </div>
-    <div id="newsGrid" class="news-grid"></div>
-  </section>
+    <section class="block" data-block="termometro" aria-labelledby="thermoTitle">
+      <div class="block-head"><h2 id="thermoTitle">Termômetro do noticiário</h2></div>
+      <div id="thermoBox"></div>
+    </section>
+
+    <details class="block risk" data-block="calculadora">
+      <summary>Calculadora de lote
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <form id="riskForm" class="risk-grid">
+        <label><span>Saldo (<span class="cur">US$</span>)</span><input name="saldo" type="number" inputmode="decimal" step="any" value="1000" autocomplete="off" /></label>
+        <label>Risco por operação (%)<input name="riscoPct" type="number" inputmode="decimal" step="0.1" value="1" autocomplete="off" /></label>
+        <label>Entrada<input name="entrada" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+        <label>Stop<input name="stop" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+        <label>Alvo<input name="alvo" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+        <button class="btn" type="submit">Calcular lote</button>
+      </form>
+      <p id="riskSpec" class="muted small"></p>
+      <div id="riskOut" class="risk-out" role="status"></div>
+    </details>
+
+    <section class="block" data-block="conta" aria-labelledby="contaTitle">
+      <div class="block-head"><h2 id="contaTitle">Conta demo</h2><a class="small" href="#/conta">Abrir</a></div>
+      <dl class="facts">
+        <div><dt>Saldo</dt><dd class="num" data-conta="saldo">—</dd></div>
+        <div><dt>Resultado do dia</dt><dd class="num">—</dd></div>
+        <div><dt>Posições abertas</dt><dd class="num">0</dd></div>
+        <div><dt>Estado</dt><dd id="contaEstado">Desligada</dd></div>
+      </dl>
+    </section>
+  </div>
 
   <footer class="foot">
     <p>Conteúdo educacional. A IA lê padrões e notícias, mas não prevê o futuro, e nenhum cenário é recomendação de compra ou venda.
-    Operar ouro, câmbio, índices e cripto com alavancagem pode causar perda maior que o depósito.</p>
+    Operar ouro, câmbio, índices, ações e cripto com alavancagem pode causar perda maior que o depósito.</p>
   </footer>
 
   <script type="module" src="/js/app.js"></script>

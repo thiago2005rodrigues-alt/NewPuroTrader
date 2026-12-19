@@ -1,15 +1,26 @@
 # newpurotrader
 
-Site de leitura de mercado ao vivo com IA para **XAU/USD, BTC/USD, EUR/USD, Nasdaq 100 e USD/BRL**.
+Site de leitura de mercado ao vivo com IA, em três plataformas:
 
-- Gráfico de velas ao vivo com EMA 20/50, zonas de suporte e resistência (SNR), pivôs e RSI.
-- Leitura automática: estrutura (alta/baixa/lateral, BOS, CHoCH), padrões de vela, rompimentos, falsos rompimentos, divergência de RSI e sessões (Ásia, Londres, Nova York, Nasdaq).
-- Até 3 cenários condicionais com entrada, stop, alvo, R:R e invalidação.
-- Narrador com **voz ligada** (fala + chat) ou **voz desligada** (só chat ao vivo). O chat aceita perguntas.
-- **6 quadros de notícias**: ao vivo, 7 dias, 1 mês, 6 meses, 1 ano e termômetro consolidado, com impacto 0-100 e direção para o ativo escolhido.
-- Calculadora de lote por risco fixo.
-- 10 agentes e 23 skills do Kiro em `.kiro/` (17 do projeto + 6 de design e acessibilidade de terceiros, ver `.kiro/skills/TERCEIROS.md`), mais a memória de mercado em `.kiro/steering/memoria-mercado.md`.
-- Visual próprio: símbolo da vela-P, ciano escuro e grafite, Archivo. Regras em `.kiro/skills/design-newpurotrader/SKILL.md`.
+| Plataforma | Ativos | Conta | Fonte |
+|---|---|---|---|
+| MetaTrader 5 | XAU/USD, EUR/USD, USD/BRL, Nasdaq 100, BTC/USD | US$ | Twelve Data e Binance |
+| B3 | WIN, WDO, IBOV, PETR4, VALE3, ITUB4, BOVA11 | R$ | brapi.dev, depois Yahoo Finance (atraso de cerca de 15 min) |
+| Cripto | BTC, ETH, SOL | US$ | Binance |
+
+WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro. O ajuste oficial do último pregão do contrato vigente (brapi `/api/v2/futures/quote`) aparece como informação extra.
+O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
+
+- Menu lateral recolhível (gaveta no celular) com Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
+- Botão de liga/desliga do dashboard: desligado, para gráfico, notícias, voz, bot e cérebro, e lembra a escolha.
+- Painel personalizável: mostrar/ocultar blocos, ordem, largura e predefinições (Completo, Foco no gráfico, Notícias, Mínimo).
+- Gráfico de velas ao vivo com médias, zonas de suporte e resistência, pivôs e RSI; leitura de estrutura, padrões, rompimentos e sessões.
+- Até 3 cenários condicionais com entrada, stop, alvo, risco:retorno e invalidação.
+- Narração por voz que liga e desliga; o chat ao vivo continua aberto.
+- Notícias: dois carrosséis com imagem no Painel (recentes para a esquerda, contexto para a direita) e a tela Notícias com 6 quadros (ao vivo, 7 dias, 1 mês, 6 meses, 1 ano e termômetro).
+- Calculadora de lote por plataforma: lote de CFD, contratos de WIN (R$ 0,20/ponto) e WDO (R$ 10/ponto), ações em lote de 100 + fracionário, frações de cripto.
+- Agentes e skills do Kiro em `.kiro/`, memória de mercado em `.kiro/steering/memoria-mercado.md`, visual em `.kiro/skills/design-newpurotrader/SKILL.md`.
+- Projeções, Conta demo, Bot e Cérebro IA já têm tela e botão liga/desliga; a lógica chega na próxima etapa.
 
 O site **não envia ordens**. Ele lê o mercado; quem decide e clica é o trader.
 
@@ -21,14 +32,14 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 21 testes (motor + API da Vercel)
+npm test                  # 61 testes (motor, plataformas, notícias, preferências e API)
 ```
 
 ## Publicar na Vercel
 
 1. Em https://vercel.com/new clique em **Import** no repositório `NewPuroTrader`.
 2. Deixe o Framework Preset como **Other**. O `vercel.json` já define tudo (pasta `public/`, função `api/index.js`, testes no build).
-3. Em **Environment Variables** adicione `TWELVEDATA_API_KEY`, `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, `NDX_PROXY=QQQ` e, se quiser o chat livre, `ANTHROPIC_API_KEY`.
+3. Em **Environment Variables** adicione `TWELVEDATA_API_KEY`, `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, `NDX_PROXY=QQQ` e, se quiser, `BRAPI_TOKEN` (segunda fonte da B3) e `ANTHROPIC_API_KEY` (chat livre).
 4. Clique em **Deploy**. Cada push na `main` publica de novo sozinho.
 
 Diferença da Vercel para o modo local: a Vercel não mantém um processo ligado o tempo todo, então o site pede uma
@@ -44,9 +55,11 @@ Para tick a tick, rode `npm start` num servidor contínuo (Render, Railway, Fly.
 | `TWELVEDATA_API_KEY` | preço de ouro, EUR/USD, USD/BRL, Nasdaq | esses ativos ficam em modo SIMULADO |
 | `FINNHUB_API_KEY` | notícias em tempo real | usa Alpha Vantage/GDELT |
 | `ALPHAVANTAGE_API_KEY` | notícias de 1 mês, 6 meses e 1 ano com sentimento | 6m/1a mostram exemplos |
+| `BRAPI_TOKEN` (opcional) | brapi.dev como fonte principal de toda a B3 e das notícias da B3 | brapi só para PETR4, VALE3 e ITUB4; o resto vem do Yahoo Finance; se tudo falhar, modo simulado |
+| `BRAPI_PLANO` (opcional) | intervalo mínimo entre consultas: `gratuito` 60 s, `startup` 30 s, `pro` 15 s | `gratuito` |
 | `ANTHROPIC_API_KEY` | chat livre com Claude | chat responde por regras |
 
-BTC usa a Binance, sem chave. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
+BTC, ETH e SOL usam a Binance, sem chave. A B3 tenta a brapi.dev, depois o Yahoo Finance. As notícias da B3 vêm da brapi (`/api/v2/news` e `/api/v2/news/market`, com imagem quando a notícia tem) e, se faltar, do RSS do Google Notícias. O indicador no topo mostra a fonte que respondeu e o atraso; se a brapi falhar (401, 403, 429 ou 5xx), o motivo aparece em português ao passar o mouse. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
 
 ## Estrutura
 
@@ -54,19 +67,23 @@ BTC usa a Binance, sem chave. Quando uma fonte falha, o indicador no topo mostra
 api/index.js            função única da Vercel
 vercel.json             configuração da Vercel
 server/
+  platforms.js          plataformas, ativos e contratos (MT5, B3, Cripto)
   index.js              servidor local (SSE ao vivo + estáticos)
   routes.js             rotas da API (locais e Vercel)
   snapshot.js           análise sem estado (Vercel)
   config.js             ativos, timeframes, chaves (.env)
   feeds/providers.js    Binance, Twelve Data, simulador
+  feeds/b3.js           brapi.dev → Yahoo Finance (B3), ajuste de WIN/WDO
   feeds/hub.js          um canal ao vivo por ativo+timeframe
   engine/analysis.js    estrutura, SNR, velas, rompimentos, cenários, narração
   engine/sessions.js    sessões e horários (horário de verão automático)
   engine/risk.js        lote por risco
-  news/providers.js     Finnhub, Alpha Vantage, GDELT por horizonte
+  news/providers.js     Google Notícias, Finnhub, Alpha Vantage, GDELT por horizonte
+  news/ogimage.js       imagem de capa das notícias com proteção contra SSRF
   news/impact.js        pontuação de impacto e direção por ativo
   llm.js                chat (Claude ou regras)
-public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz)
+public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz, carrosséis)
+  js/prefs.js           layout do Painel, rotas e carrossel (testável sem navegador)
 test/                   testes do motor
 .kiro/agents/           10 agentes
 .kiro/skills/           23 skills
