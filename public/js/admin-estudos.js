@@ -5,6 +5,12 @@ export async function renderEstudos(view, ui) {
   const { call, toast, esc, head, dis } = ui;
   const d = await call('/api/admin/estudos');
   const state = renderEstudos.state || (renderEstudos.state = { tipo: '', pais: '', status: '', q: '', rstatus: '' });
+  // link do painel do bot na Mesa: /admin#/estudos?q=ID_DA_REGRA
+  const qLink = new URLSearchParams(location.hash.split('?')[1] || '').get('q');
+  if (qLink && !renderEstudos.qAplicado) {
+    state.regraQ = qLink.slice(0, 60);
+    renderEstudos.qAplicado = true;
+  }
   const min = d.config.amostraMinima;
 
   // totais
@@ -21,7 +27,7 @@ export async function renderEstudos(view, ui) {
   const timeline = Object.keys(meses).sort().map((m) => `<li><b>${esc(m)}</b> · ${meses[m]} fonte${meses[m] === 1 ? '' : 's'}</li>`).join('');
 
   const fontes = d.fontes.filter((f) => (!state.tipo || f.tipo === state.tipo) && (!state.pais || f.pais === state.pais) && (!state.status || f.status === state.status) && (!state.q || `${f.autor} ${f.titulo}`.toLowerCase().includes(state.q.toLowerCase())));
-  const regras = d.regras.filter((r) => !state.rstatus || r.status === state.rstatus);
+  const regras = d.regras.filter((r) => (!state.regraQ || r.id === state.regraQ) && !state.rstatus || r.status === state.rstatus);
   const opt = (vals, cur) => `<option value="">Todos</option>${vals.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
   const fonteNome = (id) => d.fontes.find((f) => f.id === id)?.autor || id;
 
@@ -55,6 +61,7 @@ export async function renderEstudos(view, ui) {
         <label class="field">Situação<select id="rStatus">${opt(['ativa', 'em teste', 'descartada'], state.rstatus)}</select></label>
         <form id="minForm" class="row"><label class="field">Amostra mínima para promover<input name="min" type="number" min="5" max="1000" value="${min}" style="width:110px" /></label><button class="mini" ${dis()}>Salvar</button></form>
       </div>
+      ${state.regraQ ? `<p class="small">Mostrando só a regra <code>${esc(state.regraQ)}</code> (link da Mesa). <button type="button" class="mini" id="limparRegraQ">Mostrar todas</button></p>` : ''}
       ${regras.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Regra</th><th>Categoria</th><th>Efeito</th><th class="num">Disparos</th><th class="num">Acertos</th><th class="num">Erros</th><th class="num">Taxa</th><th>Evolução</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${regras.map((r) => rowRegra(r)).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma regra com esse filtro.</p>'}
       <p class="muted small" style="margin-top:8px">Taxa = acertos ÷ (acertos + erros) dos cenários em que a regra disparou. Com menos de ${min} resultados a amostra é pequena e a taxa pode enganar. Promover para ativa exige a amostra mínima e é sempre decisão do admin.</p>
     </div>
@@ -69,6 +76,18 @@ export async function renderEstudos(view, ui) {
     </form>
   </section>`;
 
+  // operações da Mesa em que a regra disparou, com desfecho e "Ver no gráfico" (vela exata)
+  function opsHtml(r) {
+    const ops = r.stats.operacoes || [];
+    const pb = r.stats.porBot;
+    const t = (g) => (g && g.acertos + g.erros ? `${PCT(g.acertos / (g.acertos + g.erros))} em ${g.acertos + g.erros}` : 'sem dados');
+    if (!ops.length && !pb) return '';
+    const link = (o) => `/#/mesa?${new URLSearchParams({ ...(o.plataforma ? { p: o.plataforma } : {}), s: o.simbolo, ...(o.tf ? { tf: o.tf } : {}), ...(o.t ? { t: String(o.t) } : {}) })}`;
+    return `<details class="ops"><summary class="mini">Operações (${ops.length})</summary>
+      ${pb ? `<p class="small">Seguiu o bot: ${t(pb.seguiu)} · contrariou: ${t(pb.contrariou)}</p>` : ''}
+      <ul class="small">${ops.map((o) => `<li><b>${esc(o.simbolo)}</b> ${esc(o.tf)} · ${o.lado === 'venda' ? 'venda' : 'compra'} · <span class="${o.resultado === 'acerto' ? 'ok-t' : 'erro-t'}">${o.resultado === 'acerto' ? 'acerto' : 'erro'}</span>${o.r != null ? ` (${String(o.r).replace('.', ',')} R)` : ''}${o.seguiuBot ? ` · ${o.seguiuBot === 'seguiu' ? 'seguiu o bot' : 'contrariou o bot'}` : ''} · <a href="${esc(link(o))}" target="_blank" rel="noopener">Ver no gráfico</a></li>`).join('')}</ul></details>`;
+  }
+
   function rowRegra(r) {
     const s = r.stats;
     const pequena = s.amostra < min;
@@ -78,11 +97,15 @@ export async function renderEstudos(view, ui) {
       <td class="num">${PCT(s.taxa)}${pequena ? `<br><small class="muted" title="Menos de ${min} resultados">amostra ${s.amostra}</small>` : ''}</td>
       <td>${sparkline(s.porDia)}</td>
       <td><span class="pill ${r.status === 'ativa' ? 'ok' : r.status === 'descartada' ? 'erro' : 'pendente'}">${esc(r.status)}</span></td>
-      <td><div class="acts">${r.status !== 'ativa' ? `<button class="mini ok" data-st="ativa" ${pequena || ui.readOnly() ? 'disabled' : ''} title="${pequena ? `Precisa de ${min} resultados (tem ${s.amostra})` : 'Promover para ativa'}">Promover</button>` : `<button class="mini" data-st="em teste" ${dis()}>Voltar para teste</button>`}${r.status !== 'descartada' ? `<button class="mini danger" data-st="descartada" ${dis()}>Descartar</button>` : `<button class="mini" data-st="em teste" ${dis()}>Reabrir</button>`}</div></td></tr>`;
+      <td><div class="acts">${opsHtml(r)}${r.status !== 'ativa' ? `<button class="mini ok" data-st="ativa" ${pequena || ui.readOnly() ? 'disabled' : ''} title="${pequena ? `Precisa de ${min} resultados (tem ${s.amostra})` : 'Promover para ativa'}">Promover</button>` : `<button class="mini" data-st="em teste" ${dis()}>Voltar para teste</button>`}${r.status !== 'descartada' ? `<button class="mini danger" data-st="descartada" ${dis()}>Descartar</button>` : `<button class="mini" data-st="em teste" ${dis()}>Reabrir</button>`}</div></td></tr>`;
   }
 
   // filtros
   const rerender = () => renderEstudos(view, ui);
+  view.querySelector('#limparRegraQ')?.addEventListener('click', () => {
+    state.regraQ = '';
+    rerender();
+  });
   for (const [id, k] of [['fTipo', 'tipo'], ['fPais', 'pais'], ['fStatus', 'status'], ['rStatus', 'rstatus']]) view.querySelector(`#${id}`).onchange = (e) => ((state[k] = e.target.value), rerender());
   let t;
   view.querySelector('#fQ').oninput = (e) => {

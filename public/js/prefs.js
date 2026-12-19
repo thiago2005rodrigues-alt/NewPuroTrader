@@ -111,10 +111,10 @@ export function saveLayout(storage, layout) {
 }
 
 // ---------- Telas e rotas por hash ----------
-export const VIEWS = ['painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'personalizar'];
+export const VIEWS = ['mesa', 'painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'personalizar'];
 export function parseRoute(hash) {
   const id = String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0];
-  return VIEWS.includes(id) ? id : 'painel';
+  return VIEWS.includes(id) ? id : 'mesa';
 }
 
 // ---------- Carrossel ----------
@@ -155,13 +155,15 @@ export function parseDeepLink(hash) {
     p: p && /^[a-z0-9]{2,12}$/.test(p) ? p : null,
     s: sym && /^[A-Z0-9/^=._-]{2,12}$/i.test(sym) ? sym.toUpperCase() : null,
     tf: tf && TFS.includes(tf.toUpperCase()) ? tf.toUpperCase() : null,
+    t: /^\d{9,11}$/.test(sp.get('t') || '') ? Number(sp.get('t')) : null, // vela exata (segundos), para "Ver no gráfico"
   };
 }
-export function deepLink({ view = 'mercado', p, s, tf }) {
+export function deepLink({ view = 'mesa', p, s, tf, t }) {
   const sp = new URLSearchParams();
   if (p) sp.set('p', p);
   if (s) sp.set('s', s);
   if (tf) sp.set('tf', tf);
+  if (t) sp.set('t', String(t));
   return `#/${view}${sp.toString() ? `?${sp}` : ''}`;
 }
 

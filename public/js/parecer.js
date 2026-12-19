@@ -70,7 +70,8 @@ export function init(ctx) {
     mudou(null, { fim: true });
     $('parecerOut').innerHTML = '';
   };
-  C.chart.onPlanoChange = (p, o) => mudou(p, o);
+  const antes = C.chart.onPlanoChange;
+  C.chart.onPlanoChange = (p, o) => (C.state.view === 'mesa' ? antes?.(p, o) : mudou(p, o));
   onSymbolChange();
 }
 
@@ -155,7 +156,7 @@ async function testar() {
 }
 
 export function onSymbolChange() {
-  if (!C) return;
+  if (!C || C.state.view === 'mesa') return;
   const p = planos[C.state.symbol] || null;
   C.chart.ladoFixo = Boolean(p?.lado);
   C.chart.setPlano(p);

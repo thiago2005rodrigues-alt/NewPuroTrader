@@ -66,7 +66,7 @@ export async function recordEvents(eventos, usuario = 'anon') {
   for (const e of eventos.slice(0, 50)) {
     if (!['disparo', 'desfecho'].includes(e?.tipo) || !Array.isArray(e.regras)) continue;
     if (e.tipo === 'desfecho' && !['acerto', 'erro'].includes(e.resultado)) continue;
-    const origem = e.origem === 'demo' ? 'demo' : 'rastreado';
+    const origem = e.origem === 'demo' || e.origem === 'mesa' ? 'demo' : 'rastreado';
     const dia = new Date(Number(e.t) || Date.now()).toISOString().slice(0, 10);
     for (const id of e.regras.slice(0, 30)) {
       if (typeof id !== 'string' || id.length > 60) continue;
@@ -81,6 +81,17 @@ export async function recordEvents(eventos, usuario = 'anon') {
         r.porOrigem[origem][campo]++;
         const d = (r.porDia[dia] ||= { acertos: 0, erros: 0 });
         d[campo]++;
+        // seguiu ou contrariou o bot (operações do usuário na Mesa)
+        if (['seguiu', 'contrariou'].includes(e.seguiuBot)) {
+          r.porBot ||= { seguiu: { acertos: 0, erros: 0 }, contrariou: { acertos: 0, erros: 0 } };
+          r.porBot[e.seguiuBot][campo]++;
+        }
+        // últimas operações em que a regra disparou, para o "Ver no gráfico"
+        if (origem === 'demo' && typeof e.simbolo === 'string') {
+          r.operacoes ||= [];
+          r.operacoes.unshift({ simbolo: String(e.simbolo).slice(0, 12), plataforma: ['mt5', 'b3', 'cripto'].includes(e.plataforma) ? e.plataforma : null, tf: String(e.tf || '').slice(0, 4), t: Number(e.tVela || e.t) || null, resultado: e.resultado, lado: e.lado === 'venda' ? 'venda' : 'compra', seguiuBot: ['seguiu', 'contrariou'].includes(e.seguiuBot) ? e.seguiuBot : null, r: Number.isFinite(+e.r) ? +e.r : null });
+          r.operacoes = r.operacoes.slice(0, 30);
+        }
       }
       novos++;
     }

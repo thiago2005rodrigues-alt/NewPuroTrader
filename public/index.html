@@ -86,7 +86,8 @@
       <select id="platformSel"><option value="mt5">MetaTrader 5</option><option value="b3">B3</option><option value="cripto">Cripto</option></select>
     </div>
 
-    <span id="feedBadge" class="live" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
+    <span id="feedBadge" class="live bar-feed" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
+    <a id="barAsset" class="bar-asset" href="#/mesa" aria-label="Ativo atual na Mesa"><b id="barSym" translate="no">—</b><span id="barPx" class="num">—</span><span id="barChg" class="num"></span></a>
 
     <div class="bar-right">
       <button id="voiceBtn" class="voice" type="button" aria-pressed="false">
@@ -94,25 +95,35 @@
         <svg class="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         <span id="voiceLabel">Narração desligada</span>
       </button>
+      <button id="paletteBtn" class="icon-ghost" type="button" aria-label="Comandos (Ctrl+K)" title="Comandos (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></button>
       <button id="powerBtn" class="power" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
         <span id="powerLabel">Dashboard ligado</span>
       </button>
+      <div class="profile">
+        <button id="profileBtn" class="icon-ghost profile-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu"><span id="profileInit" aria-hidden="true">·</span><span class="sr-only" id="profileName">Perfil</span></button>
+        <div id="profileMenu" class="profile-menu" hidden>
+          <p id="profileText" class="small"></p>
+          <a href="#/personalizar">Ajustes e tema</a>
+          <button id="logoutBtn2" class="btn btn-ghost" type="button" hidden>Sair</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <div class="frame">
     <nav id="sidenav" class="sidenav" aria-label="Telas">
       <ul>
+        <li><a href="#/mesa" data-route="mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 12l3-3 3 2 4-4"/><path d="M8 20h8M12 16v4"/></svg><span>Mesa</span></a></li>
         <li><a href="#/painel" data-route="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span>Painel</span></a></li>
         <li><a href="#/mercado" data-route="mercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M17 3v18"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="6" rx="1"/></svg><span>Mercado</span></a></li>
         <li><a href="#/noticias" data-route="noticias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span>Notícias</span></a></li>
         <li><a href="#/projecoes" data-route="projecoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5" /></svg><span>Projeções</span></a></li>
-        <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta demo</span></a></li>
+        <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta</span></a></li>
         <li><a href="#/bot" data-route="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Bot</span></a></li>
-        <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro IA</span></a></li>
+        <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro</span></a></li>
         <li><a href="#/diario" data-route="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h7M9 12h7"/></svg><span>Diário</span></a></li>
-        <li><a href="#/personalizar" data-route="personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Personalizar</span></a></li>
+        <li><a href="#/personalizar" data-route="personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Ajustes</span></a></li>
       </ul>
       <div id="navUser" class="nav-user" hidden>
         <span>Conectado como <b id="navUserName"></b></span>
@@ -145,6 +156,61 @@
         <button id="powerOn" class="btn btn-lg" type="button">Ligar dashboard</button>
       </section>
 
+      <section class="view" data-view="mesa" aria-labelledby="t-mesa" hidden>
+        <h1 id="t-mesa" class="sr-only">Mesa de operação</h1>
+        <div id="mesa" class="mesa">
+          <aside class="mesa-left" aria-label="Lista de ativos">
+            <div class="ml-head"><label class="sr-only" for="mesaBusca">Buscar ativo</label><input id="mesaBusca" type="search" placeholder="Buscar ativo" autocomplete="off" /></div>
+            <ul id="mesaLista" class="ml-list"></ul>
+          </aside>
+          <div class="mesa-resizer" data-resize="left" role="separator" aria-orientation="vertical" aria-label="Largura da lista de ativos (setas)" tabindex="0"></div>
+          <div class="mesa-center">
+            <div id="mesaCharts" class="mesa-charts" data-n="1"><div data-slot="grafico" class="mc-main"></div></div>
+            <section id="mesaDrawer" class="drawer" aria-label="Posições, ordens e histórico">
+              <div class="drawer-head">
+                <div id="drawerTabs" class="drawer-tabs" role="tablist" aria-label="Gaveta da Mesa"></div>
+                <button id="drawerToggle" class="icon-sq" type="button" aria-expanded="false" aria-controls="drawerBody" aria-label="Abrir a gaveta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+              </div>
+              <div id="drawerBody" class="drawer-body" role="tabpanel" tabindex="0"></div>
+            </section>
+          </div>
+          <div class="mesa-resizer" data-resize="right" role="separator" aria-orientation="vertical" aria-label="Largura da boleta (setas)" tabindex="0"></div>
+          <aside class="mesa-right" aria-label="Boleta e painel do bot">
+            <section id="boleta" class="boleta" aria-labelledby="boletaTitulo">
+              <div class="block-head"><h2 id="boletaTitulo">Boleta</h2>
+                <button id="contaSwitch" class="switch sw-sm" type="button" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Ligar conta demo</span></button>
+              </div>
+              <form id="boletaForm" class="boleta-form" novalidate>
+                <div class="seg bo-lado" role="group" aria-label="Lado"><button type="button" data-blado="compra" aria-pressed="true">Compra</button><button type="button" data-blado="venda" aria-pressed="false">Venda</button></div>
+                <label>Tipo<select name="tipo"><option value="mercado">A mercado</option><option value="limite">Limite</option><option value="stop">Stop</option></select></label>
+                <label id="bPrecoWrap" hidden>Preço da ordem<input name="preco" type="number" step="any" inputmode="decimal" autocomplete="off" /></label>
+                <label>Risco (% do saldo)<input id="riscoPct" name="riscoPct" type="number" step="0.1" min="0.1" max="5" inputmode="decimal" value="1" autocomplete="off" /></label>
+                <label>Stop<input name="stop" type="number" step="any" inputmode="decimal" autocomplete="off" /></label>
+                <label>Alvo<input name="alvo" type="number" step="any" inputmode="decimal" autocomplete="off" /></label>
+              </form>
+              <div class="row bo-help"><button id="usarCenario" class="chip-btn" type="button">Usar cenário do bot</button><button id="boletaParecer" class="chip-btn" type="button">Pedir parecer</button></div>
+              <div id="boletaPrevia" class="bo-previa" aria-live="polite"></div>
+              <div id="boletaParecerOut" class="bo-parecer" aria-live="polite"></div>
+              <div class="bo-go"><button id="btnComprar" class="btn-buy" type="button" aria-keyshortcuts="B">Comprar <kbd>B</kbd></button><button id="btnVender" class="btn-sell" type="button" aria-keyshortcuts="S">Vender <kbd>S</kbd></button></div>
+              <div id="boletaConf" class="bo-conf" role="alertdialog" aria-labelledby="confTexto" hidden>
+                <p id="confTexto"></p>
+                <div class="row"><button id="confOk" class="btn" type="button">Confirmar</button><button id="confCancel" class="btn btn-ghost" type="button">Cancelar <kbd>Esc</kbd></button></div>
+              </div>
+              <p class="muted small">Conta demo. Nenhuma ordem vai para corretora.</p>
+            </section>
+            <section id="botPanel" class="botpanel" aria-labelledby="botPanelTitle">
+              <div class="block-head"><h2 id="botPanelTitle">Painel do bot</h2></div>
+              <div id="botPanelBody"></div>
+            </section>
+          </aside>
+        </div>
+        <div class="boleta-dock" aria-label="Comprar ou vender">
+          <span id="dockInfo" class="small muted"></span>
+          <button id="dockComprar" class="btn-buy" type="button">Comprar</button>
+          <button id="dockVender" class="btn-sell" type="button">Vender</button>
+        </div>
+      </section>
+
       <section class="view" data-view="painel" aria-labelledby="t-painel">
         <h1 id="t-painel" class="sr-only">Painel</h1>
         <div id="painelGrid" class="pgrid">
@@ -155,6 +221,7 @@
 
       <section class="view" data-view="mercado" aria-labelledby="t-mercado" hidden>
         <h1 id="t-mercado" class="sr-only">Mercado</h1>
+        <p class="go-mesa">A <b>Mesa</b> junta o gráfico, a boleta e o painel do bot numa tela só. <a class="btn btn-sm" href="#/mesa">Abrir a Mesa</a></p>
         <div class="mgrid">
           <div data-slot="sessoes" class="m-top"></div>
           <div data-slot="grafico" class="m-main"></div>
@@ -180,7 +247,7 @@
 
       <section class="view" data-view="conta" aria-labelledby="t-conta" hidden>
         <header class="vhead">
-          <div><h1 id="t-conta">Conta demo</h1><p>Conta simulada para treinar os cenários com dinheiro de mentira. Usa as regras de contrato da plataforma escolhida. Nada é enviado a corretoras.</p></div>
+          <div><h1 id="t-conta">Conta demo</h1><p class="go-mesa">Para operar olhando o gráfico e o bot, use a <a href="#/mesa">Mesa</a>.</p><p>Conta simulada para treinar os cenários com dinheiro de mentira. Usa as regras de contrato da plataforma escolhida. Nada é enviado a corretoras.</p></div>
           <button class="switch" type="button" data-module="conta" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Conta demo desligada</span></button>
         </header>
         <div id="contaView"></div>
@@ -215,7 +282,19 @@
           <button id="resetLayout" class="btn btn-ghost" type="button">Restaurar padrão</button>
         </header>
         <div class="presets" role="group" aria-label="Predefinições"></div>
-        <label class="tg big-font"><input id="fontToggle" type="checkbox" /> Texto maior em todo o site</label>
+        <div class="pers-row">
+          <label class="tg big-font"><input id="fontToggle" type="checkbox" /> Texto maior em todo o site</label>
+          <label class="tg"><input id="hcToggle" type="checkbox" /> Tema escuro de alto contraste</label>
+        </div>
+        <fieldset id="mesaCfg" class="mesa-cfg">
+          <legend>Mesa</legend>
+          <label class="tg"><input type="checkbox" name="lista" /> Lista de ativos à esquerda</label>
+          <label class="tg"><input type="checkbox" name="bot" /> Painel do bot ao lado da boleta</label>
+          <label class="tg"><input type="checkbox" name="gavetaAberta" /> Gaveta aberta ao entrar</label>
+          <label class="tg"><input type="checkbox" name="confirmar" /> Confirmar antes de enviar a ordem</label>
+          <label>Gráficos<select name="graficos"><option value="1">1</option><option value="2">2</option><option value="4">4</option></select></label>
+          <label>Risco padrão (%)<input name="riscoPct" type="number" step="0.1" min="0.1" max="5" inputmode="decimal" /></label>
+        </fieldset>
         <ol id="blockList" class="blist"></ol>
         <p id="persStatus" class="sr-only" role="status"></p>
       </section>
@@ -233,6 +312,8 @@
       <div><dt><kbd>H</kbd> <kbd>T</kbd> <kbd>R</kbd> <kbd>U</kbd></dt><dd>Linha, tendência, retângulo e régua</dd></div>
       <div><dt><kbd>A</kbd></dt><dd>Minha análise: marcar entrada, stop e alvo</dd></div>
       <div><dt><kbd>Esc</kbd></dt><dd>Sai da ferramenta de desenho ou fecha esta janela</dd></div>
+      <div><dt><kbd>B</kbd> <kbd>S</kbd></dt><dd>Na Mesa: comprar ou vender pela boleta (pede confirmação)</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Paleta de comandos</dd></div>
       <div><dt><kbd>?</kbd></dt><dd>Mostra esta lista</dd></div>
     </dl>
     <p class="muted small">Os atalhos não funcionam enquanto você digita num campo.</p>
@@ -245,6 +326,14 @@
     <ul id="openNowList" class="open-list"></ul>
     <form method="dialog"><button class="btn">Fechar</button></form>
   </dialog>
+
+  <dialog id="paletteDlg" class="dlg palette" aria-label="Paleta de comandos">
+    <label class="sr-only" for="paletteInput">Comando</label>
+    <input id="paletteInput" type="text" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" autocomplete="off" placeholder="Ir para tela, trocar ativo, comprar, vender…" />
+    <ul id="paletteList" class="palette-list" role="listbox" aria-label="Comandos"></ul>
+    <p class="muted small">Setas para escolher, Enter para executar, Esc para fechar.</p>
+  </dialog>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
   <!-- Blocos do Painel. Ficam aqui até serem colocados na tela ativa. -->
   <div id="blockStore" hidden>
@@ -261,6 +350,7 @@
         <div id="tfs" class="seg seg-sm" role="group" aria-label="Tempo gráfico"><button type="button" data-tf="M1" aria-pressed="false">M1</button><button type="button" data-tf="M5" aria-pressed="false">M5</button><button type="button" data-tf="M15" aria-pressed="false">M15</button><button type="button" data-tf="H1" aria-pressed="false">H1</button><button type="button" data-tf="H4" aria-pressed="false">H4</button><button type="button" data-tf="D1" aria-pressed="false">D1</button></div>
         <span id="mtfChip" class="mtf" role="status"></span>
         <div class="stage-icons" role="toolbar" aria-label="Ações do gráfico">
+          <div id="chartCount" class="seg seg-sm chart-count" role="group" aria-label="Quantidade de gráficos"><button type="button" data-n="1" aria-pressed="true" aria-label="1 gráfico">1</button><button type="button" data-n="2" aria-pressed="false" aria-label="2 gráficos">2</button><button type="button" data-n="4" aria-pressed="false" aria-label="4 gráficos">4</button></div>
           <button type="button" id="alertBtn" class="icon-sq" aria-haspopup="true" aria-expanded="false" aria-controls="alertForm" aria-label="Criar alerta de preço" data-tip="Alerta de preço"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
           <button type="button" id="pngBtn" class="icon-sq" aria-label="Salvar o gráfico como imagem PNG" data-tip="Salvar PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></button>
           <button type="button" id="fsBtn" class="icon-sq" aria-pressed="false" aria-label="Tela cheia (F)" data-tip="Tela cheia (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -302,6 +392,7 @@
           <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
           <div class="chart-skel" aria-hidden="true"><div class="skel skel-area"></div></div>
           <div id="alertList" class="alert-list" aria-live="polite"></div>
+          <div id="posAcoes" class="pos-acoes"></div>
           <div class="legend" aria-hidden="true"><span class="e20">Média 20</span><span class="e50">Média 50</span><span class="z">Zona</span></div>
           <p id="ohlc" class="ohlc num" aria-live="off"></p>
         </div>

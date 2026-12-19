@@ -1,5 +1,5 @@
 // Rotas da API compartilhadas entre o servidor local (server/index.js) e a função da Vercel (api/index.js).
-import { SYMBOLS, TIMEFRAMES, KEYS } from './config.js';
+import { SYMBOLS, TIMEFRAMES, KEYS, BINANCE_REST_URL } from './config.js';
 import { brapiConfigured, b3Quotes, redact } from './feeds/b3.js';
 import { platformList, DEFAULT_PLATFORM } from './platforms.js';
 import { SESSIONS } from './engine/sessions.js';
@@ -197,7 +197,9 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
       return true;
     }
     try {
-      sendJSON(res, 200, await b3Quotes(), 60, { protegido: true });
+      const plat = url.searchParams.get('p') || 'b3';
+      const out = plat === 'b3' ? await b3Quotes() : await binanceQuotes();
+      sendJSON(res, 200, out, plat === 'b3' ? 60 : 30, { protegido: true });
     } catch (e) {
       sendJSON(res, 200, { itens: {}, fonte: null, motivo: redact(e.message) });
     }
@@ -252,6 +254,31 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     return true;
   }
   return false;
+}
+
+// Preço e variação de 24 h de todos os ativos da Binance numa chamada (lista de ativos da Mesa)
+let binCache = { at: 0, p: null };
+async function binanceQuotes() {
+  if (binCache.p && Date.now() - binCache.at < 30e3) return binCache.p;
+  const ativos = Object.entries(SYMBOLS).filter(([, s]) => s.binance);
+  const p = (async () => {
+    const r = await fetch(`${BINANCE_REST_URL}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(ativos.map(([, s]) => s.binance)))}`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`Binance respondeu HTTP ${r.status}.`);
+    const lista = await r.json();
+    const itens = {};
+    for (const [sym, s] of ativos) {
+      const q = lista.find((x) => x.symbol === s.binance);
+      if (q) itens[sym] = { preco: Number(q.lastPrice), varPct: Number(q.priceChangePercent), t: null, referencia: false };
+    }
+    return { itens, fonte: 'Binance', motivo: null };
+  })();
+  binCache = { at: Date.now(), p };
+  try {
+    return await p;
+  } catch (e) {
+    binCache = { at: 0, p: null };
+    throw e;
+  }
 }
 
 // Cache de snapshot por instância: com login ativo a CDN não guarda, então isto protege as cotas das fontes.

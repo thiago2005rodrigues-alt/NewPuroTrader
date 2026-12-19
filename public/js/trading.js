@@ -1,9 +1,9 @@
 // Conta demo, projeções, bot e cérebro na tela. A lógica fica em demo.js, bot.js e cerebro.js (testados no Node).
 // Tudo é simulação: nenhuma ordem vai para corretora.
-import { createAccount, sizeByRisk, openPosition, placeOrder, cancelOrder, closePosition, partialClose, breakeven, processCandles, processLive, openResult, metrics, resultadoDoDia, toCSV, pickNewer, SALDO_PADRAO } from './demo.js';
+import { createAccount, sizeByRisk, openPosition, placeOrder, cancelOrder, closePosition, partialClose, breakeven, processCandles, processLive, openResult, metrics, resultadoDoDia, toCSV, pickNewer, SALDO_PADRAO, moverNiveis, moverOrdem } from './demo.js';
 import { normalizeBot, decide, BOT_PADRAO } from './bot.js';
 import { createBrain, contextOf, record, trackScenario, trackParecer, advanceVirtual, stats, suggestions } from './cerebro.js';
-import { rrTexto, riscoCenario } from './explica.js';
+import { rrTexto, riscoCenario, contextoBot, forcaSinal } from './explica.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (id) => document.getElementById(id);
@@ -132,7 +132,10 @@ function applyCandles(symbol, candles, tf) {
 
 function handleEvents(ev, acc, plat) {
   for (const e of ev) {
-    if (e.tipo === 'executada') C.addMsg(`Conta demo: ordem executada em ${acc.posicoes.find((p) => p.id === e.posicao)?.symbol}.`, 'ia');
+    if (e.tipo === 'executada') {
+      C.addMsg(`Conta demo: ordem executada em ${acc.posicoes.find((p) => p.id === e.posicao)?.symbol}.`, 'ia');
+      C.toast?.('Ordem executada na conta demo.', 'info');
+    }
     if (e.tipo === 'fechada') {
       const res = e.resultado > 0 ? 'acerto' : 'erro';
       C.addMsg(`Conta demo: ${LADO[e.lado].toLowerCase()} em ${e.symbol} ${e.desfecho} (${money(e.resultado, acc.moeda)}${e.r != null ? `, ${String(e.r).replace('.', ',')} R` : ''}).`, 'ia');
@@ -140,16 +143,17 @@ function handleEvents(ev, acc, plat) {
         record(S.brain, { contexto: e.projecao.contexto, resultado: res, r: e.r, origem: 'demo', t: e.fechada, cenario: e.projecao.cenario });
         save('cerebro');
       }
-      if (e.motivo !== 'manual') reportOutcome(e.projecao?.regras || [], res, 'demo', e.symbol, e.tf, e.fechada);
+      if (e.motivo !== 'manual') reportOutcome(e.projecao?.regras || [], res, 'demo', e.symbol, e.tf, e.fechada, { plataforma: plat, tVela: e.projecao?.t, seguiuBot: e.projecao?.bot?.seguiu, lado: e.lado, r: e.r });
+      C.toast?.(`${LADO[e.lado]} ${e.symbol}: ${e.desfecho} (${money(e.resultado, acc.moeda)})`, e.resultado >= 0 ? 'up' : 'down');
     }
     if (e.tipo === 'recusada') C.addMsg(`Conta demo: ordem recusada (${e.motivo}).`, 'ia');
   }
   if (ev.length) renderAll();
 }
 
-function reportOutcome(regras, resultado, origem, simbolo, tf, t) {
+function reportOutcome(regras, resultado, origem, simbolo, tf, t, extra = {}) {
   if (!regras?.length) return;
-  C.api('/api/estudos/eventos', { method: 'POST', body: { eventos: [{ tipo: 'desfecho', regras, resultado, origem, simbolo, tf, t }] } }).catch(() => {});
+  C.api('/api/estudos/eventos', { method: 'POST', body: { eventos: [{ tipo: 'desfecho', regras, resultado, origem, simbolo, tf, t, ...extra }] } }).catch(() => {});
 }
 
 // Chamado pelo app a cada análise nova (vela fechada) e a cada tick
@@ -194,10 +198,12 @@ export function onTick(candle) {
   updateLive(candle.c);
 }
 
-function ctxAgora() {
+function ctxAgora(lado = null, parecer = null) {
   const st = C.state;
   const sessoes = (st.snap?.status?.mercado?.sessions || []).filter((s) => s.ativa).map((s) => s.id);
-  return contextOf(st.snap.analysis, { symbol: st.symbol, tf: st.tf, sessoes });
+  const c = contextOf(st.snap.analysis, { symbol: st.symbol, tf: st.tf, sessoes });
+  if (lado) c.seguiuBot = contextoBot(st.snap.analysis, lado, { parecer }).seguiu;
+  return c;
 }
 
 // ---------- operar ----------
@@ -217,7 +223,7 @@ export function operarCenario(c, { origem = 'manual', riscoPct } = {}) {
   const lotes = sizeByRisk({ saldo: acc.saldo, riscoPct: risco, entrada: c.entrada, stop: c.stop, contrato });
   const lastT = st.snap.candles.at(-2)?.t;
   const preco = st.snap.candles.at(-1).c;
-  const projecao = { entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, tf: st.tf, vies: st.snap.analysis.confluencia.vies, cenario: c.titulo, regras: (st.snap.analysis.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora() };
+  const projecao = { entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, tf: st.tf, vies: st.snap.analysis.confluencia.vies, cenario: c.titulo, regras: (st.snap.analysis.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(c.lado), bot: contextoBot(st.snap.analysis, c.lado) };
   const d = c.lado === 'compra' ? 1 : -1;
   let item;
   // preço já na entrada ou além dela a favor: entra a mercado; senão deixa ordem limitada na entrada (12 velas)
@@ -257,12 +263,20 @@ function updateChart() {
   const sym = st.symbol;
   const acc = S.demo.contas[st.platform];
   const preco = st.snap?.candles?.at(-1)?.c;
-  if (on('projecoes')) {
+  const mesa = st.view === 'mesa';
+  const marks = [];
+  if (on('projecoes') || mesa) {
     for (const p of acc?.posicoes.filter((x) => x.symbol === sym) || []) {
       const r = preco != null ? openResult(p, preco) : null;
-      list.push({ lado: p.lado, entrada: p.projecao.entrada, stop: p.stop, alvo: p.alvo, t0: p.projecao.t ?? p.aberta, estado: 'ativa', rotulo: `${LADO[p.lado]} ${qty(p.lotes)} · ${r ? `${money(r.total, acc.moeda)} · ${String(r.r ?? '—').replace('.', ',')} R` : ''} · dentro do plano` });
+      list.push({ id: p.id, tipo: 'posicao', arrastavel: mesa, lado: p.lado, entrada: p.entrada, stop: p.stop, alvo: p.alvo, t0: p.projecao.t ?? p.aberta, estado: 'ativa', pnl: r?.total ?? null, rotulo: `${LADO[p.lado]} ${qty(p.lotes)} · ${r ? `${money(r.total, acc.moeda)} · ${String(r.r ?? '—').replace('.', ',')} R` : ''}` });
+      marks.push({ t: p.aberta, preco: p.entrada, tipo: 'entrada', lado: p.lado });
     }
-    for (const o of acc?.ordens.filter((x) => x.symbol === sym) || []) list.push({ lado: o.lado, entrada: o.preco, stop: o.stop, alvo: o.alvo, t0: o.criada, estado: 'ativa', tracejada: true, rotulo: `Ordem ${o.tipo} · ${LADO[o.lado].toLowerCase()} ${qty(o.lotes)}` });
+    for (const o of acc?.ordens.filter((x) => x.symbol === sym) || []) list.push({ id: o.id, tipo: 'ordem', arrastavel: mesa, lado: o.lado, entrada: o.preco, stop: o.stop, alvo: o.alvo, t0: o.criada, estado: 'ativa', tracejada: true, rotulo: `Ordem ${o.tipo} · ${LADO[o.lado].toLowerCase()} ${qty(o.lotes)}` });
+    for (const h of (acc?.historico || []).filter((x) => x.symbol === sym).slice(-20)) {
+      marks.push({ t: h.aberta, preco: h.entrada, tipo: 'entrada', lado: h.lado });
+      const saida = h.parciais?.at(-1)?.preco ?? h.entrada;
+      marks.push({ t: h.fechada, preco: saida, tipo: 'saida', lado: h.lado, ok: h.resultado >= 0 });
+    }
     for (const h of (acc?.historico || []).filter((x) => x.symbol === sym).slice(-3)) {
       list.push({ lado: h.lado, entrada: h.projecao.entrada, stop: h.stopInicial, alvo: h.alvo, t0: h.projecao.t ?? h.aberta, t1: h.fechada, estado: h.motivo, destaque: S.review === h.id, rotulo: `${h.desfecho} · ${money(h.resultado, acc.moeda)}${h.r != null ? ` · ${String(h.r).replace('.', ',')} R` : ''}` });
     }
@@ -270,7 +284,9 @@ function updateChart() {
     const fav = st.snap?.analysis?.cenarios?.find((c) => c.favorecido && c.entrada != null && !c.bloqueado);
     if (fav && !list.some((x) => x.estado === 'virtual')) list.push({ lado: fav.lado, entrada: fav.entrada, stop: fav.stop, alvo: fav.alvo, t0: st.snap.candles.at(-2)?.t, estado: 'virtual', tracejada: true, rotulo: `Cenário favorecido · ${fav.titulo}` });
   }
+  C.chart.marks = marks;
   C.chart.setProjections(list);
+  C.onTrading?.();
 }
 
 function updateLive() {
@@ -574,6 +590,91 @@ export function bindScenarioButtons(container, analysis) {
       C.addMsg(e.message, 'ia', Date.now(), false);
     }
   }));
+}
+
+// ---------- Mesa: boleta e ações direto no gráfico ----------
+export function mesaDados() {
+  const acc = conta();
+  return { acc, moeda: acc.moeda, posicoes: acc.posicoes, ordens: acc.ordens, historico: acc.historico, botLog: S.bot.log, pareceres: S.brain.pareceres || [], precoAtual: precoAtual };
+}
+export function resultadoPos(p) {
+  const px = precoAtual(p.symbol);
+  return px == null ? null : openResult(p, px);
+}
+
+// Prévia da boleta: lote pelo risco, risco e ganho em moeda e em R
+export function previaOrdem({ lado, tipo, preco, stop, alvo, riscoPct }) {
+  const st = C.state;
+  const acc = conta();
+  const contrato = contratoDe(st.symbol);
+  const atual = st.snap?.candles?.at(-1)?.c;
+  const entrada = tipo === 'mercado' ? atual : preco;
+  if (!(entrada > 0) || !(stop > 0)) return { erro: 'Informe o stop (e o preço da ordem pendente).' };
+  if ((stop - entrada) * (lado === 'compra' ? 1 : -1) >= 0) return { erro: lado === 'compra' ? 'Na compra, o stop fica abaixo da entrada.' : 'Na venda, o stop fica acima da entrada.' };
+  try {
+    const lotes = sizeByRisk({ saldo: acc.saldo, riscoPct, entrada, stop, contrato });
+    const risco = Math.abs(entrada - stop) * lotes * contrato.valorPorPontoPorLote;
+    const ganho = alvo ? Math.abs(alvo - entrada) * lotes * contrato.valorPorPontoPorLote : null;
+    return { entrada, lotes, unidade: lotes === 1 ? contrato.unidade : { lote: 'lotes', contrato: 'contratos', 'ação': 'ações', cota: 'cotas' }[contrato.unidade] || contrato.unidade, risco, ganho, rr: ganho ? ganho / risco : null, moeda: acc.moeda, riscoTxt: money(risco, acc.moeda), ganhoTxt: ganho != null ? money(ganho, acc.moeda) : null, lotesTxt: qty(lotes), forca: st.snap?.analysis?.pronto ? forcaSinal(st.snap.analysis.confluencia.score).nivel : null };
+  } catch (e) {
+    return { erro: e.message };
+  }
+}
+
+export function enviarOrdem({ lado, tipo, preco, stop, alvo, riscoPct, parecer = null }) {
+  const st = C.state;
+  if (!on('conta')) throw new Error('Ligue a Conta demo para operar (interruptor na boleta).');
+  if (st.snap?.status?.simulado) throw new Error('Os dados estão simulados: a conta demo só opera com cotação real.');
+  const pv = previaOrdem({ lado, tipo, preco, stop, alvo, riscoPct });
+  if (pv.erro) throw new Error(pv.erro);
+  const acc = conta();
+  const contrato = contratoDe(st.symbol);
+  const a = st.snap.analysis;
+  const lastT = st.snap.candles.at(-2)?.t;
+  const bot = contextoBot(a, lado, { parecer });
+  const projecao = { entrada: pv.entrada, stop, alvo: alvo || null, t: lastT, tf: st.tf, vies: a?.confluencia?.vies, cenario: 'Boleta da Mesa', regras: (a?.regras?.disparadas || []).filter((r) => r.status === 'ativa').map((r) => r.id), contexto: ctxAgora(lado, parecer), bot };
+  const item = tipo === 'mercado'
+    ? openPosition(acc, { symbol: st.symbol, lado, lotes: pv.lotes, preco: pv.entrada, stop, alvo: alvo || null, t: Math.floor(Date.now() / 1000), contrato, origem: 'mesa', projecao, tf: st.tf })
+    : placeOrder(acc, { symbol: st.symbol, lado, tipo, preco, lotes: pv.lotes, stop, alvo: alvo || null, t: lastT, contrato, origem: 'mesa', projecao, tf: st.tf });
+  save('demo');
+  C.addMsg(`Conta demo: ${tipo === 'mercado' ? 'posição aberta' : `ordem ${tipo} criada`} (${LADO[lado].toLowerCase()} ${qty(pv.lotes)} ${contrato.unidade} de ${st.symbol}, stop ${fmtPx(st.symbol, stop)}${alvo ? `, alvo ${fmtPx(st.symbol, alvo)}` : ''}). ${bot.seguiu === 'seguiu' ? 'A favor do bot.' : bot.seguiu === 'contrariou' ? 'Contra o bot.' : 'O bot estava sem sinal.'}`, 'ia', Date.now(), false);
+  updateChart();
+  renderAll();
+  return { item, bot };
+}
+
+function agoraT() {
+  return Math.floor(Date.now() / 1000);
+}
+export function fecharPos(id) {
+  const acc = conta();
+  const p = acc.posicoes.find((x) => x.id === id);
+  const px = precoAtual(p?.symbol);
+  if (px == null) throw new Error('Sem preço atual deste ativo: abra o gráfico dele para fechar.');
+  handleEvents([{ tipo: 'fechada', ...closePosition(acc, id, px, agoraT(), 'manual') }], acc, C.state.platform);
+  save('demo');
+  updateChart();
+}
+export function zeroAZero(id) {
+  breakeven(conta(), id);
+  save('demo');
+  updateChart();
+  renderAll();
+}
+export function cancelarOrdem(id) {
+  cancelOrder(conta(), id);
+  save('demo');
+  updateChart();
+  renderAll();
+}
+// arrastar linhas no gráfico
+export function moverLinha(item, campo, preco) {
+  const acc = conta();
+  if (item.tipo === 'posicao') moverNiveis(acc, item.id, { [campo]: preco });
+  else moverOrdem(acc, item.id, { [campo === 'entrada' ? 'preco' : campo]: preco });
+  save('demo');
+  updateChart();
+  renderAll();
 }
 
 // ---------- Minha análise ----------

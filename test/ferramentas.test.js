@@ -42,12 +42,15 @@ test('lista de mercados: todos os ativos, com destaque só entre os abertos', ()
 
 // ---------- deep link e favoritos ----------
 test('deep link #/mercado?p=b3&s=WDO&tf=M5', () => {
-  assert.deepEqual(parseDeepLink('#/mercado?p=b3&s=WDO&tf=M5'), { view: 'mercado', p: 'b3', s: 'WDO', tf: 'M5' });
-  assert.deepEqual(parseDeepLink('#/mercado?s=xau/usd&tf=h1'), { view: 'mercado', p: null, s: 'XAU/USD', tf: 'H1' });
-  assert.deepEqual(parseDeepLink('#/painel'), { view: 'painel', p: null, s: null, tf: null });
+  assert.deepEqual(parseDeepLink('#/mercado?p=b3&s=WDO&tf=M5'), { view: 'mercado', p: 'b3', s: 'WDO', tf: 'M5', t: null });
+  assert.deepEqual(parseDeepLink('#/mercado?s=xau/usd&tf=h1'), { view: 'mercado', p: null, s: 'XAU/USD', tf: 'H1', t: null });
+  assert.deepEqual(parseDeepLink('#/painel'), { view: 'painel', p: null, s: null, tf: null, t: null });
+  assert.equal(parseDeepLink('#/mesa?s=PETR4&t=1766000000').t, 1766000000);
+  assert.equal(parseDeepLink('#/mesa?t=abc').t, null);
   assert.equal(parseDeepLink('#/mercado?tf=X9&s=<script>').tf, null);
   assert.equal(parseDeepLink('#/mercado?s=<script>').s, null);
-  assert.equal(deepLink({ p: 'b3', s: 'WDO', tf: 'M5' }), '#/mercado?p=b3&s=WDO&tf=M5');
+  assert.equal(deepLink({ p: 'b3', s: 'WDO', tf: 'M5' }), '#/mesa?p=b3&s=WDO&tf=M5');
+  assert.equal(deepLink({ view: 'mercado', p: 'b3', s: 'WDO', tf: 'M5' }), '#/mercado?p=b3&s=WDO&tf=M5');
   assert.equal(parseRoute('#/diario'), 'diario');
 });
 

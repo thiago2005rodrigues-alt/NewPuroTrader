@@ -145,6 +145,70 @@ export function mudancasSessao(antes = [], agora = []) {
   return [...agora.filter((s) => !a.has(s)).map((s) => `${s} abriu`), ...antes.filter((s) => !b.has(s)).map((s) => `${s} fechou`)];
 }
 
+// ---------- horários fixos de alto impacto (não é calendário econômico: janelas habituais) ----------
+export function proximosEventos(date = new Date(), { horas = 3, classe = 'fx' } = {}) {
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const fmtSp = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const parts = (f, d) => {
+    const o = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+    return { dia: o.weekday, min: (Number(o.hour) % 24) * 60 + Number(o.minute) };
+  };
+  const JANELAS = [
+    { f: fmt, min: 8 * 60 + 30, texto: 'janela habitual de dados dos EUA (08:30 de Nova York: CPI, payroll, varejo)', curto: 'dados dos EUA', classes: ['fx', 'index', 'crypto', 'b3futuro', 'b3indice', 'b3acao'] },
+    { f: fmt, min: 9 * 60 + 30, texto: 'abertura do pregão de Nova York', curto: 'abertura de Nova York', classes: ['fx', 'index', 'crypto'] },
+    { f: fmtSp, min: 10 * 60, texto: 'abertura do pregão de ações da B3', curto: 'abertura da B3', classes: ['b3acao', 'b3indice', 'b3futuro'] },
+  ];
+  const out = [];
+  for (let m = 0; m <= horas * 60; m += 5) {
+    const d = new Date(date.getTime() + m * 60e3);
+    for (const j of JANELAS) {
+      if (!j.classes.includes(classe)) continue;
+      const p = parts(j.f, d);
+      if (['Sat', 'Sun'].includes(p.dia)) continue;
+      if (p.min >= j.min && p.min < j.min + 5 && !out.some((e) => e.texto === j.texto)) out.push({ texto: j.texto, curto: j.curto, emMin: m });
+    }
+  }
+  return out;
+}
+
+// ---------- semáforo "Operar agora" ----------
+// sim = cenário favorecido com gatilho perto, risco aceitável e horário limpo; esperar = falta algo; nao = não opere.
+export function semaforo({ analise, mercado = null, eventos = [], simulado = false } = {}) {
+  if (simulado) return { estado: 'nao', texto: 'Não operar', motivo: 'Dados simulados: nada é operado com eles.' };
+  if (!analise?.pronto) return { estado: 'esperar', texto: 'Esperar', motivo: 'A leitura ainda está carregando.' };
+  if (mercado && mercado.aberto === false) return { estado: 'nao', texto: 'Não operar', motivo: 'Mercado fechado para este ativo.' };
+  const fav = (analise.cenarios || []).find((c) => c.favorecido);
+  const bloq = (analise.cenarios || []).find((c) => c.favorecido && c.bloqueado);
+  if (bloq) return { estado: 'nao', texto: 'Não operar', motivo: bloq.bloqueado.texto };
+  const ev = eventos.find((e) => e.emMin <= 30);
+  if (ev) return { estado: 'esperar', texto: 'Esperar', motivo: `${ev.curto ? ev.curto[0].toUpperCase() + ev.curto.slice(1) : 'Evento'} em ${ev.emMin} min: a volatilidade costuma disparar.` };
+  if (!fav || fav.lado === 'aguardar' || fav.entrada == null) return { estado: 'esperar', texto: 'Esperar', motivo: 'Sem cenário favorecido com entrada: o preço está longe das zonas ou sem viés claro.' };
+  const f = forcaSinal(analise.confluencia.score);
+  if (f.nivel === 'Fraca') return { estado: 'esperar', texto: 'Esperar', motivo: 'Força do sinal fraca: poucos sinais concordam.' };
+  if (cenarioFraco(fav)) return { estado: 'esperar', texto: 'Esperar', motivo: `Alvo de só ${fmtNum(fav.rr, 2)} vez o risco no cenário favorecido.` };
+  const dist = analise.atr > 0 ? Math.abs(analise.preco - fav.entrada) / analise.atr : 0;
+  if (dist > 0.6) return { estado: 'esperar', texto: 'Esperar', motivo: `Esperar o preço chegar em ${fmtNum(fav.entrada, 2)} (${fmtNum(dist, 1)} ATR daqui) e o gatilho no fechamento da vela.` };
+  const r = riscoCenario(fav, analise.atr);
+  if (r?.nivel === 'alto') return { estado: 'esperar', texto: 'Esperar', motivo: `Risco alto: ${r.motivos.join('; ')}.` };
+  return { estado: 'sim', texto: 'Sim, no gatilho', motivo: `${fav.titulo}: preço na zona, força ${f.nivel.toLowerCase()}, risco ${r?.nivel || 'médio'}. Só entre com o gatilho no fechamento da vela.` };
+}
+
+// O que o bot dizia na hora da ordem, e se o usuário seguiu ou contrariou
+export function contextoBot(analise, lado, { parecer = null } = {}) {
+  if (!analise?.pronto) return { vies: null, forca: null, cenario: null, ladoBot: null, parecer, seguiu: 'sem sinal' };
+  const fav = (analise.cenarios || []).find((c) => c.favorecido && !c.bloqueado);
+  const ladoBot = fav && fav.lado !== 'aguardar' ? fav.lado : null;
+  return {
+    vies: analise.confluencia.vies,
+    forca: forcaSinal(analise.confluencia.score).nivel,
+    cenario: fav?.titulo || null,
+    ladoBot,
+    parecer,
+    seguiu: !ladoBot ? 'sem sinal' : ladoBot === lado ? 'seguiu' : 'contrariou',
+  };
+}
+export const SEGUIU_TXT = { seguiu: 'Seguiu o bot', contrariou: 'Contrariou o bot', 'sem sinal': 'Bot sem sinal' };
+
 // ---------- balões ⓘ ----------
 // d = dados atuais montados pelo app (todos opcionais). Cada texto diz o que o card mostra agora e como usar.
 const AVISO = 'Isso não é chance de acerto.';
@@ -253,6 +317,21 @@ const TEXTOS = {
     titulo: 'Diário',
     resumo: d.diario ? `${d.diario} operação${d.diario === 1 ? '' : 'ões'} fechada${d.diario === 1 ? '' : 's'} para anotar.` : 'Ainda não há operações fechadas na conta demo.',
     uso: 'Escreva o que pensou e marque etiquetas como "pressa" ou "plano seguido". O relatório semanal mostra o que funciona para você.',
+  }),
+  mesa: (d) => ({
+    titulo: 'Mesa de operação',
+    resumo: `${d.symbol ? `${d.symbol} no ${d.tf}.` : ''} ${d.conta ? `Conta demo com ${d.conta.abertas} posição${d.conta.abertas === 1 ? '' : 'ões'} aberta${d.conta.abertas === 1 ? '' : 's'}.` : ''}`.trim() || 'Gráfico, boleta e painel do bot na mesma tela.',
+    uso: 'Escolha o ativo à esquerda, opere pela boleta à direita (B compra, S vende) e arraste stop e alvo no gráfico. Tudo é conta demo: nada vai para a corretora.',
+  }),
+  boleta: (d) => ({
+    titulo: 'Boleta',
+    resumo: d.boleta || 'Escolha compra ou venda, o tipo de ordem e o risco: o lote sai sozinho.',
+    uso: 'Stop e alvo podem ser digitados ou arrastados no gráfico. "Usar cenário do bot" copia o cenário favorecido e "Pedir parecer" avalia os níveis antes de enviar.',
+  }),
+  painelbot: (d) => ({
+    titulo: 'Painel do bot',
+    resumo: d.semaforo ? `Operar agora: ${d.semaforo.texto.toLowerCase()}. ${d.semaforo.motivo}` : 'A leitura ainda está carregando.',
+    uso: 'O semáforo junta viés, força, risco, distância do gatilho, horário e regras de estudo. É leitura do motor, não recomendação.',
   }),
   parecer: (d) => ({
     titulo: 'Parecer da sua análise',
