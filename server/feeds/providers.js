@@ -1,12 +1,24 @@
 // Fontes de preço. Cada fonte expõe: history(symbol, tf) -> velas; subscribe(symbol, onTick) -> unsubscribe
 import { KEYS, TWELVEDATA_WS, BINANCE_WS_URL, BINANCE_REST_URL, SYMBOLS, TIMEFRAMES, FORCE_SIMULATED } from '../config.js';
-import { b3 } from './b3.js';
+import { b3, redact } from './b3.js';
+import { record } from '../metrics.js';
 
 const log = (...a) => console.log('[feed]', ...a);
 
 async function getJSON(url, timeoutMs = 10000) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} em ${url.replace(/apikey=[^&]+/, 'apikey=***')}`);
+  const fonte = url.includes('binance') ? 'binance' : url.includes('twelvedata') ? 'twelvedata' : 'outra';
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    record(fonte, false, `sem conexão (${e.cause?.code || e.name})`);
+    throw new Error(`${fonte} sem conexão (${e.cause?.code || e.name}).`);
+  }
+  if (!res.ok) {
+    record(fonte, false, `HTTP ${res.status}`);
+    throw new Error(`HTTP ${res.status} em ${redact(url)}`);
+  }
+  record(fonte, true);
   return res.json();
 }
 

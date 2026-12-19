@@ -6,6 +6,7 @@
 // REFERÊNCIA; o ajuste do último pregão do contrato futuro vem de /api/v2/futures/quote (dados de fim de dia).
 // A chave nunca vai em URL, log, mensagem de erro ou resposta da API.
 import { SYMBOLS } from '../config.js';
+import { record } from '../metrics.js';
 
 const BRAPI = 'https://brapi.dev';
 const YAHOO = 'https://query1.finance.yahoo.com/v8/finance/chart/';
@@ -188,6 +189,7 @@ async function brapiOnce(url) {
     try {
       res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
     } catch (e) {
+      record('brapi', false, `sem conexão (${e.cause?.code || e.name})`);
       throw new BrapiError(`brapi sem conexão (${redact(e.cause?.code || e.message)}).`, 0);
     }
     let body = null;
@@ -207,7 +209,11 @@ export async function brapiGet(path, params = {}) {
   const url = `${BRAPI}${path}${qs ? `?${qs}` : ''}`;
   for (let attempt = 0; ; attempt++) {
     const { status, body } = await brapiOnce(url);
-    if (status === 200) return body;
+    if (status === 200) {
+      record('brapi', true);
+      return body;
+    }
+    record('brapi', false, brapiErrorMessage(status, body));
     // outra requisição em andamento (de outra instância do servidor): espera e tenta de novo, sem pausar a brapi
     if (isConcurrencyLimit(status, body) && attempt < CONCURRENCY_RETRY_MS.length) {
       await sleepFn(CONCURRENCY_RETRY_MS[attempt]);
@@ -254,8 +260,10 @@ export async function yahooHistory(symbol, tf, override) {
         signal: AbortSignal.timeout(10000),
       });
     } catch (e) {
+      record('yahoo', false, `sem conexão (${e.cause?.code || e.name})`);
       throw new Error(`Yahoo Finance sem conexão (${e.cause?.code || e.name}).`);
     }
+    record('yahoo', res.ok, res.ok ? '' : `HTTP ${res.status}`);
     if (res.status === 429) throw new Error('Yahoo Finance limitou as requisições (429).');
     if (!res.ok) throw new Error(`Yahoo Finance respondeu HTTP ${res.status}.`);
     return parseYahooChart(await res.json(), { escala: s.escala || 1 });

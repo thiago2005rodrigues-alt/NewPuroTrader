@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#05141a" />
+  <meta name="robots" content="noindex" />
+  <title>Admin · newpurotrader</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="adm">
+  <a class="skip" href="#admMain">Pular para o conteúdo</a>
+  <header class="bar">
+    <a class="brand" href="/" translate="no" aria-label="newpurotrader, voltar ao site">
+      <img src="/assets/logo.svg" width="30" height="30" alt="" />
+      <span class="wordmark">newpurotrader</span>
+    </a>
+    <span class="adm-tag">Administração</span>
+    <div class="bar-right">
+      <a class="btn btn-ghost" href="/">Abrir o site</a>
+      <button id="admLogout" class="btn btn-ghost" type="button" hidden>Sair</button>
+    </div>
+  </header>
+
+  <p id="openBanner" class="banner" role="status" hidden>
+    <b>Modo aberto.</b> O login está desligado e qualquer pessoa vê o site. As alterações do admin ficam bloqueadas até você cadastrar
+    <code>SESSION_SECRET</code> e <code>ADMIN_PASSWORD</code> na Vercel e fazer Redeploy. Veja <a href="https://github.com/thiago2005rodrigues-alt/NewPuroTrader/blob/main/docs/SETUP_ACESSO.md" target="_blank" rel="noopener">docs/SETUP_ACESSO.md</a>.
+  </p>
+
+  <main id="admLogin" class="auth" hidden aria-labelledby="admLoginTitle">
+    <form id="admLoginForm" class="auth-card auth-form" novalidate>
+      <img src="/assets/logo.svg" width="44" height="44" alt="" />
+      <h1 id="admLoginTitle">Entrar como administrador</h1>
+      <label>Usuário<input name="nome" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+      <label>Senha<input name="senha" type="password" autocomplete="current-password" required /></label>
+      <p class="auth-msg" role="alert"></p>
+      <button class="btn btn-lg" type="submit">Entrar</button>
+    </form>
+  </main>
+
+  <div id="admApp" class="frame" hidden>
+    <nav class="sidenav" aria-label="Seções do admin">
+      <ul id="admNav"></ul>
+    </nav>
+    <main id="admMain" tabindex="-1">
+      <div id="admView"></div>
+      <p id="admStatus" class="sr-only" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

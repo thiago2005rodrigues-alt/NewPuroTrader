@@ -5,10 +5,52 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": ".kiro/steering/memoria-mercado.md"
+      "includeFiles": "{.kiro/**,biblioteca/**}"
     }
   },
   "rewrites": [
-    { "source": "/api/:route", "destination": "/api?route=:route" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api?__p=:path*"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/:sub*",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/termos.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    }
   ]
 }

@@ -7,14 +7,22 @@ import { getNews, getAllNews, HORIZONS } from './news/providers.js';
 import { positionSize } from './engine/risk.js';
 import { buildSnapshot, pollSeconds } from './snapshot.js';
 import { chat } from './llm.js';
+import { authEnabled, csrfOk, applySecurityHeaders } from './security.js';
+import { handleAuthApi, requireUser, HttpError } from './auth.js';
+import { loadAdminConfig } from './adminconfig.js';
+import { getStore } from './store/index.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
 
-export function sendJSON(res, code, body, cacheSeconds = 0) {
+// cacheSeconds > 0: no modo aberto a CDN da Vercel guarda a resposta (vários visitantes, uma chamada à API de dados).
+// Com login ativo, dados protegidos nunca vão para a CDN (quem não entrou receberia a cópia): ficam privados.
+export function sendJSON(res, code, body, cacheSeconds = 0, { protegido = false } = {}) {
   res.statusCode = code;
+  applySecurityHeaders(res);
   res.setHeader('content-type', 'application/json; charset=utf-8');
-  // s-maxage faz a CDN da Vercel guardar a resposta: vários visitantes, uma chamada à API de dados
-  res.setHeader('cache-control', cacheSeconds > 0 && code === 200 ? `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}` : 'no-store');
+  let cc = 'no-store';
+  if (cacheSeconds > 0 && code === 200) cc = protegido && authEnabled() ? 'private, no-store' : `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}`;
+  res.setHeader('cache-control', cc);
   res.end(JSON.stringify(body));
 }
 
@@ -39,8 +47,29 @@ export function params(url) {
   return { symbol, tf };
 }
 
-// Retorna true se tratou a rota.
+// Retorna true se tratou a rota. `route` pode ter subcaminhos (ex.: "admin/users/ID/aprovar").
 export async function handleApi(route, req, res, url, { snapshotFor = buildSnapshot } = {}) {
+  try {
+    return await routeApi(route, req, res, url, { snapshotFor });
+  } catch (e) {
+    if (e instanceof HttpError) {
+      sendJSON(res, e.status, { erro: e.message });
+      return true;
+    }
+    throw e;
+  }
+}
+
+async function routeApi(route, req, res, url, { snapshotFor }) {
+  if (!csrfOk(req)) throw new HttpError(403, 'Requisição recusada: falta o cabeçalho de segurança X-NPT.');
+  const body = req.method === 'POST' ? await readBody(req) : {};
+
+  if (route === 'health') {
+    const store = getStore();
+    sendJSON(res, 200, { ok: true, versao: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'local', authAtivo: authEnabled(), armazenamento: store.tipo, hora: new Date().toISOString() });
+    return true;
+  }
+
   if (route === 'config') {
     sendJSON(res, 200, {
       modo: IS_VERCEL ? 'polling' : 'stream',
@@ -55,37 +84,64 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
     return true;
   }
 
+  // Configuração pública do admin: sem segredos, cache curto
+  if (route === 'public-config') {
+    const cfg = await loadAdminConfig();
+    sendJSON(res, 200, { dashboard: cfg.dashboard, motores: Object.fromEntries(Object.entries(cfg.motores).map(([k, v]) => [k, { ativo: v.ativo, params: v.params }])), agentes: cfg.agentes, authAtivo: authEnabled() }, 30);
+    return true;
+  }
+
+  const authOut = await handleAuthApi(route, req, res, url, body);
+  if (authOut !== undefined) {
+    sendJSON(res, 200, authOut);
+    return true;
+  }
+
+  // ---------- dados de mercado (com login ativo, só para quem entrou) ----------
+  const DATA = ['snapshot', 'news', 'risk', 'chat'];
+  if (!DATA.includes(route)) return false;
+  await requireUser(req);
+  const motores = (await loadAdminConfig()).motores;
+
   if (route === 'snapshot') {
+    if (!motores.dados.ativo) throw new HttpError(503, 'O motor de dados foi desligado pelo administrador.');
     const { symbol, tf } = params(url);
-    const snap = await buildSnapshot(symbol, tf);
-    sendJSON(res, 200, snap, snap.status.simulado ? 0 : pollSeconds(symbol, tf));
+    const snap = await cachedSnapshot(symbol, tf, snapshotFor);
+    sendJSON(res, 200, snap, snap.status.simulado ? 0 : pollSeconds(symbol, tf), { protegido: true });
     return true;
   }
 
   if (route === 'news') {
     const { symbol } = params(url);
     const h = url.searchParams.get('h');
+    if (!motores.noticias.ativo) {
+      const vazio = (k) => ({ symbol, horizon: k, nome: HORIZONS[k].nome, itens: [], exemplo: false, desligado: true, erros: ['Motor de notícias desligado pelo administrador.'] });
+      sendJSON(res, 200, h ? vazio(h) : { horizontes: Object.fromEntries(Object.keys(HORIZONS).map((k) => [k, vazio(k)])), termometro: null });
+      return true;
+    }
     if (h) {
-      if (!HORIZONS[h]) throw new Error('Horizonte inválido');
+      if (!HORIZONS[h]) throw new HttpError(400, 'Horizonte inválido');
       const data = await getNews(symbol, h);
       // horizonte longo fica muito tempo em cache: protege a cota de 25/dia da Alpha Vantage
-      sendJSON(res, 200, data, data.exemplo ? 0 : Math.round(HORIZONS[h].ttl / 1000));
+      sendJSON(res, 200, data, data.exemplo ? 0 : Math.round(HORIZONS[h].ttl / 1000), { protegido: true });
     } else {
-      sendJSON(res, 200, await getAllNews(symbol), 180);
+      sendJSON(res, 200, await getAllNews(symbol), 180, { protegido: true });
     }
     return true;
   }
 
   if (route === 'risk' && req.method === 'POST') {
-    const b = await readBody(req);
+    if (!motores.risco.ativo) throw new HttpError(503, 'A calculadora foi desligada pelo administrador.');
+    const b = body;
+    if (+b.riscoPct > motores.risco.params.riscoMaxPct) throw new HttpError(400, `O administrador limitou o risco a ${String(motores.risco.params.riscoMaxPct).replace('.', ',')}% por operação.`);
     sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
     return true;
   }
 
   if (route === 'chat' && req.method === 'POST') {
-    const b = await readBody(req);
-    if (!b.pergunta || typeof b.pergunta !== 'string') return sendJSON(res, 400, { erro: 'Pergunta vazia' }), true;
-    if (!SYMBOLS[b.symbol] || !TIMEFRAMES[b.tf]) return sendJSON(res, 400, { erro: 'Ativo/timeframe inválido' }), true;
+    const b = body;
+    if (!b.pergunta || typeof b.pergunta !== 'string') throw new HttpError(400, 'Pergunta vazia');
+    if (!SYMBOLS[b.symbol] || !TIMEFRAMES[b.tf]) throw new HttpError(400, 'Ativo/timeframe inválido');
     const snap = await snapshotFor(b.symbol, b.tf);
     let news = [];
     try {
@@ -95,6 +151,24 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
     sendJSON(res, 200, await chat(b.pergunta, { ...snap, news }, Array.isArray(b.historico) ? b.historico : []));
     return true;
   }
-
   return false;
 }
+
+// Cache de snapshot por instância: com login ativo a CDN não guarda, então isto protege as cotas das fontes.
+const snapCache = new Map();
+async function cachedSnapshot(symbol, tf, fn) {
+  const key = `${symbol}|${tf}`;
+  const hit = snapCache.get(key);
+  if (hit && Date.now() - hit.at < pollSeconds(symbol, tf) * 1000) return hit.p;
+  const p = fn(symbol, tf);
+  snapCache.set(key, { at: Date.now(), p });
+  try {
+    const s = await p;
+    if (s.status?.simulado) snapCache.delete(key); // simulado não fica guardado: a próxima tentativa busca dado real
+    return s;
+  } catch (e) {
+    snapCache.delete(key);
+    throw e;
+  }
+}
+export const _clearSnapCache = () => snapCache.clear();

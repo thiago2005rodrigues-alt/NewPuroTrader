@@ -22,6 +22,13 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - Agentes e skills do Kiro em `.kiro/`, memória de mercado em `.kiro/steering/memoria-mercado.md`, visual em `.kiro/skills/design-newpurotrader/SKILL.md`.
 - Projeções, Conta demo, Bot e Cérebro IA já têm tela e botão liga/desliga; a lógica chega na próxima etapa.
 
+## Acesso e admin
+- Entrada animada da vela-P, tela **Entrar / Pedir acesso** e vídeo do dia depois de entrar.
+- Painel em `/admin`: Acessos, Vídeo do dia, Dashboard (vale para todos), Motores, Agentes e skills, Auditoria.
+- O login só liga com `SESSION_SECRET` e `ADMIN_PASSWORD` no ambiente. Sem eles o site fica aberto e o admin, só leitura.
+- Contas e configurações ficam no Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`) ou, sem ele, num arquivo local.
+- Passo a passo e segurança: [docs/SETUP_ACESSO.md](docs/SETUP_ACESSO.md). Migração: `supabase/migrations/0001_acesso.sql`.
+
 O site **não envia ordens**. Ele lê o mercado; quem decide e clica é o trader.
 
 ## Rodar
@@ -32,7 +39,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 61 testes (motor, plataformas, notícias, preferências e API)
+npm test                  # 111 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
 ```
 
 ## Publicar na Vercel
