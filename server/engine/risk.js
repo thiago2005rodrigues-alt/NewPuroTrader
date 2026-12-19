@@ -36,7 +36,7 @@ export function positionSize({ symbol, saldo, riscoPct, entrada, stop, alvo }) {
     ganhoPotencial: alvo ? Number((lotes * Math.abs(alvo - entrada) * spec.valorPorPontoPorLote).toFixed(2)) : null,
     moeda: spec.moedaPnL || 'USD',
     aviso: abaixoDoMinimo
-      ? `O stop está largo demais para esse risco: o lote mínimo (${spec.loteMin}) arriscaria ${(spec.loteMin * perdaPorLote).toFixed(2)}. Reduza o stop ou não opere.`
+      ? `O stop está largo demais para esse risco: o lote mínimo (${String(spec.loteMin).replace('.', ',')}) arriscaria ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: spec.moedaPnL || 'USD' }).format(spec.loteMin * perdaPorLote)}. Aproxime o stop ou não opere.`
       : null,
   };
 }

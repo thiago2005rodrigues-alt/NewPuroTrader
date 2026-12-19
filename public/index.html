@@ -3,87 +3,111 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>newpurotrader · IA para leitura de mercado ao vivo</title>
+  <meta name="theme-color" content="#05141a" />
+  <meta name="color-scheme" content="dark" />
+  <title>newpurotrader · leitura de mercado ao vivo com IA</title>
+  <meta name="description" content="Gráfico ao vivo, cenários com stop e alvo, narração por voz e notícias com impacto para ouro, bitcoin, euro, Nasdaq e dólar." />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">new<span>puro</span>trader</div>
-    <div class="controls">
-      <select id="symbol" aria-label="Ativo"></select>
-      <div id="tfs" class="tfs" role="group" aria-label="Timeframe"></div>
-      <button id="voiceBtn" class="btn" aria-pressed="false" title="Liga/desliga a voz. Desligada = só chat ao vivo">🔇 Modo chat</button>
-    </div>
-    <div class="status">
-      <span id="feedBadge" class="badge">conectando…</span>
-      <span id="sessions" class="sessions"></span>
+  <a class="skip" href="#main">Pular para o gráfico</a>
+
+  <header class="bar">
+    <a class="brand" href="/" translate="no" aria-label="newpurotrader, início">
+      <img src="/assets/logo.svg" width="30" height="30" alt="" />
+      <span class="wordmark">newpurotrader</span>
+    </a>
+
+    <nav id="assets" class="assets" aria-label="Ativos"></nav>
+
+    <div class="bar-right">
+      <div id="tfs" class="seg" role="group" aria-label="Tempo gráfico"></div>
+      <button id="voiceBtn" class="voice" type="button" aria-pressed="false">
+        <svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+        <svg class="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span id="voiceLabel">Narração desligada</span>
+      </button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="chart-card card">
-      <div class="chart-head">
-        <div>
-          <strong id="symName">—</strong>
+  <div class="strip">
+    <span id="feedBadge" class="live" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="feedText">Conectando…</span></span>
+    <div id="clock" class="clock" aria-label="Sessões de mercado em horário de Brasília"></div>
+    <p id="marketNote" class="note"></p>
+  </div>
+
+  <main id="main" class="shell">
+    <section class="stage" aria-labelledby="symName">
+      <div class="hud">
+        <h1 id="symName">Carregando…</h1>
+        <div class="price-row">
           <span id="price" class="price">—</span>
           <span id="change" class="chg"></span>
         </div>
-        <div class="legend">
-          <span class="lg ema20">EMA20</span><span class="lg ema50">EMA50</span><span class="lg zone">Zona SNR</span>
+        <div class="bias">
+          <div class="bias-top"><span id="biasLabel" class="bias-label">—</span><span id="biasScore" class="muted num"></span></div>
+          <div class="meter" aria-hidden="true"><i id="biasBar"></i></div>
         </div>
+        <div class="legend" aria-hidden="true"><span class="e20">Média 20</span><span class="e50">Média 50</span><span class="z">Zona</span></div>
       </div>
-      <canvas id="chart" aria-label="Gráfico de velas"></canvas>
-      <div id="marketNote" class="note"></div>
+      <canvas id="chart" role="img" aria-label="Gráfico de velas do ativo selecionado">Seu navegador não exibe o gráfico.</canvas>
     </section>
 
-    <aside class="side">
-      <section class="card ai">
-        <h2>Leitura da IA</h2>
-        <div class="bias">
-          <div id="biasLabel" class="bias-label">—</div>
-          <div class="meter"><div id="biasBar"></div></div>
-          <small id="biasWhy"></small>
-        </div>
-        <div id="facts" class="facts"></div>
+    <aside class="rail" aria-label="Leitura da IA">
+      <section class="block" aria-labelledby="readTitle">
+        <div class="block-head"><h2 id="readTitle">Leitura agora</h2><small id="readWhen" class="num"></small></div>
+        <dl id="facts" class="facts"></dl>
         <h3>Cenários</h3>
-        <div id="scenarios"></div>
+        <div id="scenarios" class="scenarios" style="margin-top:8px"></div>
+        <p id="biasWhy" class="muted" style="font-size:12px;margin-top:10px">A pontuação mostra quantos sinais concordam. Não é chance de acerto.</p>
       </section>
 
-      <section class="card chat">
-        <h2>Ao vivo <small id="chatMode">(chat)</small></h2>
-        <div id="chatLog" class="chat-log" aria-live="polite"></div>
-        <form id="chatForm" class="chat-form">
-          <input id="chatInput" autocomplete="off" placeholder="Pergunte: onde está o suporte? posso comprar aqui?" />
-          <button class="btn">Enviar</button>
+      <section class="block" aria-labelledby="chatTitle">
+        <div class="block-head"><h2 id="chatTitle">Ao vivo</h2><small id="chatMode">Só texto</small></div>
+        <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions">
+          <p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>
+        </div>
+        <form id="chatForm" class="composer">
+          <label for="chatInput" class="sr-only">Pergunta para a IA</label>
+          <input id="chatInput" name="pergunta" autocomplete="off" placeholder="Pergunte, por exemplo: onde fica o stop…" />
+          <button class="icon-btn" type="submit" aria-label="Enviar pergunta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
         </form>
       </section>
 
-      <section class="card risk">
-        <h2>Calculadora de risco</h2>
+      <details class="block risk">
+        <summary>Calculadora de lote
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
         <form id="riskForm" class="risk-grid">
-          <label>Saldo (US$)<input name="saldo" type="number" step="any" value="1000" /></label>
-          <label>Risco %<input name="riscoPct" type="number" step="0.1" value="1" /></label>
-          <label>Entrada<input name="entrada" type="number" step="any" /></label>
-          <label>Stop<input name="stop" type="number" step="any" /></label>
-          <label>Alvo<input name="alvo" type="number" step="any" /></label>
-          <button class="btn">Calcular lote</button>
+          <label>Saldo (US$)<input name="saldo" type="number" inputmode="decimal" step="any" value="1000" autocomplete="off" /></label>
+          <label>Risco por operação (%)<input name="riscoPct" type="number" inputmode="decimal" step="0.1" value="1" autocomplete="off" /></label>
+          <label>Entrada<input name="entrada" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+          <label>Stop<input name="stop" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+          <label>Alvo<input name="alvo" type="number" inputmode="decimal" step="any" autocomplete="off" /></label>
+          <button class="btn" type="submit">Calcular lote</button>
         </form>
-        <div id="riskOut" class="risk-out"></div>
-      </section>
+        <div id="riskOut" class="risk-out" role="status"></div>
+      </details>
     </aside>
   </main>
 
-  <section class="news">
+  <section class="news" aria-labelledby="newsTitle">
     <div class="news-head">
-      <h2>Notícias e impacto no ativo</h2>
-      <small id="newsInfo"></small>
+      <h2 id="newsTitle">Notícias que movem o ativo</h2>
+      <p id="newsInfo" role="status"></p>
     </div>
     <div id="newsGrid" class="news-grid"></div>
   </section>
 
   <footer class="foot">
-    Conteúdo educacional. A IA lê padrões e notícias, mas não prevê o futuro: nenhum cenário é recomendação de compra ou venda.
-    Operar ouro, forex, índices e cripto com alavancagem pode causar perda maior que o depósito.
+    <p>Conteúdo educacional. A IA lê padrões e notícias, mas não prevê o futuro, e nenhum cenário é recomendação de compra ou venda.
+    Operar ouro, câmbio, índices e cripto com alavancagem pode causar perda maior que o depósito.</p>
   </footer>
 
   <script type="module" src="/js/app.js"></script>

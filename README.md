@@ -8,7 +8,8 @@ Site de leitura de mercado ao vivo com IA para **XAU/USD, BTC/USD, EUR/USD, Nasd
 - Narrador com **voz ligada** (fala + chat) ou **voz desligada** (só chat ao vivo). O chat aceita perguntas.
 - **6 quadros de notícias**: ao vivo, 7 dias, 1 mês, 6 meses, 1 ano e termômetro consolidado, com impacto 0-100 e direção para o ativo escolhido.
 - Calculadora de lote por risco fixo.
-- 9 agentes e 16 skills do Kiro em `.kiro/`, mais a memória de mercado em `.kiro/steering/memoria-mercado.md`.
+- 10 agentes e 23 skills do Kiro em `.kiro/` (17 do projeto + 6 de design e acessibilidade de terceiros, ver `.kiro/skills/TERCEIROS.md`), mais a memória de mercado em `.kiro/steering/memoria-mercado.md`.
+- Visual próprio: símbolo da vela-P, ciano escuro e grafite, Archivo. Regras em `.kiro/skills/design-newpurotrader/SKILL.md`.
 
 O site **não envia ordens**. Ele lê o mercado; quem decide e clica é o trader.
 
@@ -45,7 +46,7 @@ Para tick a tick, rode `npm start` num servidor contínuo (Render, Railway, Fly.
 | `ALPHAVANTAGE_API_KEY` | notícias de 1 mês, 6 meses e 1 ano com sentimento | 6m/1a mostram exemplos |
 | `ANTHROPIC_API_KEY` | chat livre com Claude | chat responde por regras |
 
-BTC usa a Binance, sem chave. Quando uma fonte falha, a tela mostra **SIMULADO** ou **exemplo**; dado simulado nunca aparece como real.
+BTC usa a Binance, sem chave. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
 
 ## Estrutura
 
@@ -67,8 +68,8 @@ server/
   llm.js                chat (Claude ou regras)
 public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz)
 test/                   testes do motor
-.kiro/agents/           9 agentes
-.kiro/skills/           16 skills
+.kiro/agents/           10 agentes
+.kiro/skills/           23 skills
 .kiro/steering/         memória de mercado
 docs/ANALISE_DOS_PRINTS.md   leitura dos 3 gráficos enviados
 SUPER_PROMPT.md         prompt mestre + mapa de agentes e skills

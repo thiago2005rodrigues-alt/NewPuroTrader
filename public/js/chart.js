@@ -9,7 +9,8 @@ export class CandleChart {
     this.visible = 120;
     this.offset = 0; // velas deslocadas a partir da direita
     this.mouse = null;
-    this.colors = { up: '#26a69a', down: '#ef5350', grid: '#1a2130', txt: '#7d8799', ema20: '#f5a524', ema50: '#3b82f6' };
+    this.colors = { up: '#3ccf91', down: '#f0727a', grid: '#10272f', txt: '#7d939a', ema20: '#c9a35a', ema50: '#6aa7d6', bg: '#0a1f27', zone: 'rgba(56,191,209,.11)', zoneEdge: 'rgba(56,191,209,.35)' };
+    this.font = "11px Archivo, system-ui, sans-serif";
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -66,15 +67,18 @@ export class CandleChart {
     let hi = Math.max(...view.map((c) => c.h));
     let lo = Math.min(...view.map((c) => c.l));
     const pad = (hi - lo) * 0.08 || 1;
-    hi += pad;
+    hi += pad + (hi - lo) * (W > 760 ? 0.22 : 0.3); // espaço para o painel flutuante
     lo -= pad;
     const y = (p) => 8 + ((hi - p) / (hi - lo)) * (mainH - 16);
-    const per = this.plotW / this.visible;
+    // espaço livre à direita da última vela, onde ficam os rótulos das zonas
+    this.gap = W > 760 ? 120 : 64;
+    const per = (this.plotW - this.gap) / this.visible;
     const x = (i) => (i - start) * per + per / 2;
-    const f = (n) => n.toFixed(this.decimals);
+    const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: this.decimals, maximumFractionDigits: this.decimals });
+    const f = (n) => nf.format(n);
 
     // grade + eixo de preço
-    ctx.font = '11px system-ui';
+    ctx.font = this.font;
     ctx.textBaseline = 'middle';
     for (let k = 0; k <= 6; k++) {
       const p = lo + ((hi - lo) * k) / 6;
@@ -86,14 +90,23 @@ export class CandleChart {
 
     // zonas SNR
     if (a?.zonas) {
-      for (const z of a.zonas) {
+      const labels = [];
+      for (const z of [...a.zonas].sort((p, q) => q.forca - p.forca)) {
         if (z.hi < lo || z.lo > hi) continue;
         const firstIdx = Math.max(start, this.candles.findIndex((c) => c.t >= z.desde));
         const zx = firstIdx >= 0 ? x(firstIdx) - per / 2 : 0;
-        ctx.fillStyle = z.papel === 'suporte' ? 'rgba(38,166,154,.16)' : 'rgba(239,83,80,.18)';
-        ctx.fillRect(zx, y(z.hi), this.plotW - zx, Math.max(2, y(z.lo) - y(z.hi)));
-        ctx.fillStyle = z.papel === 'suporte' ? '#26a69a' : '#ef5350';
-        ctx.fillText(`${z.papel === 'suporte' ? 'S' : 'R'}${z.flip ? '↺' : ''} ×${z.toques}`, Math.max(zx + 4, 4), y(z.hi) - 7);
+        const zh = Math.max(2, y(z.lo) - y(z.hi));
+        ctx.fillStyle = this.colors.zone;
+        ctx.fillRect(zx, y(z.hi), this.plotW - zx, zh);
+        ctx.fillStyle = this.colors.zoneEdge;
+        ctx.fillRect(zx, z.papel === 'suporte' ? y(z.hi) : y(z.lo) - 1, this.plotW - zx, 1);
+        const ly = y(z.hi) + zh / 2;
+        if (!labels.some((v) => Math.abs(v - ly) < 13)) {
+          labels.push(ly);
+          ctx.fillStyle = z.papel === 'suporte' ? '#3ccf91' : '#f0727a';
+          const name = this.gap >= 100 ? (z.papel === 'suporte' ? 'Suporte' : 'Resistência') : z.papel === 'suporte' ? 'S' : 'R';
+          ctx.fillText(`${name} ${z.toques}×${z.flip ? ' ↺' : ''}`, this.plotW - this.gap + 8, ly);
+        }
       }
     }
 
@@ -104,7 +117,14 @@ export class CandleChart {
       ctx.strokeStyle = ctx.fillStyle = up ? this.colors.up : this.colors.down;
       ctx.beginPath(); ctx.moveTo(x(i), y(c.h)); ctx.lineTo(x(i), y(c.l)); ctx.stroke();
       const bw = Math.max(1, per * 0.7);
-      ctx.fillRect(x(i) - bw / 2, y(Math.max(c.o, c.c)), bw, Math.max(1, Math.abs(y(c.o) - y(c.c))));
+      const top = y(Math.max(c.o, c.c));
+      const bh = Math.max(1, Math.abs(y(c.o) - y(c.c)));
+      if (up && bw > 3) {
+        // alta = vela vazada, baixa = vela cheia (não depende só de cor)
+        ctx.fillStyle = this.colors.bg;
+        ctx.fillRect(x(i) - bw / 2, top, bw, bh);
+        ctx.strokeRect(x(i) - bw / 2 + 0.5, top + 0.5, bw - 1, Math.max(0, bh - 1));
+      } else ctx.fillRect(x(i) - bw / 2, top, bw, bh);
     });
 
     // EMAs
@@ -124,7 +144,7 @@ export class CandleChart {
     // pivôs
     if (a?.swings) {
       const idxOf = new Map(this.candles.map((c, i) => [c.t, i]));
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#7d939a';
       for (const s of a.swings.highs) { const i = idxOf.get(s.t); if (i >= start && i < end) ctx.fillText('▼', x(i) - 4, y(s.price) - 8); }
       for (const s of a.swings.lows) { const i = idxOf.get(s.t); if (i >= start && i < end) ctx.fillText('▲', x(i) - 4, y(s.price) + 9); }
     }
@@ -137,7 +157,7 @@ export class CandleChart {
     ctx.setLineDash([]);
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fillRect(this.plotW, y(lastC.c) - 9, axisW, 18);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#05141a';
     ctx.fillText(f(lastC.c), this.plotW + 6, y(lastC.c));
 
     // RSI
@@ -152,7 +172,7 @@ export class CandleChart {
     }
     const r = a?.series?.rsi;
     if (r) {
-      ctx.strokeStyle = '#a78bfa'; ctx.beginPath();
+      ctx.strokeStyle = '#38bfd1'; ctx.beginPath();
       let s = false;
       for (let i = start; i < Math.min(end, r.length); i++) { if (r[i] == null) continue; s ? ctx.lineTo(x(i), ry(r[i])) : (ctx.moveTo(x(i), ry(r[i])), (s = true)); }
       ctx.stroke();
@@ -161,19 +181,20 @@ export class CandleChart {
 
     // eixo do tempo
     ctx.fillStyle = this.colors.txt;
-    const step = Math.ceil(this.visible / 6);
-    for (let i = start; i < end; i += step) {
-      const d = new Date(this.candles[i].t * 1000);
-      ctx.fillText(`${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, x(i) - 30, H - 8);
-    }
+    const step = Math.max(1, Math.ceil(90 / per));
+    const tfSec = this.candles.length > 1 ? this.candles.at(-1).t - this.candles.at(-2).t : 60;
+    const fmtT = new Intl.DateTimeFormat('pt-BR', tfSec >= 14400 ? { day: '2-digit', month: 'short' } : { hour: '2-digit', minute: '2-digit' });
+    ctx.textAlign = 'center';
+    for (let i = start + step; i < end; i += step) ctx.fillText(fmtT.format(new Date(this.candles[i].t * 1000)), x(i), H - 8);
+    ctx.textAlign = 'left';
 
     // mira
     if (this.mouse && this.mouse.y < mainH && this.mouse.x < this.plotW) {
       const p = hi - ((this.mouse.y - 8) / (mainH - 16)) * (hi - lo);
-      ctx.strokeStyle = '#475569'; ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = '#24505b'; ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(0, this.mouse.y); ctx.lineTo(this.plotW, this.mouse.y); ctx.moveTo(this.mouse.x, 0); ctx.lineTo(this.mouse.x, mainH); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#334155'; ctx.fillRect(this.plotW, this.mouse.y - 9, axisW, 18);
+      ctx.fillStyle = '#0e7f8f'; ctx.fillRect(this.plotW, this.mouse.y - 9, axisW, 18);
       ctx.fillStyle = '#fff'; ctx.fillText(f(p), this.plotW + 6, this.mouse.y);
     }
   }

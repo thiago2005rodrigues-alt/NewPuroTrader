@@ -8,6 +8,7 @@ resources:
   - skill://.kiro/skills/tdd-trading/SKILL.md
   - skill://.kiro/skills/passagem-de-bastao/SKILL.md
   - skill://.kiro/skills/render-ao-vivo/SKILL.md
+  - skill://.kiro/skills/design-newpurotrader/SKILL.md
 permissions:
   rules:
     - capability: fs_write

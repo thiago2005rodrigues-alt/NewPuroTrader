@@ -41,12 +41,12 @@ function ruleAnswer(question, ctx) {
   if (!a?.pronto) return 'Ainda carregando velas suficientes para analisar. Aguarde alguns segundos.';
   const q = question.toLowerCase();
   const d = ctx.spec?.decimals ?? 2;
-  const f = (n) => (n == null ? '-' : Number(n).toFixed(d));
+  const f = (n) => (n == null ? '-' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n));
   const fav = a.cenarios.find((c) => c.favorecido) || a.cenarios.at(-1);
   if (/stop|risco|lote|posi/.test(q))
     return `Use a calculadora de risco ao lado. Pelo cenário favorecido (${fav.titulo}), o stop técnico fica em ${f(fav.stop)}. Arrisque de 0,5% a 2% do saldo por operação.`;
   if (/suporte|resist|zona|snr/.test(q))
-    return a.zonas.map((z) => `${z.papel} ${f(z.lo)}–${f(z.hi)} (${z.toques} toques${z.flip ? ', inversão' : ''})`).join('; ') || 'Nenhuma zona forte encontrada ainda.';
+    return a.zonas.map((z) => `${z.papel === 'suporte' ? 'Suporte' : 'Resistência'} ${f(z.lo)}–${f(z.hi)} (${z.toques} toques${z.flip ? ', inversão' : ''})`).join('; ') || 'Nenhuma zona forte encontrada ainda.';
   if (/not[íi]cia|news|fed|cpi/.test(q))
     return ctx.news?.length ? `Principais notícias agora: ${ctx.news.slice(0, 3).map((n) => `${n.titulo} (impacto ${n.impacto}, ${n.direcao})`).join(' | ')}` : 'Sem notícias carregadas para este ativo.';
   return `${ctx.symbol} ${ctx.tf} em ${f(a.preco)}. Estrutura ${a.estrutura.tendencia}; viés ${a.confluencia.vies} (${a.confluencia.score}). Cenário favorecido: ${fav.titulo}. ${fav.gatilho}${fav.invalidacao ? ' ' + fav.invalidacao : ''} Para respostas livres, configure ANTHROPIC_API_KEY.`;
