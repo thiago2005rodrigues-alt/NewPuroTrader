@@ -3,7 +3,7 @@
 // O site NÃO envia ordens a nenhuma plataforma: isto descreve como cada mercado funciona para a leitura e a calculadora.
 
 // ---------- Ativos (únicos no site inteiro; um ativo pode aparecer em mais de uma plataforma) ----------
-// fonte: 'binance' | 'twelvedata' | 'yahoo'. base/vol alimentam o simulador quando a fonte falha.
+// fonte: 'binance' | 'twelvedata' | 'b3'. base/vol alimentam o simulador quando a fonte falha.
 export const ASSETS = {
   // MT5 (CFD / forex)
   'XAU/USD': { nome: 'Ouro x Dólar', curto: 'Ouro', classe: 'fx', decimals: 2, fonte: 'twelvedata', td: 'XAU/USD', base: 4100, vol: 0.0009 },
@@ -18,20 +18,20 @@ export const ASSETS = {
   'BTC/USD': { nome: 'Bitcoin', curto: 'Bitcoin', classe: 'crypto', decimals: 1, fonte: 'binance', binance: 'BTCUSDT', td: 'BTC/USD', base: 95000, vol: 0.0015 },
   'ETH/USD': { nome: 'Ethereum', curto: 'Ethereum', classe: 'crypto', decimals: 2, fonte: 'binance', binance: 'ETHUSDT', base: 3500, vol: 0.002 },
   'SOL/USD': { nome: 'Solana', curto: 'Solana', classe: 'crypto', decimals: 2, fonte: 'binance', binance: 'SOLUSDT', base: 180, vol: 0.003 },
-  // B3 (Yahoo Finance sem chave; brapi.dev opcional com BRAPI_TOKEN)
+  // B3: brapi.dev (principal) → Yahoo Finance → simulado. WDO não existe na rota de cotação da brapi: vai direto ao Yahoo.
   WIN: {
-    nome: 'Mini índice', curto: 'Mini índice', classe: 'b3futuro', decimals: 0, fonte: 'yahoo', yahoo: '^BVSP', brapi: '^BVSP', base: 130000, vol: 0.0006,
+    nome: 'Mini índice', curto: 'Mini índice', classe: 'b3futuro', decimals: 0, fonte: 'b3', yahoo: '^BVSP', brapi: '^BVSP', base: 130000, vol: 0.0006,
     referencia: 'Referência: Ibovespa à vista (^BVSP). Não é a cotação do contrato futuro WIN, que tem ágio e vencimento.',
   },
   WDO: {
-    nome: 'Mini dólar', curto: 'Mini dólar', classe: 'b3futuro', decimals: 1, fonte: 'yahoo', yahoo: 'USDBRL=X', escala: 1000, base: 5400, vol: 0.0005,
+    nome: 'Mini dólar', curto: 'Mini dólar', classe: 'b3futuro', decimals: 1, fonte: 'b3', yahoo: 'USDBRL=X', escala: 1000, base: 5400, vol: 0.0005,
     referencia: 'Referência: dólar comercial à vista (USDBRL=X) × 1.000. Não é a cotação do contrato futuro WDO, que tem ágio e vencimento.',
   },
-  IBOV: { nome: 'Ibovespa', curto: 'Ibovespa', classe: 'b3indice', decimals: 0, fonte: 'yahoo', yahoo: '^BVSP', brapi: '^BVSP', base: 130000, vol: 0.0006 },
-  PETR4: { nome: 'Petrobras PN', curto: 'Petrobras', classe: 'b3acao', decimals: 2, fonte: 'yahoo', yahoo: 'PETR4.SA', brapi: 'PETR4', base: 38, vol: 0.001 },
-  VALE3: { nome: 'Vale ON', curto: 'Vale', classe: 'b3acao', decimals: 2, fonte: 'yahoo', yahoo: 'VALE3.SA', brapi: 'VALE3', base: 60, vol: 0.001 },
-  ITUB4: { nome: 'Itaú Unibanco PN', curto: 'Itaú', classe: 'b3acao', decimals: 2, fonte: 'yahoo', yahoo: 'ITUB4.SA', brapi: 'ITUB4', base: 36, vol: 0.0009 },
-  BOVA11: { nome: 'ETF Ibovespa', curto: 'BOVA11', classe: 'b3acao', decimals: 2, fonte: 'yahoo', yahoo: 'BOVA11.SA', brapi: 'BOVA11', base: 125, vol: 0.0007 },
+  IBOV: { nome: 'Ibovespa', curto: 'Ibovespa', classe: 'b3indice', decimals: 0, fonte: 'b3', yahoo: '^BVSP', brapi: '^BVSP', base: 130000, vol: 0.0006 },
+  PETR4: { nome: 'Petrobras PN', curto: 'Petrobras', classe: 'b3acao', decimals: 2, fonte: 'b3', yahoo: 'PETR4.SA', brapi: 'PETR4', base: 38, vol: 0.001 },
+  VALE3: { nome: 'Vale ON', curto: 'Vale', classe: 'b3acao', decimals: 2, fonte: 'b3', yahoo: 'VALE3.SA', brapi: 'VALE3', base: 60, vol: 0.001 },
+  ITUB4: { nome: 'Itaú Unibanco PN', curto: 'Itaú', classe: 'b3acao', decimals: 2, fonte: 'b3', yahoo: 'ITUB4.SA', brapi: 'ITUB4', base: 36, vol: 0.0009 },
+  BOVA11: { nome: 'ETF Ibovespa', curto: 'BOVA11', classe: 'b3acao', decimals: 2, fonte: 'b3', yahoo: 'BOVA11.SA', brapi: 'BOVA11', base: 125, vol: 0.0007 },
 };
 
 // ---------- Plataformas ----------
@@ -60,7 +60,7 @@ export const PLATFORMS = {
     moeda: 'BRL',
     ativos: ['WIN', 'WDO', 'IBOV', 'PETR4', 'VALE3', 'ITUB4', 'BOVA11'],
     sessoes: ['b3futuros', 'b3acoes'],
-    fonte: 'Yahoo Finance (atraso de cerca de 15 min); brapi.dev se BRAPI_TOKEN estiver configurado',
+    fonte: 'brapi.dev (principal) e Yahoo Finance, com atraso de cerca de 15 min',
     atrasoMin: 15,
     contratos: {
       WIN: { lote: 'mini contrato (R$ 0,20 por ponto)', unidade: 'contrato', valorPorPontoPorLote: 0.2, loteMin: 1, passo: 1 },

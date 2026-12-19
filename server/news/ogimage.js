@@ -1,8 +1,11 @@
 // Busca a imagem de capa (og:image) de uma notícia quando o provedor não manda imagem.
-// Proteção contra SSRF: só http/https, portas padrão, sem localhost, sem IP privado/reservado
-// (checado no DNS e a cada redirecionamento), timeout curto, leitura limitada e cache.
+// Proteção contra SSRF: só http/https, portas padrão, sem localhost, sem IP privado/reservado,
+// timeout curto, leitura limitada e cache. Contra DNS rebinding: o DNS é resolvido UMA vez por salto,
+// o IP é validado e a conexão é feita nesse mesmo IP (lookup fixo), mantendo Host e SNI do TLS.
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
 
 const TIMEOUT_MS = 2500;
 const MAX_BYTES = 256 * 1024;
@@ -36,7 +39,7 @@ export function isPrivateAddress(ip) {
   return true; // não é IP válido
 }
 
-// Lança erro se a URL não for segura para o servidor buscar.
+// Lança erro se a URL não for segura. Devolve a URL e o IP validado que deve ser usado na conexão.
 export async function assertPublicUrl(raw, resolve = lookup) {
   let u;
   try {
@@ -51,7 +54,62 @@ export async function assertPublicUrl(raw, resolve = lookup) {
   if (!host || host === 'localhost' || /\.(localhost|local|internal|lan|home)$/.test(host)) throw new Error('Host local bloqueado');
   const addrs = isIP(host) ? [{ address: host }] : await resolve(host, { all: true, verbatim: true });
   if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) throw new Error('Endereço privado bloqueado');
+  u.pinned = { address: addrs[0].address, family: isIP(addrs[0].address) };
   return u;
+}
+
+// lookup que ignora o DNS e devolve sempre o IP já validado (aceita as duas formas de callback do Node)
+export function pinnedLookup(address, family) {
+  return (_host, opts, cb) => {
+    const done = typeof opts === 'function' ? opts : cb;
+    if (opts && typeof opts === 'object' && opts.all) done(null, [{ address, family }]);
+    else done(null, address, family);
+  };
+}
+
+const defaultRequest = (u, options, onResponse) => (u.protocol === 'https:' ? https : http).request(u, options, onResponse);
+
+// GET com conexão presa ao IP validado. Resolve com { status, headers, html }.
+function pinnedGet(u, request) {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      u,
+      {
+        method: 'GET',
+        lookup: pinnedLookup(u.pinned.address, u.pinned.family),
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; newpurotrader/1.0)', accept: 'text/html' },
+        timeout: TIMEOUT_MS,
+      },
+      (res) => {
+        const status = res.statusCode;
+        const headers = res.headers;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return resolve({ status, headers, html: '' });
+        }
+        if (status < 200 || status >= 300 || !/html/i.test(headers['content-type'] || '')) {
+          res.resume();
+          return resolve({ status, headers, html: '' });
+        }
+        let html = '';
+        let size = 0;
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          size += Buffer.byteLength(chunk);
+          html += chunk;
+          if (size >= MAX_BYTES || /<\/head>/i.test(html)) {
+            res.destroy();
+            resolve({ status, headers, html });
+          }
+        });
+        res.on('end', () => resolve({ status, headers, html }));
+        res.on('error', reject);
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -84,43 +142,20 @@ export function safeImageUrl(raw, baseUrl) {
   }
 }
 
-async function readHead(res) {
-  const reader = res.body?.getReader();
-  if (!reader) return '';
-  let html = '';
-  let size = 0;
-  const dec = new TextDecoder();
-  while (size < MAX_BYTES) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.length;
-    html += dec.decode(value, { stream: true });
-    if (/<\/head>/i.test(html)) break;
-  }
-  reader.cancel().catch(() => {});
-  return html;
-}
-
-export async function fetchOgImage(url, { resolve = lookup } = {}) {
+export async function fetchOgImage(url, { resolve = lookup, request = defaultRequest } = {}) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_TTL) return hit.imagem;
   let imagem = null;
   try {
     let current = url;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      await assertPublicUrl(current, resolve);
-      const res = await fetch(current, {
-        redirect: 'manual',
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; newpurotrader/1.0)', accept: 'text/html' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-        current = new URL(res.headers.get('location'), current).href;
-        res.body?.cancel().catch(() => {});
+      const u = await assertPublicUrl(current, resolve); // 1 consulta de DNS por salto
+      const res = await pinnedGet(u, request); // conecta no IP validado
+      if (res.status >= 300 && res.status < 400 && res.headers.location) {
+        current = new URL(res.headers.location, current).href;
         continue;
       }
-      if (res.ok && /html/i.test(res.headers.get('content-type') || '')) imagem = extractOgImage(await readHead(res), current);
-      else res.body?.cancel().catch(() => {});
+      if (res.html) imagem = extractOgImage(res.html, current);
       break;
     }
   } catch {
@@ -129,4 +164,8 @@ export async function fetchOgImage(url, { resolve = lookup } = {}) {
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(url, { at: Date.now(), imagem });
   return imagem;
+}
+
+export function _clearOgCache() {
+  cache.clear();
 }

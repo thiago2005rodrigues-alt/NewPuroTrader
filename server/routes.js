@@ -1,5 +1,6 @@
 // Rotas da API compartilhadas entre o servidor local (server/index.js) e a função da Vercel (api/index.js).
-import { SYMBOLS, TIMEFRAMES, KEYS, BRAPI_TOKEN } from './config.js';
+import { SYMBOLS, TIMEFRAMES, KEYS } from './config.js';
+import { brapiConfigured } from './feeds/b3.js';
 import { platformList, DEFAULT_PLATFORM } from './platforms.js';
 import { SESSIONS } from './engine/sessions.js';
 import { getNews, getAllNews, HORIZONS } from './news/providers.js';
@@ -49,7 +50,7 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
       symbols: SYMBOLS,
       timeframes: Object.keys(TIMEFRAMES),
       horizontes: Object.fromEntries(Object.entries(HORIZONS).map(([k, v]) => [k, v.nome])),
-      chaves: { brapi: Boolean(BRAPI_TOKEN), precos: Boolean(KEYS.twelvedata), noticiasTempoReal: Boolean(KEYS.finnhub), noticiasHistorico: Boolean(KEYS.alphavantage), ia: Boolean(KEYS.anthropic) },
+      chaves: { brapi: brapiConfigured(), precos: Boolean(KEYS.twelvedata), noticiasTempoReal: Boolean(KEYS.finnhub), noticiasHistorico: Boolean(KEYS.alphavantage), ia: Boolean(KEYS.anthropic) },
     }, 60);
     return true;
   }

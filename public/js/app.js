@@ -374,6 +374,7 @@ function switchTo(symbol, tf) {
   $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.nome)} · ${tf}</span>`;
   $('refNote').hidden = !a.referencia;
   $('refNote').textContent = a.referencia || '';
+  $('ajusteNote').hidden = true;
   $('chatLog').innerHTML = '<p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>';
   renderRiskSpec();
   document.title = `${symbol} · newpurotrader`;
@@ -484,10 +485,13 @@ function renderStatus(st, pollMs) {
   const fonte = st.fonteNome || st.fonte;
   const atraso = st.atrasoMin ? ` · atraso de cerca de ${st.atrasoMin} min` : '';
   if (st.simulado) setFeed('sim', 'Simulado, sem dados reais', st.motivoFallback || 'A fonte de dados não respondeu ou não está configurada.');
-  else setFeed('live', `Ao vivo · ${fonte}${atraso}${pollMs ? ` · a cada ${pollMs / 1000} s` : ''}`, atraso ? `${fonte} entrega a cotação com cerca de ${st.atrasoMin} minutos de atraso.` : '');
+  else setFeed('live', `Ao vivo · ${fonte}${atraso}${pollMs ? ` · a cada ${pollMs / 1000} s` : ''}`, [atraso ? `${fonte} entrega a cotação com cerca de ${st.atrasoMin} minutos de atraso.` : '', st.aviso || ''].filter(Boolean).join(' '));
+  const aj = st.ajuste;
+  $('ajusteNote').hidden = !aj;
+  if (aj) $('ajusteNote').textContent = `Ajuste oficial do último pregão (${aj.contrato}, vence ${new Date(`${aj.vencimento}T12:00:00Z`).toLocaleDateString('pt-BR')}): ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(aj.ajuste)} · brapi.dev`;
   renderClock(st.mercado);
   const ref = st.referencia ? ` ${st.referencia}` : '';
-  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos].join(' ') + (st.atrasoMin && !st.simulado ? ` Cotação com atraso de cerca de ${st.atrasoMin} minutos.` : '') + ref;
+  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos, st.aviso && !st.simulado ? st.aviso : ''].filter(Boolean).join(' ') + (st.atrasoMin && !st.simulado ? ` Cotação com atraso de cerca de ${st.atrasoMin} minutos.` : '') + ref;
   for (const ev of st.mercado.eventos) if (!state.lastEvents?.includes(ev)) addMsg(ev, 'ia');
   state.lastEvents = st.mercado.eventos;
 }

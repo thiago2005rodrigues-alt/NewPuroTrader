@@ -1,9 +1,10 @@
 // Coleta de notícias por horizonte: aovivo (6h), 7d, 1m, 6m, 1a.
-// Ordem de fontes: Google Notícias RSS em português (B3) -> Finnhub (tempo real) -> Alpha Vantage NEWS_SENTIMENT
+// Ordem de fontes: brapi.dev /api/v2/news (B3) -> Google Notícias RSS em português (B3) -> Finnhub (tempo real) -> Alpha Vantage NEWS_SENTIMENT
 // (histórico + sentimento) -> GDELT (grátis, até ~3 meses). Cada item sai com o campo `imagem` (ou null).
 import { KEYS, SYMBOLS } from '../config.js';
 import { scoreNews, consolidate } from './impact.js';
 import { fetchOgImage, safeImageUrl } from './ogimage.js';
+import { brapiGet, redact } from '../feeds/b3.js';
 
 export const HORIZONS = {
   aovivo: { nome: 'Ao vivo (últimas 6h)', horas: 6, ttl: 3 * 60e3 },
@@ -22,13 +23,13 @@ const QUERY = {
   'ETH/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:ETH' }, gdelt: '(ethereum OR ether)' },
   'SOL/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:SOL' }, gdelt: '(solana)' },
   // B3: Google Notícias em português primeiro
-  WIN: { google: 'Ibovespa OR "mini índice" OR Copom OR Selic', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  IBOV: { google: 'Ibovespa OR Copom OR Selic OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  BOVA11: { google: 'Ibovespa OR BOVA11 OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  WDO: { google: 'dólar OR câmbio OR Copom OR "risco fiscal"', finnhub: 'forex', av: { tickers: 'FOREX:BRL' }, gdelt: '(brazil real OR copom OR selic)' },
-  PETR4: { google: 'Petrobras OR PETR4 OR "preço do petróleo"', av: { tickers: 'PBR' }, gdelt: '(petrobras)' },
-  VALE3: { google: 'Vale VALE3 OR "minério de ferro"', av: { tickers: 'VALE' }, gdelt: '("vale sa" OR "iron ore")' },
-  ITUB4: { google: 'Itaú OR ITUB4 OR bancos Selic', av: { tickers: 'ITUB' }, gdelt: '(itau unibanco)' },
+  WIN: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR "mini índice" OR Copom OR Selic', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
+  IBOV: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR Copom OR Selic OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
+  BOVA11: { brapi: { tickers: 'BOVA11', market: true, ativos: ['BOVA11', 'IBOV'] }, google: 'Ibovespa OR BOVA11 OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
+  WDO: { brapi: { market: true, ativos: ['USD-BRL', 'USDBRL', 'USD'] }, google: 'dólar OR câmbio OR Copom OR "risco fiscal"', finnhub: 'forex', av: { tickers: 'FOREX:BRL' }, gdelt: '(brazil real OR copom OR selic)' },
+  PETR4: { brapi: { tickers: 'PETR4', ativos: ['PETR4', 'PETR3'] }, google: 'Petrobras OR PETR4 OR "preço do petróleo"', av: { tickers: 'PBR' }, gdelt: '(petrobras)' },
+  VALE3: { brapi: { tickers: 'VALE3', ativos: ['VALE3'] }, google: 'Vale VALE3 OR "minério de ferro"', av: { tickers: 'VALE' }, gdelt: '("vale sa" OR "iron ore")' },
+  ITUB4: { brapi: { tickers: 'ITUB4', ativos: ['ITUB4', 'ITUB3'] }, google: 'Itaú OR ITUB4 OR bancos Selic', av: { tickers: 'ITUB' }, gdelt: '(itau unibanco)' },
 };
 
 const decodeXml = (s = '') =>
@@ -58,6 +59,54 @@ async function getJSON(url) {
 
 const avDate = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 13);
 const gdeltDate = (ms) => new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+// brapi /api/v2/news (empresas) e /api/v2/news/market (economia e mercado).
+// Campos do NewsStory (SDK oficial brapi-typescript): title, summary, description, publishedAt, url,
+// image { smallUrl, url } | null, sentiment { label, score }, importance 1..5, sources [{ name, url }],
+// assets [{ ticker, tickers, sentiment }].
+const SENT = { positive: 0.8, negative: -0.8, neutral: 0, mixed: 0 };
+export function mapBrapiNews(json, cfg = {}) {
+  const ativos = new Set((cfg.ativos || []).map((x) => x.toUpperCase()));
+  return (json?.results || [])
+    .map((n) => {
+      const asset = (n.assets || []).find((a) => ativos.has(String(a.ticker).toUpperCase()) || (a.tickers || []).some((t) => ativos.has(String(t).toUpperCase())));
+      const fonte = n.sources?.[0];
+      return {
+        titulo: n.title,
+        resumo: n.summary || n.description || '',
+        fonte: fonte?.name || 'brapi.dev',
+        url: fonte?.url || n.url,
+        t: Date.parse(n.publishedAt),
+        imagem: n.image?.smallUrl || n.image?.url || null,
+        // sentimento do efeito no ativo, quando a própria brapi liga a notícia a ele
+        sentimento: asset && asset.sentiment in SENT ? SENT[asset.sentiment] : undefined,
+        importancia: typeof n.importance === 'number' ? n.importance : undefined,
+        relevanteFonte: Boolean(asset),
+        motivo: asset?.reason || null,
+        via: 'brapi',
+      };
+    })
+    .filter((n) => n.titulo && Number.isFinite(n.t));
+}
+
+let brapiNewsOffUntil = 0; // após 401/403 não insiste por 30 min (economiza cota e evita erro repetido)
+async function fromBrapiNews(symbol, sinceMs) {
+  const cfg = QUERY[symbol].brapi;
+  if (!cfg || Date.now() < brapiNewsOffUntil) return [];
+  const from = new Date(sinceMs).toISOString().slice(0, 19);
+  const out = [];
+  try {
+    if (cfg.tickers) out.push(...mapBrapiNews(await brapiGet('/api/v2/news', { tickers: cfg.tickers, from, limit: 50 }), cfg));
+    if (cfg.market) out.push(...mapBrapiNews(await brapiGet('/api/v2/news/market', { from, limit: 50 }), cfg));
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) brapiNewsOffUntil = Date.now() + 30 * 60e3;
+    if (!out.length) throw new Error(redact(e.message));
+  }
+  return out.filter((n) => n.t >= sinceMs);
+}
+export function _resetBrapiNews() {
+  brapiNewsOffUntil = 0;
+}
 
 async function fromGoogleNews(symbol, sinceMs) {
   const q = QUERY[symbol].google;
@@ -144,7 +193,8 @@ export async function getNews(symbol, horizon) {
       erros.push(`${name}: ${e.message}`);
     }
   };
-  if (QUERY[symbol].google) await tryP('Google Notícias', fromGoogleNews);
+  if (QUERY[symbol].brapi) await tryP('brapi', fromBrapiNews);
+  if (QUERY[symbol].google && items.length < 5) await tryP('Google Notícias', fromGoogleNews);
   if ((horizon === 'aovivo' || horizon === '7d') && items.length < 5) await tryP('Finnhub', fromFinnhub);
   if (items.length < 5) await tryP('Alpha Vantage', fromAlphaVantage);
   if (items.length < 5 && h.horas <= 24 * 90) await tryP('GDELT', fromGdelt);

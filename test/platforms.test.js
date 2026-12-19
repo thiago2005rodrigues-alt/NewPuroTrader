@@ -59,7 +59,7 @@ test('platformList entrega o que o front precisa', () => {
 
 test('fonte de dados por ativo', () => {
   if (process.env.SIMULATED === '1') return;
-  assert.equal(pickProvider('PETR4').id, 'yahoo');
+  assert.equal(pickProvider('PETR4').id, 'b3'); // cadeia brapi → Yahoo
   assert.equal(pickProvider('ETH/USD').id, 'binance');
 });
 

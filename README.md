@@ -5,10 +5,11 @@ Site de leitura de mercado ao vivo com IA, em três plataformas:
 | Plataforma | Ativos | Conta | Fonte |
 |---|---|---|---|
 | MetaTrader 5 | XAU/USD, EUR/USD, USD/BRL, Nasdaq 100, BTC/USD | US$ | Twelve Data e Binance |
-| B3 | WIN, WDO, IBOV, PETR4, VALE3, ITUB4, BOVA11 | R$ | Yahoo Finance (atraso de cerca de 15 min); brapi.dev opcional |
+| B3 | WIN, WDO, IBOV, PETR4, VALE3, ITUB4, BOVA11 | R$ | brapi.dev, depois Yahoo Finance (atraso de cerca de 15 min) |
 | Cripto | BTC, ETH, SOL | US$ | Binance |
 
-WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro.
+WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro. O ajuste oficial do último pregão do contrato vigente (brapi `/api/v2/futures/quote`) aparece como informação extra.
+O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 
 - Menu lateral recolhível (gaveta no celular) com Painel, Mercado, Notícias, Projeções, Conta demo, Bot, Cérebro IA e Personalizar, em rotas por hash (`#/painel`, `#/mercado`…).
 - Botão de liga/desliga do dashboard: desligado, para gráfico, notícias, voz, bot e cérebro, e lembra a escolha.
@@ -54,10 +55,11 @@ Para tick a tick, rode `npm start` num servidor contínuo (Render, Railway, Fly.
 | `TWELVEDATA_API_KEY` | preço de ouro, EUR/USD, USD/BRL, Nasdaq | esses ativos ficam em modo SIMULADO |
 | `FINNHUB_API_KEY` | notícias em tempo real | usa Alpha Vantage/GDELT |
 | `ALPHAVANTAGE_API_KEY` | notícias de 1 mês, 6 meses e 1 ano com sentimento | 6m/1a mostram exemplos |
-| `BRAPI_TOKEN` | segunda fonte para ações e Ibovespa da B3 | só o Yahoo Finance; se ele falhar, B3 em modo simulado |
+| `BRAPI_TOKEN` (opcional) | brapi.dev como fonte principal de toda a B3 e das notícias da B3 | brapi só para PETR4, VALE3 e ITUB4; o resto vem do Yahoo Finance; se tudo falhar, modo simulado |
+| `BRAPI_PLANO` (opcional) | intervalo mínimo entre consultas: `gratuito` 60 s, `startup` 30 s, `pro` 15 s | `gratuito` |
 | `ANTHROPIC_API_KEY` | chat livre com Claude | chat responde por regras |
 
-BTC, ETH e SOL usam a Binance e a B3 usa o Yahoo Finance, ambos sem chave. As notícias da B3 vêm do RSS do Google Notícias em português, também sem chave. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
+BTC, ETH e SOL usam a Binance, sem chave. A B3 tenta a brapi.dev, depois o Yahoo Finance. As notícias da B3 vêm da brapi (`/api/v2/news` e `/api/v2/news/market`, com imagem quando a notícia tem) e, se faltar, do RSS do Google Notícias. O indicador no topo mostra a fonte que respondeu e o atraso; se a brapi falhar (401, 403, 429 ou 5xx), o motivo aparece em português ao passar o mouse. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
 
 ## Estrutura
 
@@ -71,7 +73,7 @@ server/
   snapshot.js           análise sem estado (Vercel)
   config.js             ativos, timeframes, chaves (.env)
   feeds/providers.js    Binance, Twelve Data, simulador
-  feeds/b3.js           Yahoo Finance e brapi.dev (B3)
+  feeds/b3.js           brapi.dev → Yahoo Finance (B3), ajuste de WIN/WDO
   feeds/hub.js          um canal ao vivo por ativo+timeframe
   engine/analysis.js    estrutura, SNR, velas, rompimentos, cenários, narração
   engine/sessions.js    sessões e horários (horário de verão automático)

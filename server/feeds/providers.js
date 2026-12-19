@@ -149,7 +149,7 @@ export function pickProvider(symbol) {
   const s = SYMBOLS[symbol];
   if (FORCE_SIMULATED) return simulated;
   if (s.fonte === 'binance') return binance;
-  if (s.fonte === 'yahoo') return b3;
+  if (s.fonte === 'b3') return b3;
   if (s.fonte === 'twelvedata' && KEYS.twelvedata) return twelvedata;
   return simulated;
 }

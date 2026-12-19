@@ -31,7 +31,6 @@ export const FORCE_SIMULATED = process.env.SIMULATED === '1';
 
 // Ativos e plataformas ficam em server/platforms.js. SYMBOLS continua exportado para os módulos existentes.
 export const SYMBOLS = ASSETS;
-export const BRAPI_TOKEN = process.env.BRAPI_TOKEN || '';
 
 export const TIMEFRAMES = {
   M1: { sec: 60, td: '1min', binance: '1m' },

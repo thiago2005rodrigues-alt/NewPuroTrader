@@ -141,7 +141,7 @@ function sourceWeight(src = '') {
 
 export function scoreNews(item, symbol, now = Date.now()) {
   const text = `${item.titulo} ${item.resumo || ''}`;
-  const relevant = RELEVANCE[symbol]?.test(text);
+  const relevant = item.relevanteFonte || RELEVANCE[symbol]?.test(text);
   const matched = RULES.filter((r) => r.re.test(text));
   const ids = new Set(matched.map((r) => r.id).filter(Boolean));
   const hits = matched.filter((r) => !r.anuladoPor || !r.anuladoPor.some((x) => ids.has(x)));
@@ -151,6 +151,8 @@ export function scoreNews(item, symbol, now = Date.now()) {
     importancia = Math.max(importancia, h.peso);
     for (const [k, v] of Object.entries(h.f)) factors[k] = (factors[k] || 0) + v;
   }
+  // importância informada pela fonte (brapi: 1 pequena .. 5 move o mercado)
+  if (typeof item.importancia === 'number') importancia = Math.max(importancia, Math.min(1, item.importancia / 5) * 0.95);
   const exp = EXPOSURE[symbol] || {};
   let direcao = 0;
   for (const [k, v] of Object.entries(factors)) direcao += (exp[k] || 0) * v;
@@ -163,9 +165,10 @@ export function scoreNews(item, symbol, now = Date.now()) {
   const dir = direcao > 0.15 ? 'alta' : direcao < -0.15 ? 'baixa' : 'neutro';
   const nivel = impacto >= 65 ? 'Alto' : impacto >= 40 ? 'Médio' : 'Baixo';
   const temas = [...new Set(hits.map((h) => h.tema))];
-  const porque = temas.length
+  const porqueBase = temas.length
     ? `Temas: ${temas.join(', ')}. ${dir === 'neutro' ? 'Direção para o ativo não está clara pelo texto.' : `Pressão de ${dir} para ${symbol} pelos fatores ${Object.keys(factors).join(', ')}.`}`
     : 'Sem tema macro forte identificado no texto.';
+  const porque = item.motivo ? `${item.motivo} ${porqueBase}` : porqueBase;
   return { ...item, impacto, nivel, direcao: dir, forcaDirecao: Number(direcao.toFixed(2)), temas, porque, relevante: Boolean(relevant) };
 }
 
