@@ -9,6 +9,7 @@ export class CandleChart {
     this.visible = 120;
     this.offset = 0; // velas deslocadas a partir da direita
     this.mouse = null;
+    this.layers = { medias: true, zonas: true, rsi: true };
     this.colors = { up: '#3ccf91', down: '#f0727a', grid: '#10272f', txt: '#7d939a', ema20: '#c9a35a', ema50: '#6aa7d6', bg: '#0a1f27', zone: 'rgba(56,191,209,.11)', zoneEdge: 'rgba(56,191,209,.35)' };
     this.font = "11px Archivo, system-ui, sans-serif";
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -55,7 +56,7 @@ export class CandleChart {
     const { ctx, W, H } = this;
     if (!W || !this.candles.length) return;
     const axisW = 70;
-    const rsiH = Math.max(70, H * 0.18);
+    const rsiH = this.layers.rsi ? Math.max(70, H * 0.18) : 0;
     const mainH = H - rsiH - 22;
     this.plotW = W - axisW;
     ctx.clearRect(0, 0, W, H);
@@ -89,7 +90,7 @@ export class CandleChart {
     }
 
     // zonas SNR
-    if (a?.zonas) {
+    if (a?.zonas && this.layers.zonas) {
       const labels = [];
       for (const z of [...a.zonas].sort((p, q) => q.forca - p.forca)) {
         if (z.hi < lo || z.lo > hi) continue;
@@ -138,8 +139,10 @@ export class CandleChart {
       }
       ctx.stroke(); ctx.lineWidth = 1;
     };
-    line(a?.series?.ema20, this.colors.ema20);
-    line(a?.series?.ema50, this.colors.ema50);
+    if (this.layers.medias) {
+      line(a?.series?.ema20, this.colors.ema20);
+      line(a?.series?.ema50, this.colors.ema50);
+    }
 
     // pivôs
     if (a?.swings) {
@@ -164,13 +167,13 @@ export class CandleChart {
     const top = mainH + 14;
     const ry = (v) => top + ((100 - v) / 100) * rsiH;
     ctx.strokeStyle = this.colors.grid;
-    ctx.strokeRect(0, top, this.plotW, rsiH);
+    if (rsiH) ctx.strokeRect(0, top, this.plotW, rsiH);
     ctx.fillStyle = this.colors.txt;
-    for (const lvl of [70, 30]) {
+    for (const lvl of rsiH ? [70, 30] : []) {
       ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, ry(lvl)); ctx.lineTo(this.plotW, ry(lvl)); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillText(String(lvl), this.plotW + 6, ry(lvl));
     }
-    const r = a?.series?.rsi;
+    const r = rsiH ? a?.series?.rsi : null;
     if (r) {
       ctx.strokeStyle = '#38bfd1'; ctx.beginPath();
       let s = false;

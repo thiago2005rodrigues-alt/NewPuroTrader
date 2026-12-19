@@ -50,7 +50,7 @@ test('notícias por horizonte e todas juntas', async () => {
 });
 
 test('risco e chat via POST', async () => {
-  const post = (p, b) => fetch(`${base}/api/${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const post = (p, b) => fetch(`${base}/api/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-npt': '1' }, body: JSON.stringify(b) }).then((r) => r.json());
   const r = await post('risk', { symbol: 'XAU/USD', saldo: 1000, riscoPct: 1, entrada: 4100, stop: 4095 });
   assert.equal(r.lotes, 0.02);
   const c = await post('chat', { pergunta: 'onde está o suporte?', symbol: 'EUR/USD', tf: 'H1' });
@@ -82,7 +82,7 @@ test('snapshot da B3 em modo simulado: selo de simulado, sem atraso falso e com 
 });
 
 test('calculadora por plataforma via API', async () => {
-  const post = (b) => fetch(`${base}/api/risk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const post = (b) => fetch(`${base}/api/risk`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-npt': '1' }, body: JSON.stringify(b) }).then((r) => r.json());
   const win = await post({ platform: 'b3', symbol: 'WIN', saldo: 5000, riscoPct: 1, entrada: 130000, stop: 129800 });
   assert.equal(win.lotes, 1);
   assert.equal(win.moeda, 'BRL');

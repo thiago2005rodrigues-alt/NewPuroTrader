@@ -38,7 +38,7 @@ function card(n, fmtTime, dup) {
 const arrow = (dir) =>
   `<button type="button" class="car-arrow ${dir}" aria-label="${dir === 'prev' ? 'Notícias anteriores' : 'Próximas notícias'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${dir === 'prev' ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'}"/></svg></button>`;
 
-export function renderCarousel(el, items, { fmtTime, empty = 'Sem notícias neste período.' }) {
+export function renderCarousel(el, items, { fmtTime, empty = 'Sem notícias neste período.', segundos = SECONDS_PER_CARD }) {
   if (!items.length) {
     el.innerHTML = `<p class="car-empty">${esc(empty)}</p>`;
     return;
@@ -46,7 +46,7 @@ export function renderCarousel(el, items, { fmtTime, empty = 'Sem notícias nest
   const base = fillToMinimum(items, 6);
   const half = base.map((n) => card(n, fmtTime, false)).join('');
   const copy = base.map((n) => card(n, fmtTime, true)).join('');
-  el.innerHTML = `${arrow('prev')}<div class="car-viewport" tabindex="0" aria-label="${esc(el.getAttribute('aria-label') || 'Notícias')}. Pause com o mouse em cima, com o foco aqui ou com o botão Pausar."><ul class="car-track" style="--dur:${base.length * SECONDS_PER_CARD}s">${half}${copy}</ul></div>${arrow('next')}`;
+  el.innerHTML = `${arrow('prev')}<div class="car-viewport" tabindex="0" aria-label="${esc(el.getAttribute('aria-label') || 'Notícias')}. Pause com o mouse em cima, com o foco aqui ou com o botão Pausar."><ul class="car-track" style="--dur:${base.length * segundos}s">${half}${copy}</ul></div>${arrow('next')}`;
   const vp = el.querySelector('.car-viewport');
   const step = () => (el.querySelector('.car-track > li')?.getBoundingClientRect().width || 360) + 12;
   el.querySelector('.car-arrow.prev').onclick = () => vp.scrollBy({ left: -step(), behavior: 'smooth' });

@@ -5,6 +5,7 @@ import { KEYS, SYMBOLS } from '../config.js';
 import { scoreNews, consolidate } from './impact.js';
 import { fetchOgImage, safeImageUrl } from './ogimage.js';
 import { brapiGet, brapiCached, redact } from '../feeds/b3.js';
+import { record } from '../metrics.js';
 
 export const HORIZONS = {
   aovivo: { nome: 'Ao vivo (últimas 6h)', horas: 6, ttl: 3 * 60e3 },
@@ -191,8 +192,10 @@ export async function getNews(symbol, horizon) {
     try {
       const r = await fn(symbol, since);
       items.push(...r);
+      record(`noticias:${name}`, true);
     } catch (e) {
-      erros.push(`${name}: ${e.message}`);
+      erros.push(`${name}: ${redact(e.message)}`);
+      record(`noticias:${name}`, false, redact(e.message));
     }
   };
   if (QUERY[symbol].brapi) await tryP('brapi', fromBrapiNews);

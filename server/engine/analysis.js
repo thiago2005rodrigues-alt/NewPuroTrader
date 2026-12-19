@@ -176,8 +176,9 @@ function rsiDivergence(swings, rsiArr) {
 }
 
 // ---------- Análise completa + cenários ----------
-export function analyze(candles, { decimals = 2, assetClass = 'fx' } = {}) {
-  if (!candles || candles.length < 60) return { pronto: false, motivo: 'Aguardando pelo menos 60 velas.' };
+export function analyze(candles, { decimals = 2, assetClass = 'fx', minVelas = 60 } = {}) {
+  const min = Math.max(60, minVelas);
+  if (!candles || candles.length < min) return { pronto: false, motivo: `Aguardando pelo menos ${min} velas.` };
   const closes = candles.map((c) => c.c);
   const e20 = ema(closes, 20);
   const e50 = ema(closes, 50);

@@ -1,6 +1,7 @@
 import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
-import { BLOCKS, PRESETS, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, carouselItems } from './prefs.js';
+import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, carouselItems } from './prefs.js';
+import { api, playIntro, showAuth, maybeShowVideo } from './access.js';
 import { renderCarousel, setPaused, installImageFallback } from './carousel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +50,7 @@ const curSymbol = (moeda) => (moeda === 'BRL' ? 'R$' : 'US$');
 async function init() {
   installImageFallback();
   state.cfg = await (await fetch('/api/config')).json();
+  applyPublicConfig((await api('/api/public-config').catch(() => ({ data: {} }))).data);
   if (!state.cfg.plataformas.some((p) => p.id === state.platform)) state.platform = state.cfg.plataformaPadrao;
   if (!state.cfg.timeframes.includes(state.tf)) state.tf = 'M5';
 
@@ -186,7 +188,7 @@ function placeBlocks() {
   for (const b of BLOCKS) storeEl.append(blockEl(b.id));
   if (state.view === 'painel') {
     const grid = $('painelGrid');
-    const visible = state.layout.order.filter((id) => state.layout.visible[id]);
+    const visible = state.layout.order.filter((id) => state.layout.visible[id] && blockAllowed(id));
     for (const id of visible) {
       const el = blockEl(id);
       el.classList.toggle('w-larga', state.layout.width[id] === 'larga');
@@ -195,6 +197,7 @@ function placeBlocks() {
     $('painelEmpty').hidden = visible.length > 0;
   } else if (state.view === 'mercado') {
     for (const slot of document.querySelectorAll('[data-view="mercado"] [data-slot]')) {
+      if (!blockAllowed(slot.dataset.slot)) continue;
       const el = blockEl(slot.dataset.slot);
       el.classList.remove('w-larga');
       slot.append(el);
@@ -265,12 +268,13 @@ function setupModules() {
 function renderModules() {
   document.querySelectorAll('.switch[data-module]').forEach((b) => {
     const k = b.dataset.module;
-    const on = state.power && state.modules[k];
+    const adminOff = motorOff(k === 'projecoes' ? 'analise' : k === 'conta' ? 'risco' : k);
+    const on = state.power && state.modules[k] && !adminOff;
     b.setAttribute('aria-pressed', String(on));
-    b.disabled = !state.power;
+    b.disabled = !state.power || adminOff;
     const g = MODULE_GENDER[k];
     const nome = MODULES[k];
-    b.querySelector('.sw-label').textContent = !state.power ? `${nome} parad${g === 'as' ? 'as' : g === 'a' ? 'a' : 'o'} (dashboard desligado)` : `${nome} ${on ? `ligad${g}` : `desligad${g}`}`;
+    b.querySelector('.sw-label').textContent = adminOff ? `${nome}: desligado pelo administrador` : !state.power ? `${nome} parad${g === 'as' ? 'as' : g === 'a' ? 'a' : 'o'} (dashboard desligado)` : `${nome} ${on ? `ligad${g}` : `desligad${g}`}`;
   });
   $('contaEstado').textContent = state.power && state.modules.conta ? 'Ligada' : 'Desligada';
 }
@@ -329,11 +333,12 @@ function renderPersonalize() {
   $('blockList').innerHTML = state.layout.order
     .map((id, i) => {
       const b = BLOCKS.find((x) => x.id === id);
-      const on = state.layout.visible[id];
+      const liberado = blockAllowed(id);
+      const on = state.layout.visible[id] && liberado;
       const w = state.layout.width[id];
       return `<li data-id="${id}" class="${on ? '' : 'is-off'}">
-        <input type="checkbox" id="vis-${id}" ${on ? 'checked' : ''} aria-describedby="desc-${id}" />
-        <label for="vis-${id}"><span class="bname">${esc(b.nome)}</span><br /><span class="bdesc" id="desc-${id}">${esc(b.descricao)}</span></label>
+        <input type="checkbox" id="vis-${id}" ${on ? 'checked' : ''} ${liberado ? '' : 'disabled'} aria-describedby="desc-${id}" />
+        <label for="vis-${id}"><span class="bname">${esc(b.nome)}</span><br /><span class="bdesc" id="desc-${id}">${liberado ? esc(b.descricao) : 'Desligado pelo administrador.'}</span></label>
         <div class="wsel" role="group" aria-label="Largura de ${esc(b.nome)}">
           <button type="button" data-act="width" data-w="normal" aria-pressed="${w === 'normal'}">Normal</button>
           <button type="button" data-act="width" data-w="larga" aria-pressed="${w === 'larga'}">Larga</button>
@@ -385,7 +390,7 @@ function switchTo(symbol, tf) {
   setFeed('wait', 'Conectando…');
   loadNews();
   clearInterval(state.newsTimer);
-  state.newsTimer = setInterval(loadNews, 3 * 60 * 1000);
+  state.newsTimer = setInterval(loadNews, (state.pub?.motores?.noticias?.params?.atualizarMin || 3) * 60 * 1000);
   if (state.cfg.modo === 'polling') return poll(symbol, tf);
 
   const es = new EventSource(`/api/stream?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
@@ -426,6 +431,7 @@ async function poll(symbol, tf) {
   let wait = 30000;
   try {
     const r = await fetch(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
+    if (handleUnauthorized(r.status)) return;
     const s = await r.json();
     if (!state.power || symbol !== state.symbol || tf !== state.tf) return;
     if (s.erro) throw new Error(s.erro);
@@ -593,8 +599,9 @@ async function onChat(e) {
   addMsg(q, 'user');
   state.history.push({ role: 'user', texto: q });
   try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pergunta: q, symbol: state.symbol, tf: state.tf, historico: state.history.slice(-6) }) });
-    const d = await r.json();
+    const r = await api('/api/chat', { method: 'POST', body: { pergunta: q, symbol: state.symbol, tf: state.tf, historico: state.history.slice(-6) } });
+    if (handleUnauthorized(r.status)) return;
+    const d = r.data;
     const txt = d.texto || d.erro;
     addMsg(txt, 'ia');
     state.history.push({ role: 'assistant', texto: txt });
@@ -620,7 +627,9 @@ async function onRisk(e) {
   const out = $('riskOut');
   out.textContent = 'Calculando…';
   try {
-    const d = await (await fetch('/api/risk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const r = await api('/api/risk', { method: 'POST', body });
+    if (handleUnauthorized(r.status)) return;
+    const d = r.data;
     if (d.erro) {
       out.innerHTML = `<span class="warn">${esc(d.erro)}</span>`;
       return;
@@ -662,13 +671,20 @@ function consolidate(horizontes) {
 
 async function loadNews() {
   if (!state.power) return;
+  if (motorOff('noticias')) {
+    $('newsInfo').textContent = 'O motor de notícias foi desligado pelo administrador.';
+    $('newsGrid').innerHTML = '';
+    return;
+  }
   const symbol = state.symbol;
   $('newsInfo').textContent = 'Atualizando…';
   try {
     // um horizonte por vez: evita disparar várias consultas simultâneas à brapi (o plano aceita uma por vez)
     const list = [];
     for (const h of HORIZ) {
-      const d = await (await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}&h=${h}`)).json();
+      const resp = await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}&h=${h}`);
+      if (handleUnauthorized(resp.status)) return;
+      const d = await resp.json();
       if (d.erro) throw new Error(d.erro);
       if (!state.power || symbol !== state.symbol) return;
       list.push([h, d]);
@@ -687,8 +703,12 @@ async function loadNews() {
 function renderCarousels(horizontes) {
   const top = carouselItems(horizontes, ['aovivo', '7d'], { sort: 'recentes' });
   const bottom = carouselItems(horizontes, ['1m', '6m', '1a'], { exclude: new Set(top.map((n) => n.titulo.toLowerCase())), sort: 'impacto' });
-  renderCarousel($('carTop'), top, { fmtTime: shortWhen, empty: 'Nenhuma notícia recente para este ativo.' });
-  renderCarousel($('carBottom'), bottom, { fmtTime: (t) => dateTimeFmt.format(new Date(t)), empty: 'Nenhuma notícia de contexto para este ativo.' });
+  const car = state.pub?.dashboard?.carrossel;
+  const seg = car?.segundosPorCartao || 7;
+  $('carTop').hidden = car?.fontes?.recentes === false;
+  $('carBottom').hidden = car?.fontes?.contexto === false;
+  renderCarousel($('carTop'), top, { fmtTime: shortWhen, empty: 'Nenhuma notícia recente para este ativo.', segundos: seg });
+  renderCarousel($('carBottom'), bottom, { fmtTime: (t) => dateTimeFmt.format(new Date(t)), empty: 'Nenhuma notícia de contexto para este ativo.', segundos: seg });
   renderCarPause();
 }
 
@@ -738,4 +758,74 @@ function renderNews({ horizontes, termometro }) {
   $('newsGrid').innerHTML = HORIZ.map((k) => panel(horizontes[k])).join('') + thermo;
 }
 
-init();
+// =====================================================================
+// Configuração do admin (aplicada por cima das preferências do usuário)
+// =====================================================================
+const PUB_DEFAULT = { dashboard: null, motores: {} };
+function applyPublicConfig(pub) {
+  state.pub = pub && pub.dashboard ? pub : PUB_DEFAULT;
+  const d = state.pub.dashboard;
+  if (!d) return;
+  const plats = state.cfg.plataformas
+    .filter((p) => d.plataformas?.[p.id] !== false)
+    .map((p) => ({ ...p, ativos: p.ativos.filter((a) => !(d.ativosOcultos || []).includes(a.symbol)) }))
+    .filter((p) => p.ativos.length);
+  if (plats.length) state.cfg.plataformas = plats;
+  // sem layout salvo, vale a ordem padrão definida pelo admin
+  if (!store.getItem('npt-layout') && Array.isArray(d.ordemPadrao)) state.layout = normalizeLayout({ ...DEFAULT_LAYOUT, order: d.ordemPadrao });
+  chart.layers = { medias: d.camadas?.medias !== false, zonas: d.camadas?.zonas !== false, rsi: d.camadas?.rsi !== false };
+  if (d.camadas?.narracao === false || motorOff('voz')) {
+    narrator.on = false;
+    $('voiceBtn').hidden = true;
+  }
+}
+const motorOff = (id) => state.pub?.motores?.[id]?.ativo === false;
+// Bloco liberado pelo admin? (o usuário só escolhe entre os liberados)
+function blockAllowed(id) {
+  const d = state.pub?.dashboard;
+  if (d && d.blocos?.[id] === false) return false;
+  if (id === 'leitura' && motorOff('analise')) return false;
+  if (id === 'calculadora' && motorOff('risco')) return false;
+  if ((id === 'carrosseis' || id === 'termometro') && motorOff('noticias')) return false;
+  if (id === 'termometro' && d?.camadas?.termometro === false) return false;
+  return true;
+}
+
+// =====================================================================
+// Entrada, acesso e início
+// =====================================================================
+async function boot() {
+  const me = (await api('/api/me').catch(() => ({ data: {} }))).data || {};
+  await playIntro();
+  if (me.authAtivo && !me.usuario && !me.admin) {
+    showAuth({ onLogin: (u) => start({ ...me, usuario: u }) });
+    return;
+  }
+  start(me);
+}
+
+async function start(me) {
+  document.body.classList.remove('gate');
+  if (me.authAtivo && (me.usuario || me.admin)) {
+    $('navUser').hidden = false;
+    $('navUserName').textContent = me.usuario?.nome || 'admin';
+    $('logoutBtn').onclick = async () => {
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      location.reload();
+    };
+  }
+  await init();
+  maybeShowVideo(me.usuario?.nome).catch(() => {});
+}
+
+// sessão expirou ou foi bloqueada: volta para a tela de acesso
+function handleUnauthorized(status) {
+  if (status === 401) {
+    stopLive();
+    location.reload();
+    return true;
+  }
+  return false;
+}
+
+boot();

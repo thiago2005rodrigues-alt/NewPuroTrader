@@ -4,6 +4,7 @@ import { SYMBOLS, TIMEFRAMES } from './config.js';
 import { pickProvider, simulated } from './feeds/providers.js';
 import { analyze, narrate } from './engine/analysis.js';
 import { statusFor } from './feeds/hub.js';
+import { loadAdminConfig } from './adminconfig.js';
 import { safeSettlement, redact } from './feeds/b3.js';
 
 // Intervalo de atualização (e cache na CDN) por ativo/timeframe.
@@ -27,7 +28,11 @@ export async function buildSnapshot(symbol, tf) {
     provider = simulated;
     candles = await provider.history(symbol, tf);
   }
-  const opts = { decimals: spec.decimals, assetClass: spec.classe };
+  let minVelas = 60;
+  try {
+    minVelas = (await loadAdminConfig()).motores.analise.params.minVelas;
+  } catch {}
+  const opts = { decimals: spec.decimals, assetClass: spec.classe, minVelas };
   const closed = candles.slice(0, -1); // última vela ainda está em formação
   const cur = analyze(closed, opts);
   const prev = analyze(closed.slice(0, -1), opts);
