@@ -154,6 +154,8 @@ export function moverNiveis(acc, id, { stop, alvo } = {}) {
   if (!(novoStop > 0)) throw new Error('Toda operação precisa de stop.');
   if (novoAlvo != null && (novoAlvo - p.entrada) * d <= 0) throw new Error(`O alvo precisa ficar ${d > 0 ? 'acima' : 'abaixo'} da entrada.`);
   if (novoAlvo != null && (novoAlvo - novoStop) * d <= 0) throw new Error('O stop precisa ficar do outro lado do alvo.');
+  // disciplina: afastar o stop da entrada (aumentar o risco) depois de abrir fica registrado
+  if ((p.stop - novoStop) * d > 1e-12 && Math.abs(p.entrada - novoStop) > Math.abs(p.entrada - p.stop)) p.stopAfastado = true;
   p.stop = novoStop;
   p.alvo = novoAlvo;
   acc.atualizado = Date.now();

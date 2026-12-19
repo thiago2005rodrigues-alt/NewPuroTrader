@@ -346,7 +346,7 @@ function route(moveFocus) {
     setupMesaCfg();
   }
   if (view === 'mesa' && state.booted) ensureMesa().then((m) => m.onEnter());
-  if (view === 'diario') ensureTrading().then(() => renderDiario(allTrades()));
+  if (view === 'diario') ensureTrading().then((m) => (renderDiario(allTrades()), m.renderMetas()));
   else if (TRADING_VIEWS.includes(view)) ensureTrading();
   renderAll();
   refreshInfo();

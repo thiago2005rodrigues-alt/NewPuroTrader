@@ -61,6 +61,13 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
   - a tela Ajustes também configura a Mesa.
 
+## Metas e disciplina (conta demo)
+No Diário você define as metas: risco máximo por operação, número máximo de operações por dia e perda máxima do dia.
+- **Seguir o plano:** a operação abriu com stop, o risco ficou dentro da meta e o stop nunca foi afastado da entrada depois de abrir (aproximar para proteger vale).
+- **O que aparece:** o status de hoje, a tabela por semana (quantas seguiram o plano, dias acima do limite, o que escapou) e um ranking das **suas** semanas por disciplina.
+- **O que não entra:** o lucro nunca entra na pontuação. Arriscar mais ou operar mais não sobe nada.
+- **Na boleta da Mesa:** um aviso aparece quando o risco passa da meta, quando você chega ao limite de operações ou quando a perda do dia passa do limite. A boleta não bloqueia: a decisão continua sua.
+
 ## Replay de mercado (na Mesa)
 O ícone de replay no cabeçalho do gráfico reproduz um dia passado vela a vela, a 0,5, 1, 2 ou 5 velas por segundo. **Espaço** toca ou pausa e **→** avança uma vela.
 - A leitura do bot de cada vela é calculada só com as velas até ela, sem nada do futuro (rota `/api/replay?symbol=&tf=&dia=`).
@@ -140,7 +147,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 191 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 196 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Testes de navegador (CI)

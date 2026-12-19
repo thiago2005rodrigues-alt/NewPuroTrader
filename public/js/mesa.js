@@ -343,7 +343,7 @@ export function renderPrevia() {
         <div><dt>Risco (1 R)</dt><dd class="num down">${esc(pv.riscoTxt)}</dd></div>
         <div><dt>Ganho no alvo</dt><dd class="num up">${pv.ganhoTxt ? `${esc(pv.ganhoTxt)} <small>${fmtNum(pv.rr, 2)} R</small>` : '—'}</dd></div>
         <div><dt>Força do sinal</dt><dd>${forca ? `<span class="forca" data-n="${forca.nivel}">${forca.nivel}</span>` : '—'}</dd></div>
-      </dl>${pv.rr != null && pv.rr < 1.5 ? `<p class="small muted">${esc(rrTexto(pv.rr, pv.moeda).replace(/^p/, 'P'))}: alvo curto.</p>` : ''}`;
+      </dl>${pv.rr != null && pv.rr < 1.5 ? `<p class="small muted">${esc(rrTexto(pv.rr, pv.moeda).replace(/^p/, 'P'))}: alvo curto.</p>` : ''}${(!RP?.ativo() && T.avisosDisciplina ? T.avisosDisciplina(Number(f.riscoPct.value) || 1) : []).map((a) => `<p class="warn small meta-aviso">${esc(a)}</p>`).join('')}`;
   const pode = !pv.erro && (RP?.ativo() ? !C.state.snap?.status?.simulado : conta && !C.state.snap?.status?.simulado);
   for (const id of ['btnComprar', 'btnVender', 'dockComprar', 'dockVender']) $(id).setAttribute('aria-disabled', String(!pode));
   $('dockInfo').textContent = pv.erro ? (conta ? pv.erro : 'Ligue a conta demo') : `${pv.lotesTxt} ${pv.unidade} · risco ${pv.riscoTxt}`;
