@@ -1088,3 +1088,36 @@ body[data-view='mesa'] .mesa-only { display: grid !important; }
 .metas h3 { margin: var(--s4) 0 var(--s2); font-size: 13px; }
 .rank { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .meta-aviso { margin: 6px 0 0; }
+/* relatório semanal */
+body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { display: none; }
+.rel-tools { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
+.rel-tools select { min-height: 34px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.rel-tools .btn { grid-column: auto; }
+.relatorio { max-width: 920px; padding: var(--s5); border-radius: var(--r-m); background: var(--card); }
+.rel-head { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s4); }
+.rel-head h1 { font-size: 20px; margin: 0; }
+.rel-head p { margin: 2px 0 0; font-size: 12.5px; }
+.rel-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s3); margin: 0 0 var(--s4); }
+.rel-kpis dt { font-size: 12px; color: var(--ink-3); }
+.rel-kpis dd { margin: 0; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.relatorio section { margin-top: var(--s5); break-inside: avoid; }
+.relatorio h2 { font-size: 15px; margin: 0 0 var(--s2); }
+.rel-curva { width: 100%; height: auto; max-height: 140px; }
+.rel-curva path { fill: none; stroke-width: 2; }
+.rel-curva path.up { stroke: var(--up); }
+.rel-curva path.down { stroke: var(--down); }
+.rel-curva .zero { stroke: var(--line-strong); stroke-dasharray: 3 4; }
+.rel-foot { margin-top: var(--s5); font-size: 12px; color: var(--ink-3); }
+@media print {
+  @page { margin: 14mm; }
+  body, html { background: #fff !important; color: #111 !important; }
+  .bar, .sidenav, .scrim, .quickbar, .toolbar, .foot, .no-print, .toasts, .info-pop, .boleta-dock, #offScreen { display: none !important; }
+  .frame { display: block !important; }
+  main { padding: 0 !important; }
+  .relatorio { background: #fff !important; color: #111 !important; padding: 0; max-width: none; box-shadow: none !important; }
+  .relatorio .muted, .rel-kpis dt, .rel-foot { color: #555 !important; }
+  .relatorio .up { color: #0a7a4b !important; }
+  .relatorio .down { color: #b3242d !important; }
+  .relatorio .tbl th, .relatorio .tbl td { color: #111 !important; border-color: #ccc !important; background: #fff !important; }
+  .rel-curva path.up { stroke: #0a7a4b; } .rel-curva path.down { stroke: #b3242d; } .rel-curva .zero { stroke: #999; }
+}

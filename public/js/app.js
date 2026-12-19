@@ -72,7 +72,7 @@ const onTick = (c) => {
 };
 const renderAll = () => tradingMod?.renderAll();
 const allTrades = () => tradingMod?.allTrades() || [];
-const TRADING_VIEWS = ['mesa', 'projecoes', 'conta', 'bot', 'cerebro', 'diario'];
+const TRADING_VIEWS = ['mesa', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'relatorio'];
 
 // ---------- Mesa (tela principal) ----------
 let mesaMod = null;
@@ -347,6 +347,9 @@ function route(moveFocus) {
   }
   if (view === 'mesa' && state.booted) ensureMesa().then((m) => m.onEnter());
   if (view === 'diario') ensureTrading().then((m) => (renderDiario(allTrades()), m.renderMetas()));
+  if (view === 'relatorio') {
+    Promise.all([ensureTrading(), import('./relatorio.js')]).then(([m, rel]) => rel.renderRelatorio($('relatorioView'), { trades: allTrades(), notas: notasDiario(), metas: m.metasAtuais(), pareceres: m.pareceres(), saldoRef: 10000, fmtPrice: tradingCtx.fmtPrice, usuario: tradingCtx.usuario }));
+  }
   else if (TRADING_VIEWS.includes(view)) ensureTrading();
   renderAll();
   refreshInfo();
@@ -1224,7 +1227,7 @@ function setupProfile() {
 }
 
 // ---------- paleta de comandos (Ctrl+K) ----------
-const TELAS = [['mesa', 'Mesa de operação'], ['painel', 'Painel'], ['mercado', 'Mercado'], ['noticias', 'Notícias'], ['projecoes', 'Projeções'], ['conta', 'Conta demo'], ['bot', 'Bot'], ['cerebro', 'Cérebro'], ['diario', 'Diário'], ['personalizar', 'Ajustes']];
+const TELAS = [['mesa', 'Mesa de operação'], ['painel', 'Painel'], ['mercado', 'Mercado'], ['noticias', 'Notícias'], ['projecoes', 'Projeções'], ['conta', 'Conta demo'], ['bot', 'Bot'], ['cerebro', 'Cérebro'], ['diario', 'Diário'], ['relatorio', 'Relatório semanal (imprimir ou PDF)'], ['personalizar', 'Ajustes']];
 function setupPaleta() {
   initPalette(() => {
     const cmds = TELAS.map(([id, nome]) => ({ titulo: `Ir para ${nome}`, grupo: 'Tela', palavras: id, acao: () => (location.hash = `#/${id}`) }));
