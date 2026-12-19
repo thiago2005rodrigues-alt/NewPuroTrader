@@ -2,6 +2,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { ASSETS } from './platforms.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const envFile = join(root, '.env');
@@ -28,15 +29,9 @@ export const BINANCE_WS_URL = process.env.BINANCE_WS_URL || 'wss://data-stream.b
 export const BINANCE_REST_URL = process.env.BINANCE_REST_URL || 'https://data-api.binance.vision';
 export const FORCE_SIMULATED = process.env.SIMULATED === '1';
 
-// Ativos. "td" = símbolo na Twelve Data; "binance" = par na Binance.
-// NDX (índice) exige plano pago na Twelve Data; no plano grátis use QQQ como proxy (NDX_PROXY=QQQ).
-export const SYMBOLS = {
-  'XAU/USD': { nome: 'Ouro x Dólar', classe: 'fx', decimals: 2, td: 'XAU/USD', base: 4100, vol: 0.0009 },
-  'BTC/USD': { nome: 'Bitcoin', classe: 'crypto', decimals: 1, binance: 'BTCUSDT', td: 'BTC/USD', base: 95000, vol: 0.0015 },
-  'EUR/USD': { nome: 'Euro x Dólar', classe: 'fx', decimals: 5, td: 'EUR/USD', base: 1.16, vol: 0.0003 },
-  NDX: { nome: 'Nasdaq 100', classe: 'index', decimals: 1, td: process.env.NDX_PROXY || 'NDX', base: 21000, vol: 0.0007 },
-  'USD/BRL': { nome: 'Dólar x Real', classe: 'fx', decimals: 4, td: 'USD/BRL', base: 5.4, vol: 0.0005 },
-};
+// Ativos e plataformas ficam em server/platforms.js. SYMBOLS continua exportado para os módulos existentes.
+export const SYMBOLS = ASSETS;
+export const BRAPI_TOKEN = process.env.BRAPI_TOKEN || '';
 
 export const TIMEFRAMES = {
   M1: { sec: 60, td: '1min', binance: '1m' },

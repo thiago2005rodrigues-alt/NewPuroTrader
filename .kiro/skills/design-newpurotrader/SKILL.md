@@ -31,6 +31,19 @@ Uma família: Archivo (variável em peso e largura). Largura 112–118 só no pr
 ## Regra de flutuação
 Só flutua (blur + `--float`) o que está sobreposto e é consultado o tempo todo: o painel de preço sobre o gráfico e a caixa de pergunta do chat. Todo o resto é plano, separado por linhas finas. No celular, o painel de preço deixa de flutuar e fica acima do gráfico.
 
+## Estrutura da página
+- Barra superior: menu, marca, seletor de plataforma (select nativo), estado dos dados, narração e o botão grande de liga/desliga do dashboard.
+- Menu lateral com as 8 telas; no desktop recolhe para ícones, abaixo de 900 px vira gaveta (fecha com Esc e no fundo escurecido).
+- Painel em grade de 2 colunas; cada bloco tem largura normal (1 coluna) ou larga (2 colunas). Blocos: sessões, gráfico, leitura e cenários, chat, carrosséis, termômetro, calculadora, conta demo.
+- Os blocos são elementos únicos que a rota move entre o Painel e a tela Mercado. Não duplique o gráfico.
+- Estado dos dados sempre visível: na barra no desktop e dentro do painel do preço no celular. Simulado é sempre amarelo.
+
+## Carrosséis de notícias
+- Dois trilhos: recentes (ao vivo e 7 dias) andam para a esquerda; contexto (1 mês a 1 ano) para a direita.
+- Trilho duplicado e animação de translateX até −50%; o espaço entre cartões é margem do cartão (não `gap`) para o loop não pular.
+- Pausa com mouse, foco de teclado e botão Pausar/Continuar. Com `prefers-reduced-motion`, sem animação: rolagem manual com setas.
+- Cartão: imagem à esquerda (placeholder ciano com a vela-P quando faltar ou quebrar), título e resumo de até 2 linhas, selo de impacto, direção, fonte e hora. A cópia do trilho fica fora do leitor de tela e do Tab.
+
 ## Movimento
 Um único movimento automático: o preço pisca verde ou vermelho por 0,7 s quando muda. O ponto "ao vivo" pulsa. Nada de entrada animada de blocos. `prefers-reduced-motion` desliga tudo.
 

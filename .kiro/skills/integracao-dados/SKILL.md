@@ -10,6 +10,11 @@ description: "Como ligar o newpurotrader às fontes de preço (Twelve Data, Bina
 | BTC/USD | Binance WebSocket `@trade` | não | Se bloqueada na região: `data-stream.binance.vision` |
 | XAU/USD, EUR/USD, USD/BRL | Twelve Data | `TWELVEDATA_API_KEY` | Grátis: consulta a cada 8 s. Pago: WebSocket (`TWELVEDATA_WS=1`) |
 | NDX | Twelve Data | idem | Índice exige plano pago; no grátis use `NDX_PROXY=QQQ` |
+| ETH/USD, SOL/USD | Binance | não | |
+| PETR4, VALE3, ITUB4, BOVA11, IBOV | Yahoo Finance (`.SA`, `^BVSP`) | não | Atraso de cerca de 15 min, mostrado na tela. `BRAPI_TOKEN` liga a brapi.dev como 2ª fonte |
+| WIN, WDO | Yahoo `^BVSP` e `USDBRL=X` × 1.000 | não | **Referência**, não o contrato futuro: a tela avisa |
+
+Plataformas, ativos e contratos ficam em `server/platforms.js`. Ativo novo: cadastre em `ASSETS`, inclua na plataforma, defina o contrato e escreva o teste em `test/platforms.test.js`.
 
 Notícias: `FINNHUB_API_KEY` (tempo real), `ALPHAVANTAGE_API_KEY` (histórico 1m/6m/1a com sentimento), GDELT sem chave (até ~3 meses).
 Chat livre: `ANTHROPIC_API_KEY`.

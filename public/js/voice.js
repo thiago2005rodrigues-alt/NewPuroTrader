@@ -22,6 +22,12 @@ export class Narrator {
     return this.on;
   }
 
+  // para tudo o que está falando ou na fila, sem mudar a preferência (usado quando o dashboard desliga)
+  stop() {
+    this.queue = [];
+    if (this.supported) speechSynthesis.cancel();
+  }
+
   speak(text) {
     if (!this.on || !this.supported) return;
     // evita fila longa: se o mercado está agitado, fala só as 3 mensagens mais recentes

@@ -6,6 +6,21 @@ import { pickProvider, simulated } from './providers.js';
 import { analyze, narrate } from '../engine/analysis.js';
 import { marketStatus } from '../engine/sessions.js';
 
+// Mesmo formato no modo local (SSE) e na Vercel (snapshot)
+export function statusFor(provider, symbol, motivoFallback, spec) {
+  const simulado = provider?.id === 'simulado';
+  const m = provider?.meta?.(symbol) || {};
+  return {
+    fonte: provider?.id,
+    fonteNome: m.fonte || provider?.id,
+    simulado,
+    motivoFallback: motivoFallback || null,
+    atrasoMin: simulado ? 0 : m.atrasoMin || 0,
+    referencia: spec.referencia || null,
+    mercado: marketStatus(spec.classe),
+  };
+}
+
 const channels = new Map();
 
 class Channel {
@@ -63,7 +78,7 @@ class Channel {
   }
 
   statusPayload() {
-    return { fonte: this.provider?.id, simulado: this.provider?.id === 'simulado', motivoFallback: this.fallbackReason || null, mercado: marketStatus(this.spec.classe) };
+    return statusFor(this.provider, this.symbol, this.fallbackReason, this.spec);
   }
 
   analysisPayload() {

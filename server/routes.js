@@ -1,5 +1,7 @@
 // Rotas da API compartilhadas entre o servidor local (server/index.js) e a função da Vercel (api/index.js).
-import { SYMBOLS, TIMEFRAMES, KEYS } from './config.js';
+import { SYMBOLS, TIMEFRAMES, KEYS, BRAPI_TOKEN } from './config.js';
+import { platformList, DEFAULT_PLATFORM } from './platforms.js';
+import { SESSIONS } from './engine/sessions.js';
 import { getNews, getAllNews, HORIZONS } from './news/providers.js';
 import { positionSize } from './engine/risk.js';
 import { buildSnapshot, pollSeconds } from './snapshot.js';
@@ -41,10 +43,13 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
   if (route === 'config') {
     sendJSON(res, 200, {
       modo: IS_VERCEL ? 'polling' : 'stream',
+      plataformas: platformList(),
+      plataformaPadrao: DEFAULT_PLATFORM,
+      sessoes: SESSIONS.map(({ id, nome, nomeLongo, tz, abre, fecha }) => ({ id, nome, nomeLongo, tz, abre, fecha })),
       symbols: SYMBOLS,
       timeframes: Object.keys(TIMEFRAMES),
       horizontes: Object.fromEntries(Object.entries(HORIZONS).map(([k, v]) => [k, v.nome])),
-      chaves: { precos: Boolean(KEYS.twelvedata), noticiasTempoReal: Boolean(KEYS.finnhub), noticiasHistorico: Boolean(KEYS.alphavantage), ia: Boolean(KEYS.anthropic) },
+      chaves: { brapi: Boolean(BRAPI_TOKEN), precos: Boolean(KEYS.twelvedata), noticiasTempoReal: Boolean(KEYS.finnhub), noticiasHistorico: Boolean(KEYS.alphavantage), ia: Boolean(KEYS.anthropic) },
     }, 60);
     return true;
   }
@@ -72,7 +77,7 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
 
   if (route === 'risk' && req.method === 'POST') {
     const b = await readBody(req);
-    sendJSON(res, 200, positionSize({ symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
+    sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
     return true;
   }
 

@@ -61,3 +61,40 @@ test('ativo inválido e rota inexistente', async () => {
   assert.equal((await fetch(`${base}/api/snapshot?symbol=XXX`)).status, 400);
   assert.equal((await fetch(`${base}/api/naoexiste`)).status, 404);
 });
+
+test('config traz as 3 plataformas e as sessões (incluindo B3)', async () => {
+  const c = await (await fetch(`${base}/api/config`)).json();
+  assert.deepEqual(c.plataformas.map((p) => p.id), ['mt5', 'b3', 'cripto']);
+  assert.deepEqual(c.plataformas.map((p) => p.ativos.length), [5, 7, 3]);
+  assert.ok(c.sessoes.some((s) => s.id === 'b3acoes' && s.tz === 'America/Sao_Paulo'));
+});
+
+test('snapshot da B3 em modo simulado: selo de simulado, sem atraso falso e com aviso de referência no WIN', async () => {
+  const r = await fetch(`${base}/api/snapshot?symbol=WIN&tf=M5`);
+  const s = await r.json();
+  assert.equal(s.status.simulado, true);
+  assert.equal(s.status.atrasoMin, 0);
+  assert.match(s.status.referencia, /Não é a cotação do contrato futuro WIN/);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const p = await (await fetch(`${base}/api/snapshot?symbol=PETR4&tf=H1`)).json();
+  assert.equal(p.status.referencia, null);
+  assert.ok(p.candles.length > 400);
+});
+
+test('calculadora por plataforma via API', async () => {
+  const post = (b) => fetch(`${base}/api/risk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const win = await post({ platform: 'b3', symbol: 'WIN', saldo: 5000, riscoPct: 1, entrada: 130000, stop: 129800 });
+  assert.equal(win.lotes, 1);
+  assert.equal(win.moeda, 'BRL');
+  const ibov = await post({ platform: 'b3', symbol: 'IBOV', saldo: 5000, riscoPct: 1, entrada: 130000, stop: 129800 });
+  assert.match(ibov.erro, /WIN|BOVA11/);
+});
+
+test('notícias trazem o campo imagem em todos os itens', async () => {
+  const d = await (await fetch(`${base}/api/news?symbol=PETR4&h=7d`)).json();
+  assert.ok(d.itens.length > 0);
+  for (const it of d.itens) {
+    assert.ok('imagem' in it);
+    assert.ok(it.imagem === null || /^https:\/\//.test(it.imagem));
+  }
+});
