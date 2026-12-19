@@ -102,13 +102,14 @@ test('401 cai para o Yahoo e explica em português', async () => {
   assert.match(m.aviso, /Usando Yahoo Finance/);
 });
 
-test('429 pausa a brapi por 5 minutos: a chamada seguinte nem vai à brapi', async () => {
+test('429 de frequência pausa a brapi por 1 minuto: a chamada seguinte nem vai à brapi', async () => {
   mockFetch([
     ['brapi.dev', () => json({ error: true, message: 'Too many requests' }, 429)],
     ['finance.yahoo.com', () => json(yahoo())],
   ]);
   await b3.history('PETR4', 'M5');
-  assert.match(b3.meta('PETR4').aviso, /limite de requisições do plano \(429\)/);
+  assert.match(b3.meta('PETR4').aviso, /limitou a frequência de consultas \(429\)\. Nova tentativa em 1 minuto/);
+  assert.equal(b3.meta('PETR4').fonte, 'Yahoo Finance (reserva)');
   const antes = calls.filter((c) => c.url.includes('brapi.dev')).length;
   await b3.history('VALE3', 'M15');
   assert.equal(calls.filter((c) => c.url.includes('brapi.dev')).length, antes);
@@ -127,10 +128,22 @@ test('5xx na brapi e falha no Yahoo: snapshot cai no simulado com o motivo, sem 
   noLeak(s, logs);
 });
 
+test('429 de cota do plano pausa por 5 minutos e tem mensagem própria', async () => {
+  mockFetch([
+    ['brapi.dev', () => json({ error: true, message: 'Você atingiu o limite mensal do seu plano' }, 429)],
+    ['finance.yahoo.com', () => json(yahoo())],
+  ]);
+  await b3.history('PETR4', 'M5');
+  assert.match(b3.meta('PETR4').aviso, /cota do plano esgotada \(429\)\. Pausada por 5 minutos/);
+  await b3.history('VALE3', 'M15');
+  assert.match(b3.meta('VALE3').aviso, /pausada por 5 minutos: a cota do plano acabou/);
+});
+
 test('mensagens de erro de 401, 403, 429 e 5xx', () => {
   assert.match(brapiErrorMessage(401, {}), /401/);
   assert.match(brapiErrorMessage(403, {}), /plano da chave/);
-  assert.match(brapiErrorMessage(429, {}), /limite/);
+  assert.match(brapiErrorMessage(429, {}), /frequência/);
+  assert.match(brapiErrorMessage(429, { message: "Quota exceeded for your plan" }), /cota do plano/);
   assert.match(brapiErrorMessage(502, {}), /HTTP 502/);
   assert.ok(!brapiErrorMessage(401, { message: `chave ${TOKEN} recusada` }).includes(TOKEN));
 });
@@ -354,4 +367,25 @@ test('os 5 horizontes de notícia usam uma única consulta à brapi', async () =
   mockFetch([['brapi.dev/api/v2/news', () => json({ results: [story(), ...[2, 3, 4, 5, 6].map((i) => story({ id: String(i), title: `Petrobras notícia ${i}` }))] })]]);
   for (const h of ['aovivo', '7d', '1m', '6m', '1a']) await getNews('PETR4', h);
   assert.equal(calls.filter((c) => c.url.includes('brapi.dev/api/v2/news')).length, 1);
+});
+
+test('cotação dos chips da B3: uma chamada só com vários tickers e cache de 60 s', async () => {
+  const { b3Quotes } = await import('../server/feeds/b3.js');
+  mockFetch([
+    ['brapi.dev/api/quote/', () => json({ results: [
+      { symbol: 'PETR4', regularMarketPrice: 38.5, regularMarketChangePercent: 1.2 },
+      { symbol: '^BVSP', regularMarketPrice: 130000, regularMarketChangePercent: -0.4 },
+      { symbol: 'VALE3', regularMarketPrice: 60, regularMarketChangePercent: 0 },
+    ] })],
+  ]);
+  const q = await b3Quotes();
+  const chamadas = calls.filter((c) => c.url.includes('brapi.dev/api/quote/'));
+  assert.equal(chamadas.length, 1);
+  assert.match(chamadas[0].url, /quote\/[^?]*PETR4,[^?]*VALE3/);
+  assert.equal(q.itens.PETR4.preco, 38.5);
+  assert.equal(q.itens.IBOV.preco, 130000);
+  assert.equal(q.itens.WIN.preco, 130000);
+  assert.equal(q.itens.WIN.referencia, true);
+  await b3Quotes();
+  assert.equal(calls.filter((c) => c.url.includes('brapi.dev/api/quote/')).length, 1, 'segunda chamada vem do cache');
 });

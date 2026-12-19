@@ -45,6 +45,19 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - **Minha análise** (tecla A): marque entrada, stop e alvo no gráfico (linhas arrastáveis, compra ou venda) e clique em **Pedir parecer da IA**. `POST /api/parecer` responde **Boa, Arriscada ou Ruim** com motivos ✓ e ✗: zonas a favor ou contra, estrutura, risco:retorno, stop em ATR, sessão e liquidez, horários de dados e notícias de alto impacto, regras de estudo ativas e conflito com o cenário favorecido. Com `ANTHROPIC_API_KEY`, o Claude só redige o texto final; o veredito é sempre das regras. **Testar na conta demo** abre a posição com esses níveis. O desfecho de cada parecer entra no Cérebro.
 - **Primeiro carregamento:** o casco e os esqueletos aparecem antes dos dados; configuração e snapshot saem em paralelo; conta demo, bot, cérebro, diário, carrossel e parecer só carregam quando a tela ou o bloco abre; o gráfico redesenha uma vez por quadro.
 
+## Gráfico à vista (Fase 6)
+- Em 1280×720 o gráfico inteiro aparece sem rolar, com pelo menos 60% da altura da tela.
+  - Operar agora ocupa uma linha só e os ativos ficam numa faixa fina.
+  - As sessões viram uma faixa recolhível com o resumo (hora, sessões abertas, aviso).
+  - Os tempos gráficos ficam no cabeçalho do gráfico.
+- Ferramentas de desenho numa barra vertical de ícones à esquerda do gráfico, com dica no mouse e no foco. Alerta, PNG e Tela cheia viram ícones no canto superior direito.
+- HUD do preço compacto, com o selo da fonte numa linha. O gráfico reserva a faixa do HUD, então as velas não ficam embaixo dele. Abaixo de 1100 px o HUD vai para cima do gráfico.
+- Eixo do tempo em horário de Brasília, com rótulos em horários redondos. Quando o dia muda aparece a data em destaque (ex.: "qui 18"); no D1, o mês.
+- brapi: 429 de frequência pausa 1 minuto, 429 de cota do plano pausa 5 minutos, e 429 de requisição simultânea só tenta de novo. Cada caso tem mensagem própria.
+  - O selo mostra só "Ao vivo, Yahoo Finance (reserva), atraso de cerca de 15 min"; o detalhe técnico fica no tooltip.
+  - Os chips da B3 mostram preço e variação vindos de uma única chamada `/api/quote/PETR4,VALE3,...`, com cache de 60 s (rota `/api/cotacoes`).
+- Sistema visual com espaçamento de 4/8/12/16/24/32 e cards em superfície em vez de borda. Números usam fonte tabular maior, o ciano fica só para estado ativo, e as transições duram 150 ms.
+
 ## Mercado direto e ferramentas
 - **Operar agora:** barra de favoritos (estrela no ativo) com atalhos de teclado **1 a 9** e link direto, por exemplo `#/mercado?p=b3&s=WDO&tf=M5`.
 - Cada ativo mostra **aberto ou fechado**, a sessão atual e quanto falta para abrir ou fechar. O botão **Mercado aberto agora** lista o que está aberto e destaca o ativo com mais liquidez no momento (`/api/mercados`).
@@ -84,7 +97,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 173 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 178 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Publicar na Vercel

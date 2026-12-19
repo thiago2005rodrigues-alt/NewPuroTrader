@@ -2,7 +2,7 @@ import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
 import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, parseDeepLink, carouselItems } from './prefs.js';
 import { api, playIntro, showAuth, maybeShowVideo } from './access.js';
-import { initTools, onSymbolChange, checkAlerts, renderDiario, decorateAssets, resumoParecer } from './tools.js';
+import { initTools, onSymbolChange, checkAlerts, renderDiario, decorateAssets, resumoParecer, refreshChips } from './tools.js';
 import { forcaSinal, concordancia, viesFrase, rrTexto, riscoCenario, ordenarCenarios, resumoHermes, velaImportante, mudancasSessao } from './explica.js';
 import { initInfo, addInfo, refreshInfo } from './info.js';
 
@@ -150,6 +150,7 @@ async function init(pre) {
 
   applyPlatformUi();
   setupInfo();
+  setupClockToggle();
   window.addEventListener('hashchange', () => route(true));
   route(false);
   setPower(state.power, { initial: true });
@@ -165,6 +166,7 @@ function setPlatform(id) {
   store.setItem('npt-platform', id);
   applyPlatformUi();
   if (state.power) switchTo(state.symbol, state.tf);
+  refreshChips();
 }
 
 function applyPlatformUi() {
@@ -464,7 +466,7 @@ function switchTo(symbol, tf) {
   document.querySelectorAll('#assets [data-sym]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sym === symbol)));
   document.querySelectorAll('#tfs [data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
   const a = asset(symbol);
-  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.nome)} · ${tf}</span>`;
+  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.curto)} · ${tf}</span>`;
   $('refNote').hidden = !a.referencia;
   $('refNote').textContent = a.referencia || '';
   $('ajusteNote').hidden = true;
@@ -598,13 +600,14 @@ function renderStatus(st, pollMs) {
   const fonte = st.fonteNome || st.fonte;
   const atraso = st.atrasoMin ? ` · atraso de cerca de ${st.atrasoMin} min` : '';
   if (st.simulado) setFeed('sim', 'Simulado, sem dados reais', st.motivoFallback || 'A fonte de dados não respondeu ou não está configurada.');
-  else setFeed('live', `Ao vivo · ${fonte}${atraso}${pollMs ? ` · a cada ${pollMs / 1000} s` : ''}`, [atraso ? `${fonte} entrega a cotação com cerca de ${st.atrasoMin} minutos de atraso.` : '', st.aviso || ''].filter(Boolean).join(' '));
+  // o selo diz só a fonte e o atraso; o detalhe técnico (falha da fonte principal, intervalo) fica no tooltip
+  else setFeed('live', `Ao vivo, ${fonte}${st.atrasoMin ? `, atraso de cerca de ${st.atrasoMin} min` : ''}`, [atraso ? `${fonte} entrega a cotação com cerca de ${st.atrasoMin} minutos de atraso.` : '', pollMs ? `Atualiza a cada ${pollMs / 1000} s.` : '', st.aviso || ''].filter(Boolean).join(' '));
   const aj = st.ajuste;
   $('ajusteNote').hidden = !aj;
   if (aj) $('ajusteNote').textContent = `Ajuste oficial do último pregão (${aj.contrato}, vence ${new Date(`${aj.vencimento}T12:00:00Z`).toLocaleDateString('pt-BR')}): ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(aj.ajuste)} · brapi.dev`;
   renderClock(st.mercado);
   const ref = st.referencia ? ` ${st.referencia}` : '';
-  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos, st.aviso && !st.simulado ? st.aviso : ''].filter(Boolean).join(' ') + (st.atrasoMin && !st.simulado ? ` Cotação com atraso de cerca de ${st.atrasoMin} minutos.` : '') + ref;
+  $('marketNote').textContent = [st.mercado.observacao, ...st.mercado.eventos].filter(Boolean).join(' ') + (st.atrasoMin && !st.simulado ? ` Cotação com atraso de cerca de ${st.atrasoMin} minutos.` : '') + ref;
   for (const ev of st.mercado.eventos) if (!state.lastEvents?.includes(ev)) addMsg(ev, 'ia');
   state.lastEvents = st.mercado.eventos;
   checkSessoes();
@@ -636,6 +639,8 @@ function renderClock(mercado) {
   });
   const nowMin = (((now.getUTCHours() * 60 + now.getUTCMinutes() + brt) % 1440) + 1440) % 1440;
   const ativas = (mercado?.sessions || []).filter((s) => s.ativa && plat().sessoes.includes(s.id)).map((s) => s.nome);
+  const ev = mercado?.eventos?.[0];
+  $('clockSum').innerHTML = `<b>${timeFmt.format(now)}</b> · ${ativas.length ? `Abertas: ${esc(ativas.join(', '))}` : 'Nenhuma sessão desta plataforma aberta'}${ev ? ` · <span class="warn-t">${esc(ev.replace(/:.*$/, ''))}</span>` : mercado?.aberto === false ? ' · <span class="muted">mercado fechado</span>' : ''}`;
   const clock = $('clock');
   clock.style.height = `${defs.length * 11 + 16}px`;
   clock.setAttribute('aria-label', `Sessões em horário de Brasília. Agora ${timeFmt.format(now)}. ${ativas.length ? `Abertas: ${ativas.join(', ')}.` : 'Nenhuma sessão desta plataforma aberta.'}`);
@@ -1056,6 +1061,21 @@ function checkSessoes() {
   state.sessoesAntes = agora;
 }
 
+// faixa fina das sessões: recolhida por padrão, lembra a escolha
+function setupClockToggle() {
+  const b = $('clockToggle');
+  const apply = (open) => {
+    b.setAttribute('aria-expanded', String(open));
+    $('clockBody').hidden = !open;
+  };
+  apply(store.getItem('npt-clock-open') === '1');
+  b.onclick = () => {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    store.setItem('npt-clock-open', open ? '1' : '0');
+    apply(open);
+  };
+}
+
 // =====================================================================
 // Balões ⓘ
 // =====================================================================
@@ -1097,7 +1117,7 @@ function setupInfo() {
   initInfo(infoData);
   for (const [id, nome] of Object.entries(INFO_BLOCOS)) {
     const el = blockEl(id);
-    const host = el.querySelector('.block-head') || (el.tagName === 'DETAILS' ? el.querySelector('summary') : el);
+    const host = id === 'grafico' ? el.querySelector('.stage-icons') : el.querySelector('.block-head') || (el.tagName === 'DETAILS' ? el.querySelector('summary') : el);
     addInfo(host, id === 'chat' ? 'chat' : id, nome);
   }
   addInfo(document.querySelector('.price-row'), 'preco', 'Preço');

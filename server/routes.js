@@ -1,6 +1,6 @@
 // Rotas da API compartilhadas entre o servidor local (server/index.js) e a função da Vercel (api/index.js).
 import { SYMBOLS, TIMEFRAMES, KEYS } from './config.js';
-import { brapiConfigured } from './feeds/b3.js';
+import { brapiConfigured, b3Quotes, redact } from './feeds/b3.js';
 import { platformList, DEFAULT_PLATFORM } from './platforms.js';
 import { SESSIONS } from './engine/sessions.js';
 import { getNews, getAllNews, HORIZONS } from './news/providers.js';
@@ -149,7 +149,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   }
 
   // ---------- dados de mercado (com login ativo, só para quem entrou) ----------
-  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts'];
+  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts', 'cotacoes'];
   if (!DATA.includes(route)) return false;
   await requireUser(req);
   const motores = (await loadAdminConfig()).motores;
@@ -187,6 +187,20 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     const b = body;
     if (+b.riscoPct > motores.risco.params.riscoMaxPct) throw new HttpError(400, `O administrador limitou o risco a ${String(motores.risco.params.riscoMaxPct).replace('.', ',')}% por operação.`);
     sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
+    return true;
+  }
+
+  // Cotação de todos os ativos da B3 numa chamada (cache de 60 s)
+  if (route === 'cotacoes') {
+    if (!motores.dados.ativo || process.env.SIMULATED === '1') {
+      sendJSON(res, 200, { itens: {}, fonte: null, motivo: 'Sem cotação real agora.' });
+      return true;
+    }
+    try {
+      sendJSON(res, 200, await b3Quotes(), 60, { protegido: true });
+    } catch (e) {
+      sendJSON(res, 200, { itens: {}, fonte: null, motivo: redact(e.message) });
+    }
     return true;
   }
 
