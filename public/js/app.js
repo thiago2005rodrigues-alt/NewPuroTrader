@@ -562,7 +562,7 @@ function switchTo(symbol, tf, { jumpT = null } = {}) {
   document.querySelectorAll('#assets [data-sym]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sym === symbol)));
   document.querySelectorAll('#tfs [data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
   const a = asset(symbol);
-  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.curto)} · ${tf}</span>`;
+  $('symName').innerHTML = `<span translate="no" class="sym">${esc(symbol)}</span><span>${esc(a.curto)} · ${tf}</span>`;
   $('refNote').hidden = !a.referencia;
   $('refNote').textContent = a.referencia || '';
   $('ajusteNote').hidden = true;

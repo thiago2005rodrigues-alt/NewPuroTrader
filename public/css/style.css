@@ -1132,3 +1132,8 @@ body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { di
 .price-row { min-height: 30px; }
 .bias-top { min-height: 20px; }
 .hud-top { min-height: 20px; }
+.hud-top { height: 22px; min-height: 0; align-items: center; overflow: hidden; }
+.hud h2 { line-height: 22px; margin: 0; }
+.hud h2 .sym { font-size: 14px; color: var(--ink); }
+.price-row { height: 32px; align-items: center; }
+.price-row .price { line-height: 32px; }
