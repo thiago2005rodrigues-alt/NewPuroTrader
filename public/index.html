@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>newpurotrader · IA para leitura de mercado ao vivo</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">new<span>puro</span>trader</div>
+    <div class="controls">
+      <select id="symbol" aria-label="Ativo"></select>
+      <div id="tfs" class="tfs" role="group" aria-label="Timeframe"></div>
+      <button id="voiceBtn" class="btn" aria-pressed="false" title="Liga/desliga a voz. Desligada = só chat ao vivo">🔇 Modo chat</button>
+    </div>
+    <div class="status">
+      <span id="feedBadge" class="badge">conectando…</span>
+      <span id="sessions" class="sessions"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="chart-card card">
+      <div class="chart-head">
+        <div>
+          <strong id="symName">—</strong>
+          <span id="price" class="price">—</span>
+          <span id="change" class="chg"></span>
+        </div>
+        <div class="legend">
+          <span class="lg ema20">EMA20</span><span class="lg ema50">EMA50</span><span class="lg zone">Zona SNR</span>
+        </div>
+      </div>
+      <canvas id="chart" aria-label="Gráfico de velas"></canvas>
+      <div id="marketNote" class="note"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card ai">
+        <h2>Leitura da IA</h2>
+        <div class="bias">
+          <div id="biasLabel" class="bias-label">—</div>
+          <div class="meter"><div id="biasBar"></div></div>
+          <small id="biasWhy"></small>
+        </div>
+        <div id="facts" class="facts"></div>
+        <h3>Cenários</h3>
+        <div id="scenarios"></div>
+      </section>
+
+      <section class="card chat">
+        <h2>Ao vivo <small id="chatMode">(chat)</small></h2>
+        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <form id="chatForm" class="chat-form">
+          <input id="chatInput" autocomplete="off" placeholder="Pergunte: onde está o suporte? posso comprar aqui?" />
+          <button class="btn">Enviar</button>
+        </form>
+      </section>
+
+      <section class="card risk">
+        <h2>Calculadora de risco</h2>
+        <form id="riskForm" class="risk-grid">
+          <label>Saldo (US$)<input name="saldo" type="number" step="any" value="1000" /></label>
+          <label>Risco %<input name="riscoPct" type="number" step="0.1" value="1" /></label>
+          <label>Entrada<input name="entrada" type="number" step="any" /></label>
+          <label>Stop<input name="stop" type="number" step="any" /></label>
+          <label>Alvo<input name="alvo" type="number" step="any" /></label>
+          <button class="btn">Calcular lote</button>
+        </form>
+        <div id="riskOut" class="risk-out"></div>
+      </section>
+    </aside>
+  </main>
+
+  <section class="news">
+    <div class="news-head">
+      <h2>Notícias e impacto no ativo</h2>
+      <small id="newsInfo"></small>
+    </div>
+    <div id="newsGrid" class="news-grid"></div>
+  </section>
+
+  <footer class="foot">
+    Conteúdo educacional. A IA lê padrões e notícias, mas não prevê o futuro: nenhum cenário é recomendação de compra ou venda.
+    Operar ouro, forex, índices e cripto com alavancagem pode causar perda maior que o depósito.
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
