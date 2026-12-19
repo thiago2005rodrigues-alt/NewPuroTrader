@@ -28,13 +28,17 @@ export function sendJSON(res, code, body, cacheSeconds = 0, { protegido = false 
 }
 
 export async function readBody(req, limit = 20000) {
-  // na Vercel o corpo já vem lido em req.body
-  if (req.body !== undefined && req.body !== null) return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
+  // na Vercel o corpo já vem lido em req.body; o limite vale do mesmo jeito
+  if (req.body !== undefined && req.body !== null) {
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    if (raw.length > limit) throw new HttpError(413, 'Conteúdo grande demais para esta rota.');
+    return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
+  }
   let size = 0;
   const chunks = [];
   for await (const c of req) {
     size += c.length;
-    if (size > limit) throw new Error('Corpo muito grande');
+    if (size > limit) throw new HttpError(413, 'Conteúdo grande demais para esta rota.');
     chunks.push(c);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
@@ -61,9 +65,30 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
   }
 }
 
+const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos'];
+
 async function routeApi(route, req, res, url, { snapshotFor }) {
   if (!csrfOk(req)) throw new HttpError(403, 'Requisição recusada: falta o cabeçalho de segurança X-NPT.');
-  const body = req.method === 'POST' ? await readBody(req) : {};
+  const limit = route.startsWith('dados/') ? 400_000 : route.startsWith('admin/estudos') ? 600_000 : 20_000;
+  const body = req.method === 'POST' ? await readBody(req, limit) : {};
+
+  // ---------- dados do usuário (conta demo, cérebro, bot, diário, desenhos, alertas, favoritos) ----------
+  const dm = route.match(/^dados\/([a-z]{3,12})$/);
+  if (dm) {
+    if (!DADOS.includes(dm[1])) throw new HttpError(404, 'Tipo de dado desconhecido.');
+    const u = await requireUser(req);
+    if (!u.id || u.modo === 'aberto') {
+      // modo aberto: sem conta, os dados ficam só no navegador
+      sendJSON(res, 200, { sincronizado: false, valor: null, motivo: 'Sem login, os dados ficam só neste navegador.' });
+      return true;
+    }
+    const store = getStore();
+    if (req.method === 'POST') {
+      await store.setData(u.id, dm[1], body.valor ?? null);
+      sendJSON(res, 200, { sincronizado: true });
+    } else sendJSON(res, 200, { sincronizado: true, valor: await store.getData(u.id, dm[1]) });
+    return true;
+  }
 
   if (route === 'health') {
     const store = getStore();
@@ -114,6 +139,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     if (!motores.dados.ativo) throw new HttpError(503, 'O motor de dados foi desligado pelo administrador.');
     const { symbol, tf } = params(url);
     const snap = await cachedSnapshot(symbol, tf, snapshotFor);
+    if (!snap.pollMs) snap.pollMs = pollSeconds(symbol, tf) * 1000;
     sendJSON(res, 200, snap, snap.status.simulado ? 0 : pollSeconds(symbol, tf), { protegido: true });
     return true;
   }
