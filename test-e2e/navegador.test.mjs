@@ -43,7 +43,8 @@ after(async () => {
 });
 
 async function nova(porta, { real = false, w = 1440, h = 900, conta = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  // bypassCSP: o waitForFunction do Playwright avalia código e o CSP do site (script-src 'self') bloquearia
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, bypassCSP: true });
   const p = await ctx.newPage();
   p.erros = [];
   p.on('pageerror', (e) => p.erros.push(e.message));
