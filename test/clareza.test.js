@@ -288,3 +288,43 @@ test('cérebro rastreia o parecer e grava o desfecho por veredito', async () => 
   assert.equal(g.valor, 'Boa');
   assert.equal(g.acertos, 1);
 });
+
+test('calendário econômico real: parse do ForexFactory, filtro por ativo, cache e queda para os horários fixos', async () => {
+  const { parseForexFactory, eventosDoAtivo, carregarCalendario, proximosDoCalendario, _resetCalendario } = await import('../server/news/calendario.js');
+  const agora = Date.parse('2026-03-04T12:00:00Z');
+  const json = [
+    { title: 'CPI m/m', country: 'USD', date: '2026-03-04T08:30:00-05:00', impact: 'High', forecast: '0.3%', previous: '0.2%' },
+    { title: 'ECB Press Conference', country: 'EUR', date: '2026-03-04T08:45:00-05:00', impact: 'High' },
+    { title: 'Selic Rate', country: 'BRL', date: '2026-03-04T17:30:00-03:00', impact: 'High' },
+    { title: 'Crude Oil Inventories', country: 'USD', date: '2026-03-04T10:30:00-05:00', impact: 'Medium' },
+    { title: 'Bank Holiday', country: 'JPY', date: '2026-03-04T00:00:00+09:00', impact: 'Holiday' },
+    { title: 'quebrado', date: 'xx' },
+  ];
+  const ev = parseForexFactory(json);
+  assert.equal(ev.length, 5);
+  assert.equal(ev[0].impacto, 'feriado');
+  assert.deepEqual(eventosDoAtivo(ev, 'XAU/USD', { de: agora - 1e9, ate: agora + 1e9 }).map((e) => e.titulo), ['CPI m/m', 'Crude Oil Inventories']);
+  assert.ok(eventosDoAtivo(ev, 'EUR/USD', { de: agora - 1e9, ate: agora + 1e9 }).some((e) => e.pais === 'EUR'));
+  assert.ok(eventosDoAtivo(ev, 'PETR4', { de: agora - 1e9, ate: agora + 1e9 }).some((e) => e.titulo === 'Selic Rate'));
+  const prox = proximosDoCalendario(ev, 'XAU/USD', { agora, horas: 3 });
+  assert.deepEqual(prox.map((e) => [e.curto, e.emMin]), [['USD CPI m/m', 90]]);
+  // cache e queda
+  _resetCalendario();
+  let n = 0;
+  const ok = async () => (n++, new Response(JSON.stringify(json), { status: 200 }));
+  assert.equal((await carregarCalendario({ fetchFn: ok, agora })).eventos.length, 5);
+  await carregarCalendario({ fetchFn: ok, agora: agora + 60e3 });
+  assert.equal(n, 1, 'segunda chamada vem do cache');
+  const caiu = await carregarCalendario({ fetchFn: async () => new Response('x', { status: 503 }), agora: agora + 2 * 3600e3 });
+  assert.equal(caiu.eventos.length, 5);
+  assert.match(caiu.erro, /última cópia/);
+  _resetCalendario();
+  const nada = await carregarCalendario({ fetchFn: async () => { throw new Error('sem rede'); }, agora });
+  assert.deepEqual(nada.eventos, []);
+  assert.match(nada.erro, /horários fixos/);
+  // parecer usa o calendário quando existe
+  const p = avaliarParecer({ analise: analiseBase(), plano: { lado: 'compra', entrada: 99, stop: 97.7, alvo: 102.9 }, mercado: mercadoAberto, agora: SABADO, calendario: [{ curto: 'USD CPI m/m', emMin: 20 }] });
+  assert.ok(p.motivos.some((m) => !m.ok && /Calendário econômico: USD CPI m\/m em 20 min/.test(m.texto)));
+  const limpo = avaliarParecer({ analise: analiseBase(), plano: { lado: 'compra', entrada: 99, stop: 97.7, alvo: 102.9 }, mercado: mercadoAberto, agora: SABADO, calendario: [] });
+  assert.ok(limpo.motivos.some((m) => m.ok && /Calendário econômico sem evento/.test(m.texto)));
+});

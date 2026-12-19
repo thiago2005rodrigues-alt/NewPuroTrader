@@ -38,6 +38,7 @@ export class CandleChart {
     this.onProjDrag = null;
     this.onDraw = null;
     this.marks = [];
+    this.eventos = []; // calendário econômico: { t (s), rotulo, impacto }
     this.projHits = [];
     let drag = null;
     const pos = (e) => {
@@ -436,6 +437,37 @@ export class CandleChart {
     }
   }
 
+  // eventos de alto impacto do calendário como linhas verticais (inclusive no futuro, à direita da última vela)
+  drawEventos({ ctx, x, start, mainH }) {
+    if (!this.eventos?.length || !this.candles.length) return;
+    ctx.save();
+    ctx.font = this.font;
+    const usados = [];
+    for (const e of this.eventos) {
+      const px = x(this.indexOf(e.t));
+      if (px < 0 || px > this.plotW || this.indexOf(e.t) < start) continue;
+      ctx.strokeStyle = e.impacto === 'alto' ? 'rgba(226,173,79,.75)' : 'rgba(226,173,79,.35)';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, mainH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (e.impacto !== 'alto') continue;
+      const txt = e.rotulo.length > 22 ? `${e.rotulo.slice(0, 21)}…` : e.rotulo;
+      const w = ctx.measureText(txt).width + 10;
+      const lx = Math.min(this.plotW - w - 2, px + 3);
+      if (usados.some(([a, b]) => lx < b + 6 && lx + w > a - 6)) continue; // rótulo não cobre outro
+      usados.push([lx, lx + w]);
+      const ly = mainH - 22;
+      ctx.fillStyle = 'rgba(5,20,26,.88)';
+      ctx.fillRect(lx, ly - 8, w, 16);
+      ctx.fillStyle = '#e2ad4f';
+      ctx.fillText(txt, lx + 5, ly);
+    }
+    ctx.restore();
+  }
+
   setProjections(list) {
     this.projections = list || [];
     this.draw();
@@ -645,6 +677,7 @@ export class CandleChart {
     this.drawTools({ ctx, x, y });
     this.drawPlano({ ctx, y });
     this.drawMarks({ ctx, x, y, start, end, per, mainH });
+    this.drawEventos({ ctx, x, start, end, mainH });
 
     // linha do último preço
     const lastC = this.candles.at(-1);

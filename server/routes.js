@@ -9,6 +9,7 @@ import { buildSnapshot, pollSeconds } from './snapshot.js';
 import { chat, redigirParecer } from './llm.js';
 import { sintetizar, ttsConfigurado, TtsError } from './tts.js';
 import { avaliarParecer } from './engine/parecer.js';
+import { carregarCalendario, eventosDoAtivo, proximosDoCalendario } from './news/calendario.js';
 import { authEnabled, csrfOk, applySecurityHeaders } from './security.js';
 import { handleAuthApi, requireUser, HttpError } from './auth.js';
 import { loadAdminConfig } from './adminconfig.js';
@@ -149,7 +150,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   }
 
   // ---------- dados de mercado (com login ativo, só para quem entrou) ----------
-  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts', 'cotacoes'];
+  const DATA = ['snapshot', 'news', 'risk', 'chat', 'parecer', 'tts', 'cotacoes', 'calendario'];
   if (!DATA.includes(route)) return false;
   await requireUser(req);
   const motores = (await loadAdminConfig()).motores;
@@ -187,6 +188,14 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
     const b = body;
     if (+b.riscoPct > motores.risco.params.riscoMaxPct) throw new HttpError(400, `O administrador limitou o risco a ${String(motores.risco.params.riscoMaxPct).replace('.', ',')}% por operação.`);
     sendJSON(res, 200, positionSize({ platform: b.platform || DEFAULT_PLATFORM, symbol: b.symbol, saldo: +b.saldo, riscoPct: +b.riscoPct, entrada: +b.entrada, stop: +b.stop, alvo: b.alvo ? +b.alvo : null }));
+    return true;
+  }
+
+  // Calendário econômico do ativo (eventos de alto e médio impacto de ontem até 7 dias)
+  if (route === 'calendario') {
+    const { symbol } = params(url);
+    const c = motores.noticias.ativo ? await carregarCalendario() : { eventos: [], fonte: null, erro: 'Motor de notícias desligado.' };
+    sendJSON(res, 200, { eventos: eventosDoAtivo(c.eventos, symbol), fonte: c.fonte, atualizado: c.atualizado, erro: c.erro }, c.erro ? 60 : 600, { protegido: true });
     return true;
   }
 
@@ -233,7 +242,9 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
       } catch {}
     }
     const spec = SYMBOLS[b.symbol];
-    const p = avaliarParecer({ analise: snap.analysis, plano, mercado: snap.status?.mercado, classe: spec.classe, noticias, decimals: spec.decimals, moeda: spec.classe.startsWith('b3') ? 'BRL' : 'USD', simulado: Boolean(snap.status?.simulado) });
+    const cal = motores.noticias.ativo ? await carregarCalendario().catch(() => null) : null;
+    const calendario = cal?.fonte ? proximosDoCalendario(cal.eventos, b.symbol) : null;
+    const p = avaliarParecer({ calendario, analise: snap.analysis, plano, mercado: snap.status?.mercado, classe: spec.classe, noticias, decimals: spec.decimals, moeda: spec.classe.startsWith('b3') ? 'BRL' : 'USD', simulado: Boolean(snap.status?.simulado) });
     if (p.erro) throw new HttpError(400, p.erro);
     const texto = await redigirParecer(p, { symbol: b.symbol, tf: b.tf, plano });
     sendJSON(res, 200, { ...p, texto: texto || p.resumo, via: texto ? 'claude' : 'regras', simulado: Boolean(snap.status?.simulado), plano, symbol: b.symbol, tf: b.tf, t: Date.now() });

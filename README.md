@@ -61,6 +61,11 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
   - a tela Ajustes também configura a Mesa.
 
+## Calendário econômico
+- Fonte pública e gratuita: a semana atual do ForexFactory em JSON (`nfs.faireconomy.media`, troque com `CALENDARIO_URL`), com cache de 1 hora. Se a fonte cair, o site usa a última cópia boa; sem nenhuma cópia, volta para os horários fixos.
+- Os eventos são filtrados pelas moedas que mexem com cada ativo (USD para quase tudo, EUR no EUR/USD, BRL na B3 e no USD/BRL). A rota é `/api/calendario?symbol=`.
+- Os eventos de alto impacto aparecem no gráfico como linhas verticais, também no futuro, à direita da última vela. Entram no semáforo do painel do bot, que manda esperar a 30 minutos de um evento, e no parecer da IA.
+
 ## Clareza, voz e análise própria
 - **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/explica.js`.
 - **Números sem mistério:** "Força do sinal: Fraca, Moderada ou Forte" (com a barra e o número pequeno), "Risco baixo, médio ou alto" pela distância do stop em ATR e pelo risco:retorno, e o risco:retorno escrito como "para cada R$ 1 arriscado, alvo de R$ 2,10". Cenários com alvo menor que 1,5 vez o risco aparecem como **fracos**, em cinza, atrás de "Ver mais".
@@ -121,7 +126,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 186 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 187 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Testes de navegador (CI)

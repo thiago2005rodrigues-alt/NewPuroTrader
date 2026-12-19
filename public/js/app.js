@@ -553,6 +553,9 @@ function switchTo(symbol, tf, { jumpT = null } = {}) {
   onSymbolChange();
   mesaMod?.onSymbolChange();
   loadNews();
+  loadCalendario();
+  clearInterval(state.calTimer);
+  state.calTimer = setInterval(loadCalendario, 10 * 60e3);
   clearInterval(state.newsTimer);
   state.newsTimer = setInterval(loadNews, (state.pub?.motores?.noticias?.params?.atualizarMin || 3) * 60 * 1000);
   if (state.cfg.modo === 'polling') return poll(symbol, tf);
@@ -885,6 +888,18 @@ async function onRisk(e) {
   } catch (err) {
     out.innerHTML = `<span class="warn">Não foi possível calcular (${esc(err.message)}). Tente de novo.</span>`;
   }
+}
+
+// ---------- calendário econômico real (linhas no gráfico, semáforo e parecer) ----------
+async function loadCalendario() {
+  const symbol = state.symbol;
+  const r = await api(`/api/calendario?symbol=${encodeURIComponent(symbol)}`).catch(() => null);
+  if (!r?.ok || symbol !== state.symbol) return;
+  state.calendario = r.data;
+  const sym = (e) => `${e.pais} ${e.titulo}`;
+  chart.eventos = (r.data.eventos || []).map((e) => ({ t: Math.floor(e.t / 1000), rotulo: sym(e), impacto: e.impacto }));
+  chart.draw();
+  mesaMod?.renderBotPanel();
 }
 
 // =====================================================================
