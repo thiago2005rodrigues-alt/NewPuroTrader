@@ -206,3 +206,41 @@ test('snapshot já vem com as regras aplicadas (exemplos em teste viram observa�
   assert.ok(Array.isArray(s.analysis.regras.observacoes));
   assert.ok(!s.analysis.confluencia.fatores.some((f) => f.regra), 'regras em teste não entram na pontuação');
 });
+
+test('backtest: simula stop e alvo, conta stop na mesma vela, resume acerto, expectativa e rebaixamento', async () => {
+  const { simularTrade, rebaixamento, resumo, backtestRegras } = await import('../server/estudos/backtest.js');
+  const c = (o, h, l, cl) => ({ t: 0, o, h, l, c: cl, v: 1 });
+  const velas = [c(100, 100, 100, 100), c(100, 101, 99.5, 100.5), c(100.5, 102.5, 100, 102)];
+  assert.deepEqual(simularTrade(velas, 0, 'compra', 1), { r: 2, saida: 2, motivo: 'alvo' });
+  assert.deepEqual(simularTrade([c(100, 100, 100, 100), c(100, 102.5, 98.9, 101)], 0, 'compra', 1), { r: -1, saida: 1, motivo: 'stop' }, 'stop e alvo na mesma vela contam como stop');
+  assert.deepEqual(simularTrade([c(100, 100, 100, 100), c(100, 100.6, 99.8, 100.5)], 0, 'compra', 1, { horizonte: 1 }), { r: 0.5, saida: 1, motivo: 'tempo' });
+  assert.deepEqual(simularTrade(velas, 0, 'venda', 1).motivo, 'stop');
+  assert.equal(rebaixamento([2, -1, -1, -1, 2, -1]), 3);
+  assert.deepEqual(resumo([2, -1, 2, -1]), { sinais: 4, acertos: 2, taxa: 0.5, expectativa: 0.5, totalR: 2, rebaixamento: 1 });
+  assert.equal(resumo([-1, -1, 2], { filtro: true }).acertos, 2, 'no filtro o acerto é a operação bloqueada perder');
+  assert.equal(resumo([]).taxa, null);
+  // ponta a ponta com uma regra que sempre dispara e outra que nunca dispara
+  const serieBt = [];
+  let p = 100;
+  for (let i = 0; i < 260; i++) {
+    const o = p;
+    p = 100 + Math.sin(i / 6) * 3 + i * 0.02;
+    serieBt.push({ t: 1_700_000_000 + i * 3600, o, h: Math.max(o, p) + 0.3, l: Math.min(o, p) - 0.3, c: p, v: 1 });
+  }
+  const bib = { fontes: [], regras: [
+    { id: 'sempre', descricao: 'sempre', status: 'em teste', efeito: { tipo: 'confluencia', direcao: 'alta' }, condicao: { todos: [{ campo: 'rsi', op: 'maior_igual', valor: 0 }] } },
+    { id: 'nunca', descricao: 'nunca', status: 'ativa', efeito: { tipo: 'filtro', bloqueia: 'compra' }, condicao: { todos: [{ campo: 'rsi', op: 'maior', valor: 1000 }] } },
+    { id: 'fora', descricao: 'descartada', status: 'descartada', efeito: { tipo: 'confluencia', direcao: 'alta' }, condicao: { todos: [] } },
+  ] };
+  const r = backtestRegras(serieBt, bib, { assetClass: 'fx' });
+  const sempre = r.regras.find((x) => x.id === 'sempre');
+  assert.ok(sempre.sinais > 3);
+  assert.ok(sempre.acertos <= sempre.sinais);
+  assert.ok(sempre.rebaixamento >= 0 && Number.isFinite(sempre.expectativa));
+  assert.equal(r.regras.find((x) => x.id === 'nunca').sinais, 0);
+  assert.equal(r.regras.some((x) => x.id === 'fora'), false, 'descartada não entra');
+  assert.match(r.aviso, /passado não garante resultado futuro/);
+  // sinais não se sobrepõem: cada novo sinal só depois de o anterior resolver
+  const ts = sempre.operacoes.map((o) => o.t);
+  assert.deepEqual(ts, [...new Set(ts)].sort((a, b) => a - b));
+});

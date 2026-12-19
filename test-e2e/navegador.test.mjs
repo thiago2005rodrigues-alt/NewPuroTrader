@@ -176,6 +176,12 @@ test('admin: Motores mostra a voz e o uso do dia, Estudos carrega com o link da 
   assert.doesNotMatch(await a.content(), /ELEVENLABS_API_KEY=|xi-api-key/);
   await a.goto(`${base}/admin#/estudos?q=rsi-sobrecomprado`);
   await a.waitForFunction(() => /Regras|regra/.test(document.getElementById('admView')?.textContent || ''), null, { timeout: 10000 });
+  // backtest das regras
+  await a.waitForFunction(() => document.querySelectorAll('#btSym option').length > 3);
+  await a.click('#btForm button[type=submit]');
+  await a.waitForFunction(() => /Expectativa \(R\)/.test(document.getElementById('btOut')?.textContent || ''), null, { timeout: 30000 });
+  assert.match(await a.textContent('#btOut'), /Dados simulados/);
+  assert.match(await a.textContent('#estudos, #admView'), /passado não garante resultado futuro/);
   assert.deepEqual(a.erros, []);
   await a.context().close();
 });

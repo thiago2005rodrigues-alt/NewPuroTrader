@@ -3,6 +3,10 @@ import { HttpError, requireUser, requireAdminRead, requireAdminWrite } from '../
 import { getStore } from '../store/index.js';
 import { adminUser } from '../security.js';
 import { loadBiblioteca, saveBiblioteca, bibliotecaOrigem, loadStats, recordEvents, taxa, loadEstudosConfig } from './biblioteca.js';
+import { backtestRegras } from './backtest.js';
+import { SYMBOLS, TIMEFRAMES } from '../config.js';
+import { pickProvider, simulated } from '../feeds/providers.js';
+import { redact } from '../feeds/b3.js';
 import { validateBiblioteca, mergeBiblioteca, CAMPOS, OPERADORES, CATEGORIAS, TIPOS_FONTE, PAISES, VERSAO } from './schema.js';
 
 function parsePacote(body) {
@@ -19,6 +23,8 @@ function parsePacote(body) {
   if (p.versao != null && p.versao !== VERSAO) throw new HttpError(400, `Versão do esquema ${p.versao} não suportada (atual: ${VERSAO}).`);
   return { fontes: Array.isArray(p.fontes) ? p.fontes : [], regras: Array.isArray(p.regras) ? p.regras : [] };
 }
+
+const btCache = new Map();
 
 export async function handleEstudosApi(route, req, body) {
   if (route === 'estudos/eventos' && req.method === 'POST') {
@@ -41,6 +47,33 @@ export async function handleEstudosApi(route, req, body) {
       return { ...r, stats: { disparos: s.disparos, acertos: s.acertos, erros: s.erros, porOrigem: s.porOrigem, porDia: s.porDia, porBot: s.porBot || null, operacoes: s.operacoes || [], amostra: t.amostra, taxa: t.taxa } };
     });
     return { fontes: b.fontes, regras, origem: bibliotecaOrigem(), config: cfg, esquema: { versao: VERSAO, campos: CAMPOS, operadores: Object.keys(OPERADORES), categorias: CATEGORIAS, tipos: TIPOS_FONTE, paises: PAISES } };
+  }
+
+  // Backtest das regras sobre o histórico do ativo (cache de 10 min por ativo e tempo gráfico)
+  if (route === 'admin/estudos/backtest' && !write) {
+    const u = new URL(req.url, 'http://x');
+    const symbol = u.searchParams.get('symbol') || 'XAU/USD';
+    const tf = u.searchParams.get('tf') || 'H1';
+    if (!SYMBOLS[symbol] || !TIMEFRAMES[tf]) throw new HttpError(400, 'Ativo ou tempo gráfico inválido.');
+    const [b, cfg] = await Promise.all([loadBiblioteca(), loadEstudosConfig()]);
+    const key = `${symbol}|${tf}|${b.regras.map((r) => `${r.id}:${r.status}`).join(',')}`;
+    const hit = btCache.get(key);
+    if (hit && Date.now() - hit.at < 10 * 60e3) return hit.data;
+    let provider = pickProvider(symbol);
+    let candles;
+    let motivo = null;
+    try {
+      candles = await provider.history(symbol, tf);
+    } catch (e) {
+      motivo = redact(e.message);
+      provider = simulated;
+      candles = await simulated.history(symbol, tf);
+    }
+    const simuladoBt = provider.id === 'simulado';
+    const spec = SYMBOLS[symbol];
+    const data = { symbol, tf, simulado: simuladoBt, motivo, ...backtestRegras(candles.slice(0, -1), b, { assetClass: spec.classe, decimals: spec.decimals, amostraMinima: cfg.amostraMinima }) };
+    if (!simuladoBt) btCache.set(key, { at: Date.now(), data });
+    return data;
   }
 
   if (route === 'admin/estudos/validar' && write) {
