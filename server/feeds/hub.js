@@ -6,6 +6,8 @@ import { pickProvider, simulated } from './providers.js';
 import { analyze, narrate } from '../engine/analysis.js';
 import { marketStatus } from '../engine/sessions.js';
 import { safeSettlement, redact } from './b3.js';
+import { applyRules } from '../engine/regras.js';
+import { bibliotecaSync, loadBiblioteca } from '../estudos/biblioteca.js';
 
 // Mesmo formato no modo local (SSE) e na Vercel (snapshot)
 export function statusFor(provider, symbol, motivoFallback, spec, ajuste = null) {
@@ -70,7 +72,9 @@ class Channel {
 
   recompute(first) {
     const prev = this.analysis;
-    this.analysis = analyze(this.series.closed(), { decimals: this.spec.decimals, assetClass: this.spec.classe });
+    loadBiblioteca().catch(() => {}); // atualiza em segundo plano; o motor usa a última versão carregada
+    const closed = this.series.closed();
+    this.analysis = applyRules(analyze(closed, { decimals: this.spec.decimals, assetClass: this.spec.classe }), bibliotecaSync(), { candles: closed, assetClass: this.spec.classe });
     const msgs = narrate(first ? null : prev, this.analysis, { symbol: this.symbol, tf: this.tf, decimals: this.spec.decimals });
     this.broadcast('analysis', this.analysisPayload());
     for (const m of msgs) this.say(m);

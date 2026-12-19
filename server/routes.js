@@ -11,6 +11,7 @@ import { authEnabled, csrfOk, applySecurityHeaders } from './security.js';
 import { handleAuthApi, requireUser, HttpError } from './auth.js';
 import { loadAdminConfig } from './adminconfig.js';
 import { getStore } from './store/index.js';
+import { handleEstudosApi } from './estudos/api.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
 
@@ -88,6 +89,12 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   if (route === 'public-config') {
     const cfg = await loadAdminConfig();
     sendJSON(res, 200, { dashboard: cfg.dashboard, motores: Object.fromEntries(Object.entries(cfg.motores).map(([k, v]) => [k, { ativo: v.ativo, params: v.params }])), agentes: cfg.agentes, authAtivo: authEnabled() }, 30);
+    return true;
+  }
+
+  const estOut = await handleEstudosApi(route, req, body);
+  if (estOut !== undefined) {
+    sendJSON(res, 200, estOut);
     return true;
   }
 

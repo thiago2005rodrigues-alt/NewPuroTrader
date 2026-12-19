@@ -1,0 +1,297 @@
+{
+  "versao": 1,
+  "regras": [
+    {
+      "id": "ex-suporte-tendencia-alta",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "suporte e resistência",
+      "descricao": "Preço em zona de suporte com estrutura de alta favorece compra no reteste.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "em_zona",
+            "op": "igual",
+            "valor": "suporte"
+          },
+          {
+            "campo": "estrutura",
+            "op": "igual",
+            "valor": "alta"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "alta"
+      },
+      "status": "em teste",
+      "peso": 10,
+      "exemplo": true
+    },
+    {
+      "id": "ex-resistencia-tendencia-baixa",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "suporte e resistência",
+      "descricao": "Preço em zona de resistência com estrutura de baixa favorece venda na rejeição.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "em_zona",
+            "op": "igual",
+            "valor": "resistencia"
+          },
+          {
+            "campo": "estrutura",
+            "op": "igual",
+            "valor": "baixa"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "baixa"
+      },
+      "status": "em teste",
+      "peso": 10,
+      "exemplo": true
+    },
+    {
+      "id": "ex-rompimento-fechamento-alta",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "rompimento",
+      "descricao": "Rompimento para cima só conta com fechamento da vela acima da zona.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rompimento",
+            "op": "igual",
+            "valor": "rompimento_alta"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "alta"
+      },
+      "status": "em teste",
+      "peso": 8,
+      "exemplo": true
+    },
+    {
+      "id": "ex-rompimento-fechamento-baixa",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "rompimento",
+      "descricao": "Rompimento para baixo só conta com fechamento da vela abaixo da zona.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rompimento",
+            "op": "igual",
+            "valor": "rompimento_baixa"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "baixa"
+      },
+      "status": "em teste",
+      "peso": 8,
+      "exemplo": true
+    },
+    {
+      "id": "ex-falso-rompimento-baixa",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "falso rompimento",
+      "descricao": "Pavio que fura o suporte e fecha de volta dentro indica força compradora.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rompimento",
+            "op": "igual",
+            "valor": "falso_rompimento_baixa"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "alta"
+      },
+      "status": "em teste",
+      "peso": 12,
+      "exemplo": true
+    },
+    {
+      "id": "ex-falso-rompimento-alta",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "falso rompimento",
+      "descricao": "Pavio que passa da resistência e fecha de volta dentro indica fraqueza compradora.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rompimento",
+            "op": "igual",
+            "valor": "falso_rompimento_alta"
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "baixa"
+      },
+      "status": "em teste",
+      "peso": 12,
+      "exemplo": true
+    },
+    {
+      "id": "ex-abertura-sessao-espera",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "sessão e horário",
+      "descricao": "Nos primeiros 15 minutos depois da abertura de uma sessão, esperar a varredura antes de entrar.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "minutos_desde_abertura",
+            "op": "menor",
+            "valor": 15
+          },
+          {
+            "campo": "mercado_aberto",
+            "op": "igual",
+            "valor": true
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "filtro",
+        "bloqueia": "todos"
+      },
+      "status": "em teste",
+      "peso": 5,
+      "exemplo": true
+    },
+    {
+      "id": "ex-rsi-esticado-compra",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "gestão de risco",
+      "descricao": "Com RSI acima de 75, não abrir compra nova no meio do movimento.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rsi",
+            "op": "maior",
+            "valor": 75
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "filtro",
+        "bloqueia": "compra"
+      },
+      "status": "em teste",
+      "peso": 5,
+      "exemplo": true
+    },
+    {
+      "id": "ex-rsi-esticado-venda",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "gestão de risco",
+      "descricao": "Com RSI abaixo de 25, não abrir venda nova no meio do movimento.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rsi",
+            "op": "menor",
+            "valor": 25
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "filtro",
+        "bloqueia": "venda"
+      },
+      "status": "em teste",
+      "peso": 5,
+      "exemplo": true
+    },
+    {
+      "id": "ex-rr-minimo",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "gestão de risco",
+      "descricao": "Cenário com risco:retorno abaixo de 1,5 não deve ser operado.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "rr_cenario",
+            "op": "menor",
+            "valor": 1.5
+          },
+          {
+            "campo": "rr_cenario",
+            "op": "maior",
+            "valor": 0
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "filtro",
+        "bloqueia": "todos"
+      },
+      "status": "em teste",
+      "peso": 5,
+      "exemplo": true
+    },
+    {
+      "id": "ex-vela-forte-volume",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "volume",
+      "descricao": "Vela de alta com volume 50% acima da média confirma o movimento.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "padrao_vies",
+            "op": "igual",
+            "valor": "alta"
+          },
+          {
+            "campo": "volume_relativo",
+            "op": "maior",
+            "valor": 1.5
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "confluencia",
+        "direcao": "alta"
+      },
+      "status": "em teste",
+      "peso": 6,
+      "exemplo": true
+    },
+    {
+      "id": "ex-choch-alerta",
+      "fonte_id": "exemplo-newpurotrader",
+      "categoria": "estrutura",
+      "descricao": "Mudança de caráter contra a tendência pede cautela com entradas a favor da tendência antiga.",
+      "condicao": {
+        "todos": [
+          {
+            "campo": "evento_estrutura",
+            "op": "em",
+            "valor": [
+              "CHoCH_alta",
+              "CHoCH_baixa"
+            ]
+          }
+        ]
+      },
+      "efeito": {
+        "tipo": "filtro",
+        "bloqueia": "todos"
+      },
+      "status": "em teste",
+      "peso": 5,
+      "exemplo": true
+    }
+  ]
+}

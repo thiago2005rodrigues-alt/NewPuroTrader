@@ -5,6 +5,8 @@ import { pickProvider, simulated } from './feeds/providers.js';
 import { analyze, narrate } from './engine/analysis.js';
 import { statusFor } from './feeds/hub.js';
 import { loadAdminConfig } from './adminconfig.js';
+import { applyRules } from './engine/regras.js';
+import { loadBiblioteca } from './estudos/biblioteca.js';
 import { safeSettlement, redact } from './feeds/b3.js';
 
 // Intervalo de atualização (e cache na CDN) por ativo/timeframe.
@@ -34,8 +36,9 @@ export async function buildSnapshot(symbol, tf) {
   } catch {}
   const opts = { decimals: spec.decimals, assetClass: spec.classe, minVelas };
   const closed = candles.slice(0, -1); // última vela ainda está em formação
-  const cur = analyze(closed, opts);
-  const prev = analyze(closed.slice(0, -1), opts);
+  const bib = await loadBiblioteca().catch(() => null);
+  const cur = applyRules(analyze(closed, opts), bib, { candles: closed, assetClass: spec.classe });
+  const prev = applyRules(analyze(closed.slice(0, -1), opts), bib, { candles: closed.slice(0, -1), assetClass: spec.classe });
   const lastT = closed.at(-1)?.t ?? 0;
   const ctx = { symbol, tf, decimals: spec.decimals };
   const textos = [...narrate(null, cur, ctx), ...narrate(prev, cur, ctx)];

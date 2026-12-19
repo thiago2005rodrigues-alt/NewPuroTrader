@@ -22,6 +22,18 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - Agentes e skills do Kiro em `.kiro/`, memória de mercado em `.kiro/steering/memoria-mercado.md`, visual em `.kiro/skills/design-newpurotrader/SKILL.md`.
 - Projeções, Conta demo, Bot e Cérebro IA já têm tela e botão liga/desliga; a lógica chega na próxima etapa.
 
+## Estudos (regras com fonte)
+- `biblioteca/fontes.json` e `biblioteca/regras.json` (esquema versionado, validado em `server/estudos/schema.js`).
+- Cada regra tem condição objetiva que o motor avalia (`server/engine/regras.js`).
+  - **Ativa:** vira fator da confluência, com a fonte no porquê, ou filtro que bloqueia o cenário.
+  - **Em teste:** aparece só como observação.
+- `/admin#/estudos`:
+  - totais e linha do tempo das fontes;
+  - acertos e erros reais de cada regra, com aviso de amostra pequena;
+  - promoção para ativa só com amostra mínima e por ação do admin;
+  - importador de JSON com prévia.
+- As 12 regras do repositório são **exemplos** (marcadas como tal) e começam em teste.
+
 ## Acesso e admin
 - Entrada animada da vela-P, tela **Entrar / Pedir acesso** e vídeo do dia depois de entrar.
 - Painel em `/admin`: Acessos, Vídeo do dia, Dashboard (vale para todos), Motores, Agentes e skills, Auditoria.
@@ -39,7 +51,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 111 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
+npm test                  # 123 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
 ```
 
 ## Publicar na Vercel
