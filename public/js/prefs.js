@@ -111,7 +111,7 @@ export function saveLayout(storage, layout) {
 }
 
 // ---------- Telas e rotas por hash ----------
-export const VIEWS = ['mesa', 'painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'personalizar'];
+export const VIEWS = ['mesa', 'painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'relatorio', 'personalizar'];
 export function parseRoute(hash) {
   const id = String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0];
   return VIEWS.includes(id) ? id : 'mesa';

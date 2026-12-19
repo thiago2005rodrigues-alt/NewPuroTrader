@@ -61,6 +61,9 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - paleta de comandos com **Ctrl+K**, toasts discretos e tema escuro de alto contraste;
   - a tela Ajustes também configura a Mesa.
 
+## Relatório semanal (imprimir ou PDF)
+A tela `#/relatorio` abre pelo Diário ou pela paleta. Ela mostra a semana escolhida: operações, acerto, resultado, R médio, quantas seguiram o plano, a curva da semana, "você e o bot" (seguiu, contrariou, sem sinal), o resultado por ativo, as etiquetas, o que escapou do plano, os pareceres e a lista de operações com as notas. O botão **Imprimir ou salvar em PDF** usa o navegador, e a versão impressa sai em fundo branco, sem o menu. Operações do replay não entram.
+
 ## Metas e disciplina (conta demo)
 No Diário você define as metas: risco máximo por operação, número máximo de operações por dia e perda máxima do dia.
 - **Seguir o plano:** a operação abriu com stop, o risco ficou dentro da meta e o stop nunca foi afastado da entrada depois de abrir (aproximar para proteger vale).
@@ -147,7 +150,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 196 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 198 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Testes de navegador (CI)
