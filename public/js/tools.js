@@ -97,8 +97,14 @@ async function refreshMarkets() {
   const r = await fetch('/api/mercados').then((x) => x.json()).catch(() => null);
   if (!r?.ativos) return;
   T.mercados = r;
+  // B3: preço de todos os chips numa chamada só ao servidor (que faz uma única consulta à brapi por minuto)
+  if (C.state.platform === 'b3' && C.state.power) {
+    const q = await fetch('/api/cotacoes').then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    T.cotacoes = q?.itens || {};
+  } else T.cotacoes = {};
   decorateAssets();
 }
+export const refreshChips = () => refreshMarkets();
 export function decorateAssets() {
   if (!T.mercados) return;
   const plat = C.state.platform;
@@ -107,6 +113,15 @@ export function decorateAssets() {
     if (!m) continue;
     b.querySelector('.mk')?.remove();
     b.querySelector('small')?.remove();
+    b.querySelector('.qt')?.remove();
+    const q = T.cotacoes?.[b.dataset.sym];
+    if (q) {
+      const qt = document.createElement('span');
+      qt.className = `qt num ${q.varPct > 0 ? 'up' : q.varPct < 0 ? 'down' : ''}`;
+      qt.textContent = `${C.fmtPrice(b.dataset.sym, q.preco)}${q.varPct == null ? '' : ` ${q.varPct >= 0 ? '+' : '−'}${Math.abs(q.varPct).toFixed(2).replace('.', ',')}%`}`;
+      if (q.referencia) qt.title = 'Referência à vista, não é a cotação do contrato futuro.';
+      b.append(qt);
+    }
     const dot = document.createElement('span');
     dot.className = `mk${m.aberto ? ' on' : ''}`;
     dot.setAttribute('aria-hidden', 'true');
@@ -156,6 +171,22 @@ function setupChartTools() {
     if (C.chart.drawings.length && !confirm(`Apagar os desenhos de ${C.state.symbol}?`)) return;
     C.chart.clearDrawings();
   };
+  const alertPop = (open) => {
+    $('alertForm').hidden = !open;
+    $('alertBtn').setAttribute('aria-expanded', String(open));
+    if (open) $('alertPrice').focus();
+  };
+  $('alertBtn').onclick = () => alertPop($('alertForm').hidden);
+  $('alertForm').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      alertPop(false);
+      $('alertBtn').focus();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('alertForm').hidden && !e.target.closest('#alertForm, #alertBtn')) alertPop(false);
+  });
   $('alertForm').onsubmit = (e) => {
     e.preventDefault();
     const v = Number($('alertPrice').value);
@@ -166,6 +197,7 @@ function setupChartTools() {
     T.alerts[C.state.symbol] = list.slice(-10);
     save('alertas', T.alerts);
     $('alertPrice').value = '';
+    alertPop(false);
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     renderAlerts();
   };

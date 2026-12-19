@@ -14,6 +14,10 @@ export class CandleChart {
     this.colors = { up: '#3ccf91', down: '#f0727a', grid: '#10272f', txt: '#7d939a', ema20: '#c9a35a', ema50: '#6aa7d6', bg: '#0a1f27', zone: 'rgba(56,191,209,.11)', zoneEdge: 'rgba(56,191,209,.35)' };
     this.font = "11px Archivo, system-ui, sans-serif";
     new ResizeObserver(() => this.resize()).observe(canvas);
+    // o HUD flutuante ocupa o topo do gráfico: o desenho reserva essa faixa para as velas não ficarem embaixo dele
+    this.hud = canvas.parentElement?.querySelector('.hud') || null;
+    this.hudReserve = 0;
+    if (this.hud) new ResizeObserver(() => this.measureHud()).observe(this.hud);
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.visible = Math.max(30, Math.min(500, Math.round(this.visible * (e.deltaY > 0 ? 1.1 : 0.9))));
@@ -98,7 +102,18 @@ export class CandleChart {
     canvas.addEventListener('dblclick', () => { this.offset = 0; this.visible = 120; this.draw(); });
   }
 
+  measureHud() {
+    const h = this.hud;
+    const flutua = h && h.offsetParent && getComputedStyle(h).position === 'absolute';
+    const r = flutua ? h.offsetTop + h.offsetHeight + 6 : 0;
+    if (r !== this.hudReserve) {
+      this.hudReserve = r;
+      this.draw();
+    }
+  }
+
   resize() {
+    this.measureHud();
     const dpr = window.devicePixelRatio || 1;
     const { width, height } = this.cv.getBoundingClientRect();
     if (width === this.W && height === this.H && this.cv.width === Math.round(width * dpr)) return; // nada mudou
@@ -287,6 +302,66 @@ export class CandleChart {
     ctx.lineWidth = 1;
   }
 
+  // partes da data no fuso de Brasília, com cache por horário (o eixo é redesenhado a cada quadro)
+  localParts(t) {
+    this._dt ||= new Map();
+    let v = this._dt.get(t);
+    if (!v) {
+      this._fmtParts ||= new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      const o = Object.fromEntries(this._fmtParts.formatToParts(new Date(t * 1000)).map((p) => [p.type, p.value]));
+      v = { dia: `${o.month}-${o.day}`, mes: o.month.replace('.', ''), d: String(Number(o.day)), wd: o.weekday.replace('.', ''), hh: o.hour, mm: o.minute, min: Number(o.hour) * 60 + Number(o.minute) };
+      if (this._dt.size > 5000) this._dt.clear();
+      this._dt.set(t, v);
+    }
+    return v;
+  }
+
+  drawTimeAxis({ ctx, start, end, per, x, H }) {
+    const c = this.candles;
+    if (end - start < 2) return;
+    const tfSec = this.tfSec();
+    const MIN_PX = 74;
+    const placed = [];
+    const livre = (px, w) => px - w / 2 > 2 && px + w / 2 < this.plotW - 2 && placed.every(([a, b]) => px + w / 2 + 10 < a || px - w / 2 - 10 > b);
+    const put = (px, txt, destaque) => {
+      ctx.font = destaque ? `600 ${this.font.replace(/^\d+px/, '11px')}` : this.font;
+      const w = ctx.measureText(txt).width;
+      if (!livre(px, w)) return false;
+      placed.push([px - w / 2, px + w / 2]);
+      ctx.fillStyle = destaque ? '#e2ecef' : this.colors.txt;
+      ctx.fillText(txt, px, H - 8);
+      return true;
+    };
+    ctx.textAlign = 'center';
+    const diario = tfSec >= 86400;
+    // 1) datas (mudança de dia; no D1, mudança de mês)
+    for (let i = start + 1; i < end; i++) {
+      const a = this.localParts(c[i - 1].t);
+      const b = this.localParts(c[i].t);
+      if (diario ? a.mes !== b.mes : a.dia !== b.dia) put(x(i), diario ? b.mes : `${b.wd} ${b.d}`, true);
+    }
+    // 2) horários redondos: o menor passo que deixa pelo menos MIN_PX entre rótulos
+    const PASSOS = diario ? [1, 2, 5, 7, 10, 15].map((d) => d * 1440) : [5, 15, 30, 60, 120, 180, 240, 360, 720];
+    const velasPorPx = 1 / per;
+    const passo = PASSOS.find((m) => (m * 60) / tfSec >= MIN_PX * velasPorPx) || PASSOS.at(-1);
+    let regulares = 0;
+    for (let i = start; i < end; i++) {
+      const p = this.localParts(c[i].t);
+      const ok = diario ? Number(p.d) % (passo / 1440) === 0 || passo / 1440 === 1 : p.min % passo === 0;
+      if (ok && put(x(i), diario ? p.d : `${p.hh}:${p.mm}`, false)) regulares++;
+    }
+    // 3) dados com horário fora do redondo (ex.: velas de 4 h começando à 1h): cai para espaçamento por velas
+    if (regulares < 2) {
+      const step = Math.max(1, Math.ceil(MIN_PX / per));
+      for (let i = start + step; i < end; i += step) {
+        const p = this.localParts(c[i].t);
+        put(x(i), diario ? p.d : `${p.hh}:${p.mm}`, false);
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.font = this.font;
+  }
+
   setProjections(list) {
     this.projections = list || [];
     this.draw();
@@ -382,8 +457,11 @@ export class CandleChart {
     let hi = Math.max(...view.map((c) => c.h));
     let lo = Math.min(...view.map((c) => c.l));
     const pad = (hi - lo) * 0.08 || 1;
-    hi += pad + (hi - lo) * (W > 760 ? 0.22 : 0.3); // espaço para o painel flutuante
+    hi += pad;
     lo -= pad;
+    // faixa do HUD flutuante (em px) convertida em preço: nenhuma vela fica embaixo dele
+    const reserva = Math.min(this.hudReserve || 0, mainH * 0.45);
+    if (reserva) hi += ((hi - lo) * reserva) / Math.max(60, mainH - 16 - reserva);
     const y = (p) => 8 + ((hi - p) / (hi - lo)) * (mainH - 16);
     // espaço livre à direita da última vela, onde ficam os rótulos das zonas
     this.gap = W > 760 ? 120 : 64;
@@ -503,14 +581,8 @@ export class CandleChart {
       if (a.rsi != null) ctx.fillText(`RSI(14) ${a.rsi.toFixed(1)}`, 6, top + 10);
     }
 
-    // eixo do tempo
-    ctx.fillStyle = this.colors.txt;
-    const step = Math.max(1, Math.ceil(90 / per));
-    const tfSec = this.candles.length > 1 ? this.candles.at(-1).t - this.candles.at(-2).t : 60;
-    const fmtT = new Intl.DateTimeFormat('pt-BR', tfSec >= 14400 ? { day: '2-digit', month: 'short' } : { hour: '2-digit', minute: '2-digit' });
-    ctx.textAlign = 'center';
-    for (let i = start + step; i < end; i += step) ctx.fillText(fmtT.format(new Date(this.candles[i].t * 1000)), x(i), H - 8);
-    ctx.textAlign = 'left';
+    // eixo do tempo (horário de Brasília): rótulos em horários redondos e, quando o dia muda, a data em destaque
+    this.drawTimeAxis({ ctx, start, end, per, x, H });
 
     // mira
     if (this.mouse && this.mouse.y < mainH && this.mouse.x < this.plotW) {

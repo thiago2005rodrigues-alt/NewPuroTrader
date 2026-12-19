@@ -59,6 +59,7 @@ export function redact(text) {
 const cache = new Map(); // chave -> { at, data }
 const inflight = new Map(); // chave -> Promise
 let blockedUntil = 0;
+let blockedMsg = '';
 const meta = new Map(); // símbolo -> { provedor, fonte, atrasoMin, aviso }
 
 // O plano gratuito da brapi aceita UMA requisição por vez. Todas as chamadas passam por esta fila.
@@ -85,6 +86,7 @@ export function _resetB3State({ fastRetry = false } = {}) {
   inflight.clear();
   meta.clear();
   blockedUntil = 0;
+  blockedMsg = '';
   active = 0;
   waiters.length = 0;
   sleepFn = fastRetry ? () => Promise.resolve() : sleep;
@@ -170,13 +172,21 @@ export function isConcurrencyLimit(status, body) {
   return status === 429 && /simult[âa]ne|concurren|another request|aguarde uma requisi/i.test(`${body?.message || ''} ${body?.code || ''}`);
 }
 
+// 429 de cota do plano (diária/mensal) é diferente de 429 de frequência (muitas consultas por minuto).
+export function isQuotaLimit(status, body) {
+  return status === 429 && !isConcurrencyLimit(status, body) && /mensal|month|cota|quota|upgrade|plano|plan\b|daily|di[áa]ri/i.test(`${body?.message || ''} ${body?.code || ''}`);
+}
+export const PAUSA_COTA_MS = 5 * 60e3;
+export const PAUSA_FREQUENCIA_MS = 60e3;
+
 export function brapiErrorMessage(status, body) {
   const detalhe = body?.message ? ` Detalhe: ${redact(body.message)}` : '';
   if (isConcurrencyLimit(status, body)) return 'brapi ocupada com outra consulta (o plano aceita uma por vez). Tentei de novo e ela seguiu ocupada.';
   if (status === 401) return `brapi recusou a autenticação (401): BRAPI_TOKEN ausente, inválido ou expirado.${detalhe}`;
   if (status === 403) return `brapi negou o acesso (403): o plano da chave não inclui este ativo, intervalo ou rota.${detalhe}`;
   if (status === 404) return `brapi não encontrou o ativo (404).${detalhe}`;
-  if (status === 429) return `brapi atingiu o limite de requisições do plano (429). Pausada por 5 minutos.${detalhe}`;
+  if (isQuotaLimit(status, body)) return `brapi: cota do plano esgotada (429). Pausada por 5 minutos.${detalhe}`;
+  if (status === 429) return `brapi limitou a frequência de consultas (429). Nova tentativa em 1 minuto.${detalhe}`;
   if (status >= 500) return `brapi está fora do ar ou instável (HTTP ${status}).`;
   return `brapi respondeu HTTP ${status}.${detalhe}`;
 }
@@ -204,7 +214,7 @@ async function brapiOnce(url) {
 }
 
 export async function brapiGet(path, params = {}) {
-  if (Date.now() < blockedUntil) throw new BrapiError('brapi pausada por 5 minutos após atingir o limite de requisições do plano (429).', 429);
+  if (Date.now() < blockedUntil) throw new BrapiError(blockedMsg, 429);
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
   const url = `${BRAPI}${path}${qs ? `?${qs}` : ''}`;
   for (let attempt = 0; ; attempt++) {
@@ -219,7 +229,11 @@ export async function brapiGet(path, params = {}) {
       await sleepFn(CONCURRENCY_RETRY_MS[attempt]);
       continue;
     }
-    if (status === 429 && !isConcurrencyLimit(status, body)) blockedUntil = Date.now() + 5 * 60e3;
+    if (status === 429 && !isConcurrencyLimit(status, body)) {
+      const cota = isQuotaLimit(status, body);
+      blockedUntil = Date.now() + (cota ? PAUSA_COTA_MS : PAUSA_FREQUENCIA_MS);
+      blockedMsg = cota ? 'brapi pausada por 5 minutos: a cota do plano acabou (429).' : 'brapi em pausa de 1 minuto: muitas consultas seguidas (429).';
+    }
     throw new BrapiError(brapiErrorMessage(status, body), status);
   }
 }
@@ -242,6 +256,24 @@ export async function brapiHistory(symbol, tf, override) {
   const json = await cached(`brapi:${s.brapi}:${i}:${r}`, TTL[tf] ?? 30, () => brapiGet(`/api/quote/${encodeURIComponent(s.brapi)}`, { range: r, interval: i }));
   const { candles } = parseBrapi(json, { escala: s.escala || 1 });
   return agg ? aggregate(candles, agg) : candles;
+}
+
+// ---------- cotação de todos os ativos da B3 numa chamada só (chips da faixa de ativos) ----------
+// /api/quote/PETR4,VALE3,... com cache de pelo menos 60 s: uma consulta por minuto, não importa quantos ativos.
+// Sem BRAPI_TOKEN não junta tickers (a brapi exige token para juntar) e devolve vazio.
+export async function b3Quotes() {
+  if (!brapiConfigured()) return { itens: {}, fonte: null, motivo: 'Cotação dos chips só com BRAPI_TOKEN.' };
+  const ativos = Object.entries(SYMBOLS).filter(([, s]) => s.brapi && String(s.classe).startsWith('b3'));
+  const tickers = [...new Set(ativos.map(([, s]) => s.brapi))];
+  const json = await cached(`brapi:quotes:${tickers.join(',')}`, Math.max(60, minIntervalSec()), () => brapiGet(`/api/quote/${tickers.map(encodeURIComponent).join(',')}`));
+  const porTicker = new Map((json?.results || []).map((r) => [r.symbol, r]));
+  const itens = {};
+  for (const [sym, s] of ativos) {
+    const r = porTicker.get(s.brapi);
+    if (!r || typeof r.regularMarketPrice !== 'number') continue;
+    itens[sym] = { preco: r.regularMarketPrice * (s.escala || 1), varPct: typeof r.regularMarketChangePercent === 'number' ? r.regularMarketChangePercent : null, t: r.regularMarketTime || null, referencia: Boolean(s.referencia) };
+  }
+  return { itens, fonte: 'brapi.dev', motivo: null };
 }
 
 function yahooDelay(symbol, fromMeta) {
@@ -290,7 +322,7 @@ async function chainHistory(symbol, tf, override) {
       const { candles, atrasoMin } = await yahooHistory(symbol, tf, override?.yahoo);
       // aviso só quando a brapi deveria ter respondido e falhou
       const aviso = brapiAllowed(symbol) && falhas.length ? `${falhas[0]} Usando Yahoo Finance.` : null;
-      meta.set(symbol, { provedor: 'yahoo', fonte: 'Yahoo Finance', atrasoMin, aviso });
+      meta.set(symbol, { provedor: 'yahoo', fonte: aviso ? 'Yahoo Finance (reserva)' : 'Yahoo Finance', atrasoMin, aviso });
       return candles;
     } catch (e) {
       falhas.push(redact(e.message));

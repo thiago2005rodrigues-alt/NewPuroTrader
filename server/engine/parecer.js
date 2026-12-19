@@ -59,7 +59,7 @@ export function avaliarParecer({ analise, plano, mercado, classe = 'fx', noticia
   const tol = atr * 0.4;
   const aFavor = zonas.find((z) => (lado === 'compra' ? z.papel === 'suporte' : z.papel === 'resistencia') && dentro(entrada, z, tol));
   const contraNaEntrada = zonas.find((z) => (lado === 'compra' ? z.papel === 'resistencia' : z.papel === 'suporte') && dentro(entrada, z, tol * 0.5));
-  if (aFavor) add(true, `Entrada numa zona de ${aFavor.papel === 'suporte' ? 'suporte' : 'resistência'} (${f(aFavor.lo)}–${f(aFavor.hi)}, ${aFavor.toques} toques).`, 2);
+  if (aFavor) add(true, `Entrada numa zona de ${aFavor.papel === 'suporte' ? 'suporte' : 'resistência'} (${f(aFavor.lo)}–${f(aFavor.hi)}, ${aFavor.toques} toque${aFavor.toques === 1 ? "" : "s"}).`, 2);
   else if (contraNaEntrada) add(false, `Entrada em cima de uma zona de ${contraNaEntrada.papel === 'suporte' ? 'suporte' : 'resistência'} contra o seu lado (${f(contraNaEntrada.lo)}–${f(contraNaEntrada.hi)}).`, 2);
   else add(false, 'Entrada longe das zonas de suporte e resistência: o preço não tem um motivo claro para reagir ali.', 1);
   const noCaminho = zonas
