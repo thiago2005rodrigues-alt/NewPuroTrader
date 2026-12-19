@@ -1137,3 +1137,7 @@ body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { di
 .hud h2 .sym { font-size: 14px; color: var(--ink); }
 .price-row { height: 32px; align-items: center; }
 .price-row .price { line-height: 32px; }
+/* com fontes de reserva mais largas, a linha do viés não pode quebrar (quebrar empurra o gráfico) */
+.bias-top { height: 20px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.bias-top #biasLabel { flex: none; }
+.bias-top #biasScore { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
