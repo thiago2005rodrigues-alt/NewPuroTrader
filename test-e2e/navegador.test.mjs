@@ -220,7 +220,8 @@ test('desempenho: LCP < 2,5 s, CLS < 0,1 e INP < 200 ms na Mesa e no Painel (CPU
       sessionStorage.setItem('npt-intro', '1');
       window.__v = { lcp: 0, cls: 0, inp: 0 };
       new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__v.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true });
-      new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__v.cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+      window.__v.fontes = [];
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.__v.cls += e.value; if (e.value > 0.005) window.__v.fontes.push(`${e.value.toFixed(3)}@${Math.round(e.startTime)}: ${(e.sources || []).slice(0, 3).map((x) => (x.node ? `${x.node.nodeName}#${x.node.id || ''}.${String(x.node.className || '').slice(0, 24)} ${Math.round(x.previousRect.y)}→${Math.round(x.currentRect.y)} h${Math.round(x.previousRect.height)}→${Math.round(x.currentRect.height)}` : '?')).join(' | ')}`); } })).observe({ type: 'layout-shift', buffered: true });
       new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (e.interactionId) window.__v.inp = Math.max(window.__v.inp, e.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
     });
     await p.goto(`http://localhost:${ABERTO}/${hash}`);
@@ -234,7 +235,7 @@ test('desempenho: LCP < 2,5 s, CLS < 0,1 e INP < 200 ms na Mesa e no Painel (CPU
     await p.waitForTimeout(800);
     const v = await p.evaluate(() => window.__v);
     assert.ok(v.lcp > 0 && v.lcp < 2500, `${hash} ${w}: LCP ${Math.round(v.lcp)} ms`);
-    assert.ok(v.cls < 0.1, `${hash} ${w}: CLS ${v.cls.toFixed(3)}`);
+    assert.ok(v.cls < 0.1, `${hash} ${w}: CLS ${v.cls.toFixed(3)} · ${v.fontes.join(' ; ')}`);
     assert.ok(v.inp < 200, `${hash} ${w}: INP ${Math.round(v.inp)} ms`);
     await ctx.close();
   }
