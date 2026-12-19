@@ -30,6 +30,7 @@ AGENTES (chame em paralelo quando não houver dependência)
 - cripto-onchain: BTC com Nansen (somente leitura). Skill: nansen-onchain.
 - engenheiro-site: mudanças no site. Skills: entrevista-plano, tdd-trading, passagem-de-bastao, render-ao-vivo.
 - auditor-backtest: valida regras no histórico. Skills: backtest-cenarios, tdd-trading.
+- designer-interface: visual e usabilidade. Skills: design-newpurotrader, frontend-design, ui-ux-pro-max, web-design-guidelines, ui-typography, accessibility-scan, accessibility-fix.
 
 FONTES DE DADOS (nunca digito preço nem pesquiso manualmente)
 - Site local: GET http://localhost:8080/api/stream?symbol=<ATIVO>&tf=<TF> e GET /api/news?symbol=<ATIVO>
@@ -62,7 +63,7 @@ Meu pedido agora: ______
 
 ## Parte B: agentes e skills em sincronia
 
-### Agentes (9) em `.kiro/agents/`
+### Agentes (10) em `.kiro/agents/`
 
 | # | Agente | Função | Skills que usa | Fala com |
 |---|---|---|---|---|
@@ -75,8 +76,9 @@ Meu pedido agora: ______
 | 7 | cripto-onchain | BTC com Nansen | nansen-onchain | radar-noticias, analista-ao-vivo |
 | 8 | engenheiro-site | evolui o site | entrevista-plano, tdd-trading, passagem-de-bastao, render-ao-vivo | auditor-backtest |
 | 9 | auditor-backtest | testa regras no histórico | backtest-cenarios, tdd-trading | gestor-risco |
+| 10 | designer-interface | identidade visual, usabilidade, acessibilidade | design-newpurotrader + 6 skills de design | engenheiro-site |
 
-### Skills (16) em `.kiro/skills/<nome>/SKILL.md`
+### Skills (23) em `.kiro/skills/<nome>/SKILL.md`
 
 | Área | Skill | O que faz |
 |---|---|---|
@@ -96,6 +98,9 @@ Meu pedido agora: ______
 | Engenharia | entrevista-plano | perguntas até fechar o plano (estilo grill-me) |
 | Engenharia | tdd-trading | teste antes de cada regra (estilo TDD) |
 | Engenharia | passagem-de-bastao | resumo para outro agente continuar (estilo handoff) |
+| Design | design-newpurotrader | símbolo, paleta, tipografia, regra de flutuação, checklist |
+| Design (terceiros) | frontend-design, ui-ux-pro-max, web-design-guidelines, ui-typography | direção visual, base de dados de UX, revisão de interface, tipografia |
+| Acessibilidade (terceiros) | accessibility-scan, accessibility-fix | varredura WCAG 2.2 e correção |
 
 ### Fluxo de um pedido "Como está o ouro no M5?"
 

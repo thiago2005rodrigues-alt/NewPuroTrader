@@ -2,7 +2,8 @@
 // Saída é determinística e explicável: cada conclusão traz o motivo.
 import { ema, rsi, atr, last } from './indicators.js';
 
-const fmt = (n, d) => (n == null ? '-' : Number(n).toFixed(d));
+// números no padrão brasileiro (4.123,72): o mesmo texto vai para a tela e para a voz
+const fmt = (n, d) => (n == null ? '-' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n));
 
 // ---------- Pivôs (fractais) ----------
 export function findSwings(candles, left = 3, right = 3) {
