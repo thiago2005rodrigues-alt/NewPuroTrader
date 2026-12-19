@@ -25,12 +25,27 @@ export class CandleChart {
     this.draft = null;
     this.onDrawingsChange = null;
     this.onHover = null;
+    // Minha análise: { lado, entrada, stop, alvo } com linhas arrastáveis
+    this.plano = null;
+    this.onPlanoChange = null;
+    this.onToolEnd = null;
+    let dragLine = null;
     let drag = null;
     const pos = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     canvas.addEventListener('mousedown', (e) => {
+      const hit = this.planoHit(pos(e).y);
+      if (hit) {
+        dragLine = hit;
+        return;
+      }
+      if (this.tool === 'analise') {
+        const pt = this.toData(pos(e));
+        if (pt) this.marcarPlano(pt.preco);
+        return;
+      }
       if (this.tool) {
         const pt = this.toData(pos(e));
         if (!pt) return;
@@ -45,6 +60,10 @@ export class CandleChart {
     });
     window.addEventListener('mouseup', (e) => {
       drag = null;
+      if (dragLine) {
+        dragLine = null;
+        this.onPlanoChange?.(this.plano, { fim: true });
+      }
       if (this.draft) {
         const pt = this.toData(pos(e)) || this.draft.p2;
         const d = { ...this.draft, p2: pt };
@@ -56,6 +75,13 @@ export class CandleChart {
     });
     canvas.addEventListener('mousemove', (e) => {
       this.mouse = pos(e);
+      if (dragLine) {
+        const pt = this.toData(this.mouse);
+        if (pt) {
+          this.plano = { ...this.plano, [dragLine]: pt.preco };
+          this.onPlanoChange?.(this.plano, { fim: false });
+        }
+      } else if (!this.tool) this.cv.style.cursor = this.planoHit(this.mouse.y) ? 'ns-resize' : '';
       if (drag) {
         const per = this.plotW / this.visible;
         this.offset = Math.max(0, Math.min(this.candles.length - 30, drag.off + Math.round((e.clientX - drag.x) / per)));
@@ -75,12 +101,81 @@ export class CandleChart {
   resize() {
     const dpr = window.devicePixelRatio || 1;
     const { width, height } = this.cv.getBoundingClientRect();
+    if (width === this.W && height === this.H && this.cv.width === Math.round(width * dpr)) return; // nada mudou
     this.cv.width = width * dpr;
     this.cv.height = height * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.W = width;
     this.H = height;
+    this.drawNow(); // mudar o tamanho limpa o canvas: desenha no mesmo quadro para não piscar
+  }
+
+  // ---------- Minha análise ----------
+  // Cliques em ordem: entrada, stop e alvo. O lado sai do stop (abaixo da entrada = compra) se não foi escolhido.
+  marcarPlano(preco) {
+    const p = { ...(this.plano || {}) };
+    if (p.entrada == null || (p.stop != null && p.alvo != null)) {
+      Object.assign(p, { entrada: preco, stop: null, alvo: null });
+      if (!this.ladoFixo) p.lado = null;
+    } else if (p.stop == null) {
+      p.stop = preco;
+      if (!this.ladoFixo) p.lado = preco < p.entrada ? 'compra' : 'venda';
+    } else p.alvo = preco;
+    this.plano = p;
+    this.onPlanoChange?.(p, { fim: true });
+    if (p.alvo != null) this.onToolEnd?.('analise');
     this.draw();
+  }
+  setPlano(p) {
+    this.plano = p;
+    this.draw();
+  }
+  planoHit(yPx) {
+    const p = this.plano;
+    const g = this.geom;
+    if (!p || !g || yPx == null) return null;
+    const y = (v) => 8 + ((g.hi - v) / (g.hi - g.lo)) * (g.mainH - 16);
+    for (const k of ['entrada', 'stop', 'alvo']) if (p[k] != null && Math.abs(y(p[k]) - yPx) <= 6) return k;
+    return null;
+  }
+  drawPlano({ ctx, y }) {
+    const p = this.plano;
+    if (!p || p.entrada == null) return;
+    const f = (n) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: this.decimals, maximumFractionDigits: this.decimals }).format(n);
+    const x0 = this.plotW * 0.55;
+    if (p.stop != null) {
+      ctx.fillStyle = 'rgba(240,114,122,.14)';
+      ctx.fillRect(x0, Math.min(y(p.entrada), y(p.stop)), this.plotW - x0, Math.abs(y(p.stop) - y(p.entrada)));
+    }
+    if (p.alvo != null) {
+      ctx.fillStyle = 'rgba(60,207,145,.14)';
+      ctx.fillRect(x0, Math.min(y(p.entrada), y(p.alvo)), this.plotW - x0, Math.abs(y(p.alvo) - y(p.entrada)));
+    }
+    const linha = (v, cor, rotulo) => {
+      if (v == null) return;
+      ctx.strokeStyle = cor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y(v));
+      ctx.lineTo(this.plotW, y(v));
+      ctx.stroke();
+      const txt = `${rotulo} ${f(v)}`;
+      const w = ctx.measureText(txt).width + 14;
+      ctx.fillStyle = cor;
+      ctx.fillRect(x0 - w - 6, y(v) - 9, w, 18);
+      ctx.fillStyle = '#05141a';
+      ctx.fillText(txt, x0 - w + 1, y(v));
+      // alça de arrastar
+      ctx.fillRect(x0 - 4, y(v) - 4, 8, 8);
+      ctx.strokeStyle = '#05141a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 - 4, y(v) - 4, 8, 8);
+    };
+    const lado = p.lado === 'venda' ? 'Venda' : p.lado === 'compra' ? 'Compra' : 'Entrada';
+    linha(p.entrada, '#e2ecef', `Minha ${lado.toLowerCase() === 'entrada' ? 'entrada' : lado.toLowerCase()}`);
+    linha(p.stop, '#f0727a', 'Stop');
+    linha(p.alvo, '#3ccf91', 'Alvo');
+    ctx.lineWidth = 1;
   }
 
   setTool(tool) {
@@ -258,7 +353,20 @@ export class CandleChart {
     this.draw();
   }
 
+  // Redesenho agrupado por quadro: vários eventos no mesmo quadro (tick, mouse, dados) viram um desenho só
   draw() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => {
+      this._raf = 0;
+      this.drawNow();
+    });
+  }
+
+  drawNow() {
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
     const { ctx, W, H } = this;
     if (!W || !this.candles.length) return;
     const axisW = 70;
@@ -363,6 +471,7 @@ export class CandleChart {
     }
 
     this.drawTools({ ctx, x, y });
+    this.drawPlano({ ctx, y });
 
     // linha do último preço
     const lastC = this.candles.at(-1);

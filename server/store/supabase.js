@@ -95,6 +95,16 @@ export function supabaseStore(baseUrl, serviceKey, { fetchFn = (...a) => fetch(.
     async removeObject(caminho) {
       await fetchFn(`${base}/storage/v1/object/videos`, { method: 'DELETE', headers: headers(), body: JSON.stringify({ prefixes: [caminho] }), signal: AbortSignal.timeout(10000) });
     },
+    // ---------- objetos binários (bucket privado "tts": cache dos áudios da voz) ----------
+    async getObject(bucket, caminho) {
+      const res = await fetchFn(`${base}/storage/v1/object/${bucket}/${caminho}`, { headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    },
+    async putObject(bucket, caminho, buf, tipo) {
+      const res = await fetchFn(`${base}/storage/v1/object/${bucket}/${caminho}`, { method: 'POST', headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, 'content-type': tipo, 'x-upsert': 'true' }, body: buf, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(`Supabase Storage: não guardou o arquivo (HTTP ${res.status}).`);
+    },
     async flush() {},
   };
 }

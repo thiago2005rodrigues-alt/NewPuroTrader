@@ -28,7 +28,7 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - Custos configuráveis; métricas, curva de capital e CSV. A lógica fica em `public/js/demo.js`.
 - **Projeções:** cada operação congela o plano e o gráfico desenha entrada, stop, alvo e as zonas de risco e retorno em qualquer tempo gráfico, com o resultado em moeda e em R. O cenário favorecido aparece tracejado.
 - **Bot** (`public/js/bot.js`):
-  - opera só na conta demo, com pontuação mínima, risco:retorno mínimo, horário, máximo de posições, pausa após perdas, perda diária máxima e opção de exigir regra ativa;
+  - opera só na conta demo, com força do sinal mínima, alvo mínimo em vezes o risco, horário, máximo de posições, pausa após perdas, perda diária máxima e opção de exigir regra ativa;
   - registra o porquê de cada decisão;
   - nunca envia ordem real.
 - **Cérebro** (`public/js/cerebro.js`):
@@ -36,6 +36,14 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
   - rastreia o cenário favorecido como projeção virtual;
   - só sugere com amostra mínima e nunca aplica nada sozinho.
 - Os desfechos alimentam a estatística das regras em `/admin#/estudos`. Dado simulado não abre, não fecha e não conta resultado.
+
+## Clareza, voz e análise própria
+- **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/explica.js`.
+- **Números sem mistério:** "Força do sinal: Fraca, Moderada ou Forte" (com a barra e o número pequeno), "Risco baixo, médio ou alto" pela distância do stop em ATR e pelo risco:retorno, e o risco:retorno escrito como "para cada R$ 1 arriscado, alvo de R$ 2,10". Cenários com alvo menor que 1,5 vez o risco aparecem como **fracos**, em cinza, atrás de "Ver mais".
+- **Resumo falado** a cada vela fechada que muda a leitura e a cada abertura ou fechamento de sessão: horário e sessão, viés e força, gatilho, risco, stop e invalidação. Exemplo: "Londres abriu. Ouro com viés de compra moderado. Entrada só com fechamento acima de 4.120; risco médio, stop em 4.108."
+- **Voz ElevenLabs** (opcional) nos resumos, pela rota `POST /api/tts`, com cache e limite diário no admin. Sem chave ou com erro, usa a voz do navegador. Variáveis `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` (veja [docs/SETUP_ACESSO.md](docs/SETUP_ACESSO.md)).
+- **Minha análise** (tecla A): marque entrada, stop e alvo no gráfico (linhas arrastáveis, compra ou venda) e clique em **Pedir parecer da IA**. `POST /api/parecer` responde **Boa, Arriscada ou Ruim** com motivos ✓ e ✗: zonas a favor ou contra, estrutura, risco:retorno, stop em ATR, sessão e liquidez, horários de dados e notícias de alto impacto, regras de estudo ativas e conflito com o cenário favorecido. Com `ANTHROPIC_API_KEY`, o Claude só redige o texto final; o veredito é sempre das regras. **Testar na conta demo** abre a posição com esses níveis. O desfecho de cada parecer entra no Cérebro.
+- **Primeiro carregamento:** o casco e os esqueletos aparecem antes dos dados; configuração e snapshot saem em paralelo; conta demo, bot, cérebro, diário, carrossel e parecer só carregam quando a tela ou o bloco abre; o gráfico redesenha uma vez por quadro.
 
 ## Mercado direto e ferramentas
 - **Operar agora:** barra de favoritos (estrela no ativo) com atalhos de teclado **1 a 9** e link direto, por exemplo `#/mercado?p=b3&s=WDO&tf=M5`.
@@ -76,7 +84,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 151 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas e API)
+npm test                  # 173 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Publicar na Vercel
@@ -101,7 +109,8 @@ Para tick a tick, rode `npm start` num servidor contínuo (Render, Railway, Fly.
 | `ALPHAVANTAGE_API_KEY` | notícias de 1 mês, 6 meses e 1 ano com sentimento | 6m/1a mostram exemplos |
 | `BRAPI_TOKEN` (opcional) | brapi.dev como fonte principal de toda a B3 e das notícias da B3 | brapi só para PETR4, VALE3 e ITUB4; o resto vem do Yahoo Finance; se tudo falhar, modo simulado |
 | `BRAPI_PLANO` (opcional) | intervalo mínimo entre consultas: `gratuito` 60 s, `startup` 30 s, `pro` 15 s | `gratuito` |
-| `ANTHROPIC_API_KEY` | chat livre com Claude | chat responde por regras |
+| `ANTHROPIC_API_KEY` | chat livre com Claude e texto do parecer | chat e parecer respondem por regras |
+| `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` (opcionais) | voz ElevenLabs nos resumos importantes | voz do navegador |
 
 BTC, ETH e SOL usam a Binance, sem chave. A B3 tenta a brapi.dev, depois o Yahoo Finance. As notícias da B3 vêm da brapi (`/api/v2/news` e `/api/v2/news/market`, com imagem quando a notícia tem) e, se faltar, do RSS do Google Notícias. O indicador no topo mostra a fonte que respondeu e o atraso; se a brapi falhar (401, 403, 429 ou 5xx), o motivo aparece em português ao passar o mouse. Quando uma fonte falha, o indicador no topo mostra **Simulado, sem dados reais** (em amarelo) e os quadros de notícia mostram **exemplo**; dado simulado nunca aparece como real.
 
@@ -126,11 +135,16 @@ server/
   news/providers.js     Google Notícias, Finnhub, Alpha Vantage, GDELT por horizonte
   news/ogimage.js       imagem de capa das notícias com proteção contra SSRF
   news/impact.js        pontuação de impacto e direção por ativo
-  llm.js                chat (Claude ou regras)
+  llm.js                chat e texto do parecer (Claude ou regras)
+  tts.js                voz ElevenLabs com cache e limite diário
+  engine/parecer.js     parecer sobre a análise do usuário
 public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz, carrosséis)
   js/prefs.js           layout do Painel, rotas, link direto e favoritos (testável sem navegador)
   js/tools.js           Operar agora, ferramentas do gráfico, alertas e Diário
   js/journal.js         notas, tags e relatório semanal do Diário
+  js/explica.js         textos simples: força do sinal, risco, R:R, balões ⓘ e resumo falado
+  js/info.js            botões ⓘ e balões
+  js/parecer.js         Minha análise e o card do parecer
   sw.js                 service worker (só o casco do site)
 test/                   testes do motor
 .kiro/agents/           10 agentes

@@ -100,7 +100,7 @@ export async function renderEstudos(view, ui) {
   };
   view.querySelectorAll('[data-st]').forEach((b) => (b.onclick = async () => {
     const id = b.closest('tr').dataset.id;
-    if (b.dataset.st === 'ativa' && !confirm('Promover esta regra para ativa? Ela passa a mudar a pontuação dos cenários para todos.')) return;
+    if (b.dataset.st === 'ativa' && !confirm('Promover esta regra para ativa? Ela passa a mudar a força do sinal dos cenários para todos.')) return;
     await call(`/api/admin/estudos/regra/${id}/status`, { method: 'POST', body: { status: b.dataset.st } });
     toast('Situação da regra alterada.');
     rerender();

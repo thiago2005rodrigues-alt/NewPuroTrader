@@ -1,7 +1,7 @@
 // Fase 4: barra Operar agora (favoritos e atalhos), mercados abertos, ferramentas do gráfico, alertas,
 // visão multi-tempo, tela cheia, PNG, diário e texto maior.
 import { normalizeFavs, toggleFav, humanMinutes, deepLink } from './prefs.js';
-import { setNote, weeklyReport, parseTags } from './journal.js';
+import { forcaSinal } from './explica.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -87,7 +87,7 @@ function setupShortcuts() {
     else if (k === 'm' || k === 'M') location.hash = '#/mercado';
     else if (k === 'n' || k === 'N') location.hash = '#/noticias';
     else if (k === 'f' || k === 'F') toggleFullscreen();
-    else if ('hHtTrRuU'.includes(k) && k.length === 1) setTool({ h: 'hline', t: 'trend', r: 'rect', u: 'ruler' }[k.toLowerCase()]);
+    else if ('hHtTrRuUaA'.includes(k) && k.length === 1) setTool({ h: 'hline', t: 'trend', r: 'rect', u: 'ruler', a: 'analise' }[k.toLowerCase()]);
     else if (k === 'Escape' && C.chart.tool) setTool(null);
   });
 }
@@ -133,10 +133,22 @@ function openNowDialog() {
 }
 
 // ---------- ferramentas do gráfico ----------
+let parecerMod = null;
+// "Minha análise" carrega o módulo do parecer só quando é aberta
+export async function abrirAnalise() {
+  parecerMod ||= await import('./parecer.js');
+  parecerMod.init(C);
+  $('parecerCard').hidden = false;
+  requestAnimationFrame(() => C.chart.resize());
+  return parecerMod;
+}
+export const resumoParecer = () => parecerMod?.resumoParecer() || null;
+
 function setTool(tool) {
   const next = C.chart.tool === tool ? null : tool;
   C.chart.setTool(next);
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === next)));
+  if (next === 'analise') abrirAnalise();
 }
 function setupChartTools() {
   document.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
@@ -162,7 +174,9 @@ function setupChartTools() {
     $('fsBtn').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
     setTimeout(() => C.chart.resize(), 60);
   });
+  C.chart.onToolEnd = () => setTool(null);
   $('pngBtn').onclick = () => {
+    C.chart.drawNow();
     const a = document.createElement('a');
     a.href = $('chart').toDataURL('image/png');
     a.download = `newpurotrader-${C.state.symbol.replace('/', '')}-${C.state.tf}.png`;
@@ -243,7 +257,7 @@ async function loadMtf() {
   const a = s.analysis;
   if (!a?.pronto) return (chip.textContent = '');
   const [cls, nome] = VIES[a.confluencia.vies];
-  chip.innerHTML = `${esc(up)}: <b class="${cls}">${nome}</b> (${a.confluencia.score > 0 ? '+' : ''}${a.confluencia.score}) · estrutura ${esc(a.estrutura.tendencia)}${s.status?.simulado ? ' <small class="muted">simulado</small>' : ''}`;
+  chip.innerHTML = `${esc(up)}: <b class="${cls}">${nome}</b> · força ${forcaSinal(a.confluencia.score).nivel.toLowerCase()} · estrutura ${esc(a.estrutura.tendencia)}${s.status?.simulado ? ' <small class="muted">simulado</small>' : ''}`;
 }
 
 // Chamado pelo app ao trocar de ativo ou tempo gráfico
@@ -251,6 +265,7 @@ export function onSymbolChange() {
   if (!C) return;
   C.chart.setDrawings(load('desenhos', {})[C.state.symbol] || []);
   setTool(null);
+  parecerMod?.onSymbolChange();
   renderAlerts();
   renderFavs();
   decorateAssets();
@@ -273,9 +288,12 @@ function setupFont() {
 }
 
 // ---------- diário ----------
-export function renderDiario(trades) {
+let journal = null;
+export async function renderDiario(trades) {
   const el = $('diarioView');
   if (!el || !C) return;
+  journal ||= await import('./journal.js');
+  const { setNote, weeklyReport, parseTags } = journal;
   const rel = weeklyReport(trades, T.diario);
   const money = (v, m) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: m }).format(v);
   const pct = (x) => (x == null ? '—' : `${(x * 100).toFixed(0)}%`);

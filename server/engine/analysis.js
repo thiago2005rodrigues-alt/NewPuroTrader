@@ -1,6 +1,7 @@
 // Motor de leitura de gráfico: estrutura, zonas SNR, rompimentos, padrões de vela e cenários.
 // Saída é determinística e explicável: cada conclusão traz o motivo.
 import { ema, rsi, atr, last } from './indicators.js';
+import { forcaSinal, LADO_VIES } from '../../public/js/explica.js';
 
 // números no padrão brasileiro (4.123,72): o mesmo texto vai para a tela e para a voz
 const fmt = (n, d) => (n == null ? '-' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n));
@@ -246,6 +247,8 @@ function buildScenarios({ price, atrV, suporte, resist, vies, rsiV, decimals }) 
     const alvo = resist ? resist.lo : price + atrV * 2;
     out.push({
       lado: 'compra',
+      tipo: 'reteste',
+      nivelInvalidacao: suporte.lo,
       titulo: 'Compra no reteste do suporte',
       gatilho: `Preço recua até ${f(suporte.lo)}–${f(suporte.hi)} e mostra rejeição (pavio inferior, engolfo de alta ou martelo) no fechamento da vela.`,
       entrada,
@@ -262,6 +265,8 @@ function buildScenarios({ price, atrV, suporte, resist, vies, rsiV, decimals }) 
     const alvo = suporte ? suporte.hi : price - atrV * 2;
     out.push({
       lado: 'venda',
+      tipo: 'rejeicao',
+      nivelInvalidacao: resist.hi,
       titulo: 'Venda na rejeição da resistência',
       gatilho: `Preço sobe até ${f(resist.lo)}–${f(resist.hi)} e mostra rejeição (pavio superior, engolfo de baixa ou estrela cadente) no fechamento da vela.`,
       entrada,
@@ -273,6 +278,8 @@ function buildScenarios({ price, atrV, suporte, resist, vies, rsiV, decimals }) 
     });
     out.push({
       lado: 'compra',
+      tipo: 'rompimento',
+      nivelInvalidacao: resist.lo,
       titulo: 'Compra no rompimento + reteste da resistência',
       gatilho: `Vela de força fecha acima de ${f(resist.hi)} e depois volta a testar a zona por cima sem fechar dentro dela.`,
       entrada: resist.hi,
@@ -296,19 +303,22 @@ function buildScenarios({ price, atrV, suporte, resist, vies, rsiV, decimals }) 
   return out.map((s) => (s.rr != null ? { ...s, rr: Number(s.rr.toFixed(2)) } : s));
 }
 
+const forcaTxt = (score) => `Força do sinal ${forcaSinal(score).nivel.toLowerCase()}`;
+const viesTxt = (c) => (c.vies === 'neutro' ? `Sem viés claro (aguardar), força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}` : `Viés de ${LADO_VIES[c.vies]}, força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}`);
+
 // ---------- Narração: compara análise anterior x atual e gera frases novas ----------
 export function narrate(prev, cur, { symbol, tf, decimals = 2 } = {}) {
   if (!cur?.pronto) return [];
   const f = (n) => fmt(n, decimals);
   const msgs = [];
   if (!prev?.pronto) {
-    msgs.push(`${symbol} em ${tf}: preço ${f(cur.preco)}. Estrutura ${cur.estrutura.tendencia}. Viés de confluência ${cur.confluencia.vies} (${cur.confluencia.score}).`);
+    msgs.push(`${symbol} em ${tf}: preço ${f(cur.preco)}. Estrutura ${cur.estrutura.tendencia}. ${viesTxt(cur.confluencia)}.`);
     return msgs;
   }
   if (prev.estrutura.tendencia !== cur.estrutura.tendencia)
     msgs.push(`Estrutura mudou de ${prev.estrutura.tendencia} para ${cur.estrutura.tendencia}. ${cur.estrutura.motivo}`);
   if (prev.confluencia.vies !== cur.confluencia.vies)
-    msgs.push(`Viés passou de ${prev.confluencia.vies} para ${cur.confluencia.vies} (pontuação ${cur.confluencia.score}).`);
+    msgs.push(`Viés mudou de ${LADO_VIES[prev.confluencia.vies]} para ${LADO_VIES[cur.confluencia.vies]}. ${forcaTxt(cur.confluencia.score)}.`);
   const key = (x) => x.tipo + Math.round(x.zona?.mid ?? x.nivel ?? 0);
   const prevR = new Set(prev.rompimentos.map(key));
   for (const b of cur.rompimentos) if (!prevR.has(key(b))) msgs.push(b.texto);

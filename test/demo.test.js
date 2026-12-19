@@ -164,11 +164,11 @@ const base = { cfg: {}, symbol: 'XAU/USD', agora: '10:00', hojeInicioMs: 0 };
 test('bot entra só no cenário favorecido e explica quando não entra', () => {
   assert.equal(decide({ ...base, analysis: analise(), conta: createAccount() }).entrar, true);
   const casos = [
-    [{ analysis: analise({ confluencia: { score: 20, vies: 'comprador', fatores: [] } }) }, /Pontuação 20/],
+    [{ analysis: analise({ confluencia: { score: 20, vies: 'comprador', fatores: [] } }) }, /Força do sinal 20/],
     [{ analysis: analise({ cenarios: [{ lado: 'compra', favorecido: true, bloqueado: { texto: 'x' }, rr: 2 }, { lado: 'aguardar', favorecido: false }] }) }, /bloqueado/],
     [{ analysis: analise(), agora: '20:00' }, /Fora do horário/],
     [{ analysis: analise(), mercadoAberto: false }, /Mercado fechado/],
-    [{ analysis: analise({ cenarios: [{ lado: 'compra', favorecido: true, rr: 1.2, entrada: 1, stop: 0.5 }] }) }, /Risco:retorno 1.2/],
+    [{ analysis: analise({ cenarios: [{ lado: 'compra', favorecido: true, rr: 1.2, entrada: 1, stop: 0.5 }] }) }, /Alvo de 1,2 vez o risco/],
     [{ analysis: analise(), cfg: { soRegrasAtivas: true } }, /regra de estudo ativa/],
   ];
   for (const [over, re] of casos) {
