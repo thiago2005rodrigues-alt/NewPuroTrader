@@ -437,7 +437,7 @@
 
     <section class="block" data-block="chat" aria-labelledby="chatTitle">
       <div class="block-head"><h2 id="chatTitle">Ao vivo</h2><small id="chatMode">Só texto</small></div>
-      <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions">
+      <div id="chatLog" class="chat-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensagens ao vivo" tabindex="0">
         <p class="empty">As mudanças do gráfico aparecem aqui assim que a vela fecha.</p>
       </div>
       <form id="chatForm" class="composer">
@@ -467,8 +467,10 @@
       <div id="thermoBox"></div>
     </section>
 
-    <details class="block risk" data-block="calculadora">
-      <summary>Calculadora de lote
+    <section class="block" data-block="calculadora" aria-labelledby="calcTitle">
+      <div class="block-head"><h2 id="calcTitle">Calculadora de lote</h2></div>
+      <details class="risk" id="calcDetails">
+      <summary>Mostrar a calculadora
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </summary>
       <form id="riskForm" class="risk-grid">
@@ -482,6 +484,7 @@
       <p id="riskSpec" class="muted small"></p>
       <div id="riskOut" class="risk-out" role="status"></div>
     </details>
+    </section>
 
     <section class="block" data-block="conta" aria-labelledby="contaTitle">
       <div class="block-head"><h2 id="contaTitle">Conta demo</h2><a class="small" href="#/conta">Abrir</a></div>

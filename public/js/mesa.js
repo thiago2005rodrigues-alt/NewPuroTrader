@@ -109,11 +109,23 @@ function setupResizers() {
   if (salvo.right) m.style.setProperty('--mr-w', `${salvo.right}px`);
   const LIM = { left: [160, 380], right: [280, 560] };
   const salvar = () => store.setItem('npt-mesa-cols', JSON.stringify({ left: parseInt(getComputedStyle(m).getPropertyValue('--ml-w')) || 220, right: parseInt(getComputedStyle(m).getPropertyValue('--mr-w')) || 340 }));
+  const aria = (lado, v) => {
+    const r = m.querySelector(`[data-resize="${lado}"]`);
+    const [a, b] = LIM[lado];
+    r.setAttribute('aria-valuemin', String(a));
+    r.setAttribute('aria-valuemax', String(b));
+    r.setAttribute('aria-valuenow', String(Math.round(v)));
+    r.setAttribute('aria-valuetext', `${Math.round(v)} pixels`);
+  };
   const set = (lado, v) => {
     const [a, b] = LIM[lado];
-    m.style.setProperty(lado === 'left' ? '--ml-w' : '--mr-w', `${Math.round(Math.max(a, Math.min(b, v)))}px`);
+    const px = Math.round(Math.max(a, Math.min(b, v)));
+    m.style.setProperty(lado === 'left' ? '--ml-w' : '--mr-w', `${px}px`);
+    aria(lado, px);
     requestAnimationFrame(() => C.chart.resize());
   };
+  aria('left', salvo.left || 220);
+  aria('right', salvo.right || 340);
   m.querySelectorAll('.mesa-resizer').forEach((r) => {
     const lado = r.dataset.resize;
     r.addEventListener('pointerdown', (e) => {
@@ -528,7 +540,7 @@ export function renderGaveta() {
   });
   document.querySelectorAll('#drawerTabs [data-cnt]').forEach((s) => (s.textContent = cont[s.dataset.cnt] ? ` ${cont[s.dataset.cnt]}` : ''));
   $('drawerBody').setAttribute('aria-labelledby', `tab-${M.aba}`);
-  const tabela = (cab, linhas, vazio) => (linhas.length ? `<div class="tbl-wrap"><table class="tbl tbl-sm"><thead><tr>${cab.map((c) => `<th${c.startsWith('#') ? ' class="num"' : ''}>${c.replace('#', '')}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>` : `<p class="empty">${vazio}</p>`);
+  const tabela = (cab, linhas, vazio) => (linhas.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl tbl-sm"><thead><tr>${cab.map((c) => `<th${c.startsWith('#') ? ' class="num"' : ''}>${c.replace('#', '')}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>` : `<p class="empty">${vazio}</p>`);
   let html = '';
   if (M.aba === 'posicoes') {
     html = tabela(['Ativo', 'Lado', '#Qtd.', '#Entrada', '#Stop', '#Alvo', '#Resultado', 'Bot', ''], d.posicoes.map((p) => {

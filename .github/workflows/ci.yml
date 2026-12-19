@@ -18,7 +18,7 @@ jobs:
         run: npm test
       - name: Instala o Playwright (só no CI, fora do package.json)
         run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
+          npm install --no-save --no-package-lock playwright@1.49.1 axe-core@4.11.4
           npx playwright install --with-deps chromium
       - name: Testes de navegador (Mesa, boleta, bot, login e admin)
         run: node --test --test-concurrency=1 test-e2e/*.test.mjs

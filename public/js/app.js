@@ -785,6 +785,9 @@ function renderAnalysis(a) {
     ['Divergência', a.divergencia ? `de ${a.divergencia.tipo}` : 'nenhuma'],
   ];
   $('facts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd></div>`).join('');
+  // descrição do gráfico para leitor de tela (o canvas não tem texto)
+  const ultima = state.snap?.candles?.at(-1);
+  $('chart').setAttribute('aria-label', `Gráfico de velas de ${state.symbol} no ${state.tf}${ultima ? `, último preço ${fmt(ultima.c)}` : ''}. Estrutura ${a.estrutura.tendencia}, ${viesFrase(vies, score)}, ${forca.texto.toLowerCase()}. ${a.zonas?.length || 0} zonas de suporte e resistência desenhadas.`);
   const conc = concordancia(fatores, score);
   $('biasWhy').textContent = `${conc.total ? `${conc.concordam} de ${conc.total} sinais concordam com o viés.` : 'Nenhum sinal forte agora.'} A força do sinal mostra quantos concordam, não a chance de acerto.`;
   $('biasWhy').title = fatores.map((f) => `${f.peso > 0 ? '+' : ''}${f.peso} ${f.texto}`).join('\n');
@@ -1030,7 +1033,7 @@ function renderNews({ horizontes, termometro }) {
   const panel = (h) => `
     <section class="np" aria-label="Notícias: ${esc(h.nome)}">
       <div class="np-head"><h2 style="font-size:13.5px">${esc(h.nome)}</h2><small>${h.exemplo ? 'exemplo' : `${h.itens.length} notícias`}</small></div>
-      <ul class="np-list">${h.itens.map((n) => {
+      <ul class="np-list" tabindex="0" aria-label="Lista de notícias: ${esc(h.nome)}">${h.itens.map((n) => {
         const [cls, label] = DIR[n.direcao];
         const title = safeUrl(n.url) ? `<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">${esc(n.titulo)}</a>` : `<strong>${esc(n.titulo)}</strong>`;
         return `<li class="ni">${title}
@@ -1323,7 +1326,7 @@ function setupInfo() {
   initInfo(infoData);
   for (const [id, nome] of Object.entries(INFO_BLOCOS)) {
     const el = blockEl(id);
-    const host = id === 'grafico' ? el.querySelector('.stage-icons') : el.querySelector('.block-head') || (el.tagName === 'DETAILS' ? el.querySelector('summary') : el);
+    const host = id === 'grafico' ? el.querySelector('.stage-icons') : el.querySelector('.block-head') || el;
     addInfo(host, id === 'chat' ? 'chat' : id, nome);
   }
   addInfo(document.querySelector('.price-row'), 'preco', 'Preço');

@@ -124,7 +124,7 @@ async function renderVisao(view) {
   </section>`;
 }
 function saudeTable(rows) {
-  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fonte</th><th class="num">Chamadas</th><th class="num">Erros</th><th class="num">429</th><th>Último sucesso</th><th>Último erro</th></tr></thead><tbody>
+  return `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Fonte</th><th class="num">Chamadas</th><th class="num">Erros</th><th class="num">429</th><th>Último sucesso</th><th>Último erro</th></tr></thead><tbody>
   ${rows.map((r) => `<tr><td>${esc(r.fonte)}</td><td class="num">${r.chamadas}</td><td class="num">${r.erros}</td><td class="num">${r.limite429}</td><td>${when(r.ultimoSucesso)}</td><td>${r.ultimoErro ? `${esc(r.ultimoErro)}<br><small class="muted">${when(r.ultimoErroEm)}</small>` : '—'}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -139,7 +139,7 @@ async function renderAcessos(view, q = '') {
       ? `<button class="mini ok" data-act="aprovar" ${dis()}>Aprovar</button><button class="mini danger" data-act="recusar" ${dis()}>Recusar</button>`
       : `${u.status === 'bloqueado' ? `<button class="mini" data-act="desbloquear" ${dis()}>Desbloquear</button>` : `<button class="mini" data-act="bloquear" ${dis()}>Bloquear</button>`}<button class="mini" data-act="senha" ${dis()}>Redefinir senha</button><button class="mini danger" data-act="remover" ${dis()}>Remover</button>`
   }</div></td></tr>`;
-  const table = (rows, vazio) => (rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Usuário</th><th>Situação</th><th>Pedido em</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<p class="muted">${vazio}</p>`);
+  const table = (rows, vazio) => (rows.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Usuário</th><th>Situação</th><th>Pedido em</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<p class="muted">${vazio}</p>`);
   view.innerHTML = `<section class="adm-sec">
     ${head('Acessos', 'Aprove ou recuse pedidos e gerencie as contas.')}
     <div class="row"><label class="sr-only" for="uq">Buscar usuário</label><input id="uq" class="search" type="search" placeholder="Buscar por nome…" value="${esc(q)}" /></div>
@@ -186,7 +186,7 @@ async function renderVideo(view) {
       <div style="grid-column:1/-1" hidden id="vProgWrap"><div class="progress" role="progressbar" aria-label="Envio do vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vProg"></i></div><small id="vProgTxt" class="muted"></small></div>
       <div class="row" style="grid-column:1/-1"><button class="btn" type="submit" ${dis()}>Salvar vídeo</button></div>
     </form>
-    <div class="panel"><h2>Vídeos (${videos.length})</h2>${videos.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Título</th><th>Data</th><th>Pular</th><th>Origem</th><th>Ações</th></tr></thead><tbody>${videos.map((v) => `<tr data-id="${esc(v.id)}"><td>${esc(v.titulo)}</td><td>${esc(v.data_exibicao)}${v.data_exibicao === today() ? ' <span class="pill ok">hoje</span>' : ''}</td><td>${v.pulavel ? 'sim' : 'não'}</td><td>${/^https:/i.test(v.caminho) ? 'link' : 'arquivo'}</td><td><div class="acts"><button class="mini" data-act="editar" ${dis()}>Trocar data e opções</button><button class="mini danger" data-act="excluir" ${dis()}>Excluir</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhum vídeo cadastrado.</p>'}</div>
+    <div class="panel"><h2>Vídeos (${videos.length})</h2>${videos.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Título</th><th>Data</th><th>Pular</th><th>Origem</th><th>Ações</th></tr></thead><tbody>${videos.map((v) => `<tr data-id="${esc(v.id)}"><td>${esc(v.titulo)}</td><td>${esc(v.data_exibicao)}${v.data_exibicao === today() ? ' <span class="pill ok">hoje</span>' : ''}</td><td>${v.pulavel ? 'sim' : 'não'}</td><td>${/^https:/i.test(v.caminho) ? 'link' : 'arquivo'}</td><td><div class="acts"><button class="mini" data-act="editar" ${dis()}>Trocar data e opções</button><button class="mini danger" data-act="excluir" ${dis()}>Excluir</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhum vídeo cadastrado.</p>'}</div>
   </section>`;
   const f = $('vForm');
   const prev = view.querySelector('.preview');
@@ -358,7 +358,7 @@ async function renderMotores(view) {
 async function renderAgentes(view) {
   const k = await call('/api/admin/kiro');
   const cfg = await call('/api/admin/config');
-  const list = (items, tipo) => items.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${tipo}</th><th>Descrição</th><th>Ativo no app</th></tr></thead><tbody>${items.map((a) => `<tr><td><b>${esc(a.id)}</b></td><td>${esc(a.descricao)}</td><td><label class="tg"><input type="checkbox" data-id="${esc(a.id)}" ${a.ativo ? 'checked' : ''} ${dis()}/> <span class="sr-only">${esc(a.id)} ativo</span></label></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nada encontrado neste ambiente.</p>';
+  const list = (items, tipo) => items.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>${tipo}</th><th>Descrição</th><th>Ativo no app</th></tr></thead><tbody>${items.map((a) => `<tr><td><b>${esc(a.id)}</b></td><td>${esc(a.descricao)}</td><td><label class="tg"><input type="checkbox" data-id="${esc(a.id)}" ${a.ativo ? 'checked' : ''} ${dis()}/> <span class="sr-only">${esc(a.id)} ativo</span></label></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nada encontrado neste ambiente.</p>';
   view.innerHTML = `<section class="adm-sec">
     ${head('Agentes e skills', 'Lista do que está em .kiro no repositório. O interruptor só marca se o app deve considerar o item; nada é executado daqui.')}
     <div class="panel"><h2>Agentes (${k.agentes.length})</h2>${list(k.agentes, 'Agente')}</div>
@@ -376,7 +376,7 @@ async function renderAuditoria(view) {
   const { auditoria } = await call('/api/admin/audit');
   view.innerHTML = `<section class="adm-sec">
     ${head('Auditoria', 'As últimas 300 ações registradas.')}
-    <div class="panel">${auditoria.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${auditoria.map((a) => `<tr><td>${when(a.quando)}</td><td>${esc(a.ator)}</td><td>${esc(a.acao)}</td><td>${esc(a.detalhe ? JSON.stringify(a.detalhe) : '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma ação registrada.</p>'}</div>
+    <div class="panel">${auditoria.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${auditoria.map((a) => `<tr><td>${when(a.quando)}</td><td>${esc(a.ator)}</td><td>${esc(a.acao)}</td><td>${esc(a.detalhe ? JSON.stringify(a.detalhe) : '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma ação registrada.</p>'}</div>
   </section>`;
 }
 

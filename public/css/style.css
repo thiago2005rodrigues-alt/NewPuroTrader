@@ -1141,3 +1141,24 @@ body[data-view='relatorio'] .toolbar, body[data-view='relatorio'] .quickbar { di
 .bias-top { height: 20px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .bias-top #biasLabel { flex: none; }
 .bias-top #biasScore { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.risk summary { font-weight: 600; font-size: 13px; color: var(--ink-2); }
+.np-list:focus-visible, .chat-log:focus-visible { outline: 2px solid var(--cyan-400); outline-offset: 2px; }
+.tbl-wrap:focus-visible { outline: 2px solid var(--cyan-400); outline-offset: 2px; }
+/* reflow em 320 px (WCAG 1.4.10): nada pede rolagem lateral */
+@media (max-width: 600px) { main { padding-left: var(--s3); padding-right: var(--s3); } }
+@media (max-width: 380px) {
+  .bar { gap: 6px; padding: 0 8px; }
+  .bar-right { gap: 4px; }
+  .plat label { display: none; }
+  .plat select { max-width: 112px; }
+  .brand img { width: 26px; height: 26px; }
+  .power { padding: 0 10px; }
+}
+.sess-sum { min-width: 0; }
+.sess-sum > span { min-width: 0; overflow-wrap: anywhere; }
+.block-head { flex-wrap: wrap; }
+.block-head small { overflow-wrap: anywhere; }
+@media (max-width: 1180px) { .mgrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 360px) { .brand { display: none; } }
+.block { overflow-wrap: break-word; }
+.block-head > * { min-width: 0; }
