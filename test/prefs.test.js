@@ -51,7 +51,7 @@ test('salva e carrega do localStorage', () => {
 });
 
 test('rotas por hash', () => {
-  assert.deepEqual(VIEWS, ['painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'personalizar']);
+  assert.deepEqual(VIEWS, ['painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'personalizar']);
   assert.equal(parseRoute('#/noticias'), 'noticias');
   assert.equal(parseRoute('#mercado'), 'mercado');
   assert.equal(parseRoute('#/bot?x=1'), 'bot');

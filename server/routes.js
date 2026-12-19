@@ -12,6 +12,7 @@ import { handleAuthApi, requireUser, HttpError } from './auth.js';
 import { loadAdminConfig } from './adminconfig.js';
 import { getStore } from './store/index.js';
 import { handleEstudosApi } from './estudos/api.js';
+import { marketsNow } from './engine/mercados.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
 
@@ -93,6 +94,12 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   if (route === 'health') {
     const store = getStore();
     sendJSON(res, 200, { ok: true, versao: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'local', authAtivo: authEnabled(), armazenamento: store.tipo, hora: new Date().toISOString() });
+    return true;
+  }
+
+  // Situação de todos os ativos agora (público: só horários, sem cotação)
+  if (route === 'mercados') {
+    sendJSON(res, 200, marketsNow(), 60);
     return true;
   }
 

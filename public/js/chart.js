@@ -19,19 +19,56 @@ export class CandleChart {
       this.visible = Math.max(30, Math.min(500, Math.round(this.visible * (e.deltaY > 0 ? 1.1 : 0.9))));
       this.draw();
     }, { passive: false });
+    this.tool = null; // 'hline' | 'trend' | 'rect' | 'ruler'
+    this.drawings = []; // { tipo, p1: { t, preco }, p2?: { t, preco } }
+    this.alerts = []; // preços com alerta (linha âmbar tracejada)
+    this.draft = null;
+    this.onDrawingsChange = null;
+    this.onHover = null;
     let drag = null;
-    canvas.addEventListener('mousedown', (e) => (drag = { x: e.clientX, off: this.offset }));
-    window.addEventListener('mouseup', () => (drag = null));
-    canvas.addEventListener('mousemove', (e) => {
+    const pos = (e) => {
       const r = canvas.getBoundingClientRect();
-      this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    canvas.addEventListener('mousedown', (e) => {
+      if (this.tool) {
+        const pt = this.toData(pos(e));
+        if (!pt) return;
+        if (this.tool === 'hline') {
+          this.addDrawing({ tipo: 'hline', p1: pt });
+          return;
+        }
+        this.draft = { tipo: this.tool, p1: pt, p2: pt };
+        return;
+      }
+      drag = { x: e.clientX, off: this.offset };
+    });
+    window.addEventListener('mouseup', (e) => {
+      drag = null;
+      if (this.draft) {
+        const pt = this.toData(pos(e)) || this.draft.p2;
+        const d = { ...this.draft, p2: pt };
+        if (d.tipo === 'ruler') this.ruler = d; // régua fica na tela até o próximo clique ou Esc, não é salva
+        else if (d.p1.t !== d.p2.t || d.p1.preco !== d.p2.preco) this.addDrawing(d);
+        this.draft = null;
+        this.draw();
+      }
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      this.mouse = pos(e);
       if (drag) {
         const per = this.plotW / this.visible;
         this.offset = Math.max(0, Math.min(this.candles.length - 30, drag.off + Math.round((e.clientX - drag.x) / per)));
       }
+      if (this.draft) this.draft.p2 = this.toData(this.mouse) || this.draft.p2;
       this.draw();
+      this.onHover?.(this.candleAt(this.mouse.x));
     });
-    canvas.addEventListener('mouseleave', () => { this.mouse = null; this.draw(); });
+    canvas.addEventListener('mouseleave', () => {
+      this.mouse = null;
+      this.draw();
+      this.onHover?.(null);
+    });
     canvas.addEventListener('dblclick', () => { this.offset = 0; this.visible = 120; this.draw(); });
   }
 
@@ -44,6 +81,115 @@ export class CandleChart {
     this.W = width;
     this.H = height;
     this.draw();
+  }
+
+  setTool(tool) {
+    this.tool = tool;
+    this.draft = null;
+    if (tool !== 'ruler') this.ruler = null;
+    this.cv.style.cursor = tool ? 'crosshair' : '';
+    this.draw();
+  }
+  addDrawing(d) {
+    this.drawings = [...this.drawings, d].slice(-50);
+    this.onDrawingsChange?.(this.drawings);
+    this.draw();
+  }
+  setDrawings(list) {
+    this.drawings = Array.isArray(list) ? list : [];
+    this.draw();
+  }
+  clearDrawings() {
+    this.drawings = [];
+    this.ruler = null;
+    this.onDrawingsChange?.(this.drawings);
+    this.draw();
+  }
+  setAlerts(precos) {
+    this.alerts = precos || [];
+    this.draw();
+  }
+  tfSec() {
+    const c = this.candles;
+    return c.length > 1 ? c.at(-1).t - c.at(-2).t : 60;
+  }
+  // tela -> dado (tempo e preço)
+  toData({ x, y }) {
+    const g = this.geom;
+    if (!g || y > g.mainH || x > this.plotW) return null;
+    const i = g.start + Math.floor(x / g.per);
+    const c = this.candles;
+    const t = i < c.length ? c[Math.max(0, i)].t : c.at(-1).t + (i - c.length + 1) * this.tfSec();
+    const preco = g.hi - ((y - 8) / (g.mainH - 16)) * (g.hi - g.lo);
+    return { t, preco: Number(preco.toFixed(this.decimals)) };
+  }
+  // dado -> índice fracionário da vela
+  indexOf(t) {
+    const c = this.candles;
+    if (!c.length) return 0;
+    if (t >= c.at(-1).t) return c.length - 1 + (t - c.at(-1).t) / this.tfSec();
+    const i = c.findIndex((k) => k.t >= t);
+    return i < 0 ? 0 : i;
+  }
+  candleAt(x) {
+    const g = this.geom;
+    if (!g || x == null || x > this.plotW) return null;
+    const i = g.start + Math.floor(x / g.per);
+    const c = this.candles[i];
+    return c ? { ...c, prev: this.candles[i - 1]?.c ?? null } : null;
+  }
+
+  drawTools({ ctx, x, y }) {
+    const xi = (t) => x(this.indexOf(t));
+    const f = (n) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: this.decimals, maximumFractionDigits: this.decimals }).format(n);
+    ctx.lineWidth = 1.4;
+    for (const d of [...this.drawings, ...(this.draft && this.draft.tipo !== 'ruler' ? [this.draft] : [])]) {
+      ctx.strokeStyle = '#a6e6ee';
+      ctx.fillStyle = 'rgba(166,230,238,.08)';
+      if (d.tipo === 'hline') {
+        ctx.beginPath(); ctx.moveTo(0, y(d.p1.preco)); ctx.lineTo(this.plotW, y(d.p1.preco)); ctx.stroke();
+        ctx.fillStyle = '#a6e6ee';
+        ctx.fillText(f(d.p1.preco), 6, y(d.p1.preco) - 6);
+      } else if (d.tipo === 'trend') {
+        ctx.beginPath(); ctx.moveTo(xi(d.p1.t), y(d.p1.preco)); ctx.lineTo(xi(d.p2.t), y(d.p2.preco)); ctx.stroke();
+      } else if (d.tipo === 'rect') {
+        const x0 = Math.min(xi(d.p1.t), xi(d.p2.t));
+        const y0 = Math.min(y(d.p1.preco), y(d.p2.preco));
+        const w = Math.abs(xi(d.p2.t) - xi(d.p1.t));
+        const h = Math.abs(y(d.p2.preco) - y(d.p1.preco));
+        ctx.fillRect(x0, y0, w, h);
+        ctx.strokeRect(x0, y0, w, h);
+      }
+    }
+    // linhas de alerta
+    ctx.setLineDash([2, 4]);
+    ctx.strokeStyle = '#e2ad4f';
+    for (const a of this.alerts) {
+      ctx.beginPath(); ctx.moveTo(0, y(a)); ctx.lineTo(this.plotW, y(a)); ctx.stroke();
+      ctx.fillStyle = '#e2ad4f';
+      ctx.fillText(`alerta ${f(a)}`, 6, y(a) + 12);
+    }
+    ctx.setLineDash([]);
+    // régua
+    const r = this.draft?.tipo === 'ruler' ? this.draft : this.ruler;
+    if (r) {
+      const x1 = xi(r.p1.t);
+      const x2 = xi(r.p2.t);
+      const dp = r.p2.preco - r.p1.preco;
+      const pc = r.p1.preco ? (dp / r.p1.preco) * 100 : 0;
+      const velas = Math.round(this.indexOf(r.p2.t) - this.indexOf(r.p1.t));
+      ctx.fillStyle = dp >= 0 ? 'rgba(60,207,145,.14)' : 'rgba(240,114,122,.14)';
+      ctx.fillRect(Math.min(x1, x2), Math.min(y(r.p1.preco), y(r.p2.preco)), Math.abs(x2 - x1), Math.abs(y(r.p2.preco) - y(r.p1.preco)));
+      const txt = `${dp >= 0 ? '+' : '−'}${f(Math.abs(dp))} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(2).replace('.', ',')}%) · ${Math.abs(velas)} velas`;
+      const w = ctx.measureText(txt).width + 12;
+      const tx = Math.min(this.plotW - w - 4, Math.max(4, x2 + 8));
+      const ty = Math.max(14, y(r.p2.preco) - 10);
+      ctx.fillStyle = 'rgba(5,20,26,.9)';
+      ctx.fillRect(tx, ty - 10, w, 18);
+      ctx.fillStyle = dp >= 0 ? '#3ccf91' : '#f0727a';
+      ctx.fillText(txt, tx + 6, ty);
+    }
+    ctx.lineWidth = 1;
   }
 
   setProjections(list) {
@@ -171,6 +317,7 @@ export class CandleChart {
       }
     }
 
+    this.geom = { start, end, per, lo, hi, mainH };
     // projeções congeladas (operações) e o cenário favorecido atual (tracejado)
     this.drawProjections({ ctx, start, end, per, x, y, lo, hi });
 
@@ -214,6 +361,8 @@ export class CandleChart {
       for (const s of a.swings.highs) { const i = idxOf.get(s.t); if (i >= start && i < end) ctx.fillText('▼', x(i) - 4, y(s.price) - 8); }
       for (const s of a.swings.lows) { const i = idxOf.get(s.t); if (i >= start && i < end) ctx.fillText('▲', x(i) - 4, y(s.price) + 9); }
     }
+
+    this.drawTools({ ctx, x, y });
 
     // linha do último preço
     const lastC = this.candles.at(-1);

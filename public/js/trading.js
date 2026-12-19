@@ -558,4 +558,10 @@ export function bindScenarioButtons(container, analysis) {
   }));
 }
 
+// operações fechadas de todas as contas (para o diário)
+export function allTrades() {
+  if (!S.demo) return [];
+  return Object.values(S.demo.contas).flatMap((acc) => acc.historico.map((h) => ({ ...h, moeda: acc.moeda })));
+}
+
 export const _state = S;

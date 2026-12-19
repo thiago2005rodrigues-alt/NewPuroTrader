@@ -1,8 +1,9 @@
 import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
-import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, carouselItems } from './prefs.js';
+import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, parseDeepLink, carouselItems } from './prefs.js';
 import { api, playIntro, showAuth, maybeShowVideo } from './access.js';
-import { initTrading, onAnalysis, onTick, renderAll, bindScenarioButtons } from './trading.js';
+import { initTrading, onAnalysis, onTick, renderAll, bindScenarioButtons, allTrades } from './trading.js';
+import { initTools, onSymbolChange, checkAlerts, renderDiario, decorateAssets } from './tools.js';
 import { renderCarousel, setPaused, installImageFallback } from './carousel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +100,7 @@ async function init() {
   window.addEventListener('hashchange', () => route(true));
   route(false);
   setPower(state.power, { initial: true });
+  state.booted = true;
   document.fonts?.ready.then(() => chart.draw());
 }
 
@@ -116,6 +118,8 @@ function applyPlatformUi() {
   const p = plat();
   const saved = store.getItem(`npt-symbol-${p.id}`);
   state.symbol = p.ativos.some((a) => a.symbol === saved) ? saved : p.ativos[0].symbol;
+  const tfSalvo = store.getItem(`npt-tf-${p.id}`);
+  if (tfSalvo && state.cfg.timeframes.includes(tfSalvo)) state.tf = tfSalvo;
   $('platformSel').value = p.id;
   $('assets').innerHTML = p.ativos
     .map((a) => `<button type="button" data-sym="${esc(a.symbol)}" aria-pressed="false"><b translate="no">${esc(a.symbol)}</b><span>${esc(a.curto)}</span></button>`)
@@ -125,6 +129,7 @@ function applyPlatformUi() {
   $('riskOut').textContent = '';
   document.querySelectorAll('[data-conta="saldo"]').forEach((el) => (el.textContent = `${curSymbol(p.moeda)} —`));
   renderClock(state.snap?.status?.mercado);
+  decorateAssets();
 }
 
 // =====================================================================
@@ -169,6 +174,24 @@ function stopLive() {
 // =====================================================================
 function route(moveFocus) {
   const view = parseRoute(location.hash);
+  // deep link: #/mercado?p=b3&s=WDO&tf=M5
+  const dl = parseDeepLink(location.hash);
+  let mudou = false;
+  if (dl.p && dl.p !== state.platform && state.cfg.plataformas.some((p) => p.id === dl.p)) {
+    state.platform = dl.p;
+    store.setItem('npt-platform', dl.p);
+    applyPlatformUi();
+    mudou = true;
+  }
+  if (dl.s && dl.s !== state.symbol && plat().ativos.some((a) => a.symbol === dl.s)) {
+    state.symbol = dl.s;
+    mudou = true;
+  }
+  if (dl.tf && dl.tf !== state.tf) {
+    state.tf = dl.tf;
+    mudou = true;
+  }
+  if (mudou && state.booted && state.power) switchTo(state.symbol, state.tf);
   state.view = view;
   document.body.dataset.view = view;
   document.querySelectorAll('.view').forEach((v) => (v.hidden = !state.power || v.dataset.view !== view));
@@ -176,6 +199,7 @@ function route(moveFocus) {
   placeBlocks();
   closeDrawer();
   if (view === 'personalizar') renderPersonalize();
+  if (view === 'diario') renderDiario(allTrades());
   renderAll();
   if (moveFocus) $('main').focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
@@ -378,6 +402,7 @@ function switchTo(symbol, tf) {
   state.tf = tf;
   store.setItem(`npt-symbol-${state.platform}`, symbol);
   store.setItem('npt-tf', tf);
+  store.setItem(`npt-tf-${state.platform}`, tf);
   document.querySelectorAll('#assets [data-sym]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sym === symbol)));
   document.querySelectorAll('#tfs [data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
   const a = asset(symbol);
@@ -393,6 +418,7 @@ function switchTo(symbol, tf) {
   state.lastPrice = null;
   state.seen = new Set();
   setFeed('wait', 'Conectando…');
+  onSymbolChange();
   loadNews();
   clearInterval(state.newsTimer);
   state.newsTimer = setInterval(loadNews, (state.pub?.motores?.noticias?.params?.atualizarMin || 3) * 60 * 1000);
@@ -418,6 +444,7 @@ function switchTo(symbol, tf) {
     chart.setData(cs);
     renderPrice();
     onTick(candle);
+    checkAlerts(candle.c);
   });
   es.addEventListener('analysis', (e) => {
     if (!state.snap) return;
@@ -449,6 +476,7 @@ async function poll(symbol, tf, gen = state.pollGen) {
     renderStatus(s.status, s.pollMs);
     onAnalysis();
     onTick(s.candles.at(-1));
+    checkAlerts(s.candles.at(-1)?.c);
     const first = state.seen.size === 0;
     for (const m of s.narration) {
       if (state.seen.has(m.id)) continue;
@@ -848,6 +876,20 @@ async function start(me) {
     };
   }
   await init();
+  const ctxBase = {
+    state,
+    chart,
+    api,
+    addMsg,
+    usuario: me.usuario?.nome || (me.admin ? 'admin' : 'local'),
+    fmtPrice: (sym, v) => {
+      const a = state.cfg.plataformas.flatMap((p) => p.ativos).find((x) => x.symbol === sym);
+      const d = a?.decimals ?? 2;
+      return v == null ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    },
+  };
+  initTools(ctxBase);
+  onSymbolChange();
   initTrading({
     state,
     chart,
@@ -877,3 +919,7 @@ function handleUnauthorized(status) {
 }
 
 boot();
+// PWA: o service worker guarda só o casco do site (nunca cotações nem notícias)
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
+  navigator.serviceWorker?.register('/sw.js').catch(() => {});
+}

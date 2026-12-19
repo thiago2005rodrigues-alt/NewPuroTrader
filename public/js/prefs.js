@@ -111,7 +111,7 @@ export function saveLayout(storage, layout) {
 }
 
 // ---------- Telas e rotas por hash ----------
-export const VIEWS = ['painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'personalizar'];
+export const VIEWS = ['painel', 'mercado', 'noticias', 'projecoes', 'conta', 'bot', 'cerebro', 'diario', 'personalizar'];
 export function parseRoute(hash) {
   const id = String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0];
   return VIEWS.includes(id) ? id : 'painel';
@@ -139,4 +139,67 @@ export function carouselItems(horizontes, keys, { exclude = new Set(), sort = 'r
     }
   }
   return out.sort(sort === 'recentes' ? (a, b) => b.t - a.t : (a, b) => b.impacto - a.impacto || b.t - a.t);
+}
+
+// ---------- deep link: #/mercado?p=b3&s=WDO&tf=M5 ----------
+const TFS = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
+export function parseDeepLink(hash) {
+  const view = parseRoute(hash);
+  const q = String(hash || '').split('?')[1] || '';
+  const sp = new URLSearchParams(q);
+  const p = sp.get('p');
+  const sym = sp.get('s');
+  const tf = sp.get('tf');
+  return {
+    view,
+    p: p && /^[a-z0-9]{2,12}$/.test(p) ? p : null,
+    s: sym && /^[A-Z0-9/^=._-]{2,12}$/i.test(sym) ? sym.toUpperCase() : null,
+    tf: tf && TFS.includes(tf.toUpperCase()) ? tf.toUpperCase() : null,
+  };
+}
+export function deepLink({ view = 'mercado', p, s, tf }) {
+  const sp = new URLSearchParams();
+  if (p) sp.set('p', p);
+  if (s) sp.set('s', s);
+  if (tf) sp.set('tf', tf);
+  return `#/${view}${sp.toString() ? `?${sp}` : ''}`;
+}
+
+// ---------- favoritos (barra Operar agora, atalhos 1 a 9) ----------
+export const FAVORITOS_PADRAO = [
+  { p: 'mt5', s: 'XAU/USD', tf: 'M5' },
+  { p: 'cripto', s: 'BTC/USD', tf: 'M15' },
+  { p: 'b3', s: 'WIN', tf: 'M5' },
+  { p: 'mt5', s: 'EUR/USD', tf: 'M15' },
+];
+export function normalizeFavs(raw, plataformas) {
+  if (!Array.isArray(raw)) return FAVORITOS_PADRAO.filter((f) => valido(f, plataformas));
+  const out = [];
+  for (const f of raw) {
+    if (!f || !valido(f, plataformas)) continue;
+    if (out.some((x) => x.p === f.p && x.s === f.s && x.tf === f.tf)) continue;
+    out.push({ p: f.p, s: f.s, tf: f.tf });
+    if (out.length === 9) break;
+  }
+  return out;
+}
+function valido(f, plataformas) {
+  if (!TFS.includes(f.tf)) return false;
+  if (!plataformas) return true;
+  const p = plataformas.find((x) => x.id === f.p);
+  return Boolean(p && p.ativos.some((a) => a.symbol === f.s));
+}
+export function toggleFav(favs, fav) {
+  const i = favs.findIndex((x) => x.p === fav.p && x.s === fav.s && x.tf === fav.tf);
+  if (i >= 0) return favs.filter((_, j) => j !== i);
+  return [...favs, fav].slice(-9);
+}
+
+// "em 1 h 25 min", "em 3 dias"
+export function humanMinutes(m) {
+  if (m == null) return 'sem horário (24 h)';
+  if (m < 60) return `${m} min`;
+  if (m < 24 * 60) return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  const d = Math.floor(m / 1440);
+  return `${d} dia${d > 1 ? 's' : ''}`;
 }
