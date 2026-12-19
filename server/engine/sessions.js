@@ -44,8 +44,9 @@ export const B3_HOLIDAYS = {
 };
 
 // Data no fuso de São Paulo (YYYY-MM-DD)
+const SP_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
 export function spDate(date = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  return SP_DATE.format(date);
 }
 export function b3Holiday(date = new Date()) {
   return B3_HOLIDAYS[spDate(date)] || null;
@@ -54,14 +55,14 @@ export function b3Holiday(date = new Date()) {
 // Pregão à vista da Nasdaq/NYSE
 const NYSE = { tz: 'America/New_York', abre: 9 * 60 + 30, fecha: 16 * 60 };
 
+// Um formatador por fuso, reaproveitado: criar Intl.DateTimeFormat é caro e /api/mercados chama isto milhares de vezes
+const FMT = new Map();
 function localParts(date, tz) {
-  const f = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hour12: false,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  let f = FMT.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    FMT.set(tz, f);
+  }
   const parts = Object.fromEntries(f.formatToParts(date).map((p) => [p.type, p.value]));
   const hour = Number(parts.hour) % 24;
   return { weekday: parts.weekday, minutes: hour * 60 + Number(parts.minute) };

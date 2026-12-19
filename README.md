@@ -153,6 +153,17 @@ npm run demo              # força dados simulados, para testar sem chaves
 npm test                  # 198 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
+## Desempenho (Core Web Vitals)
+Medido no Chromium da sandbox com 300 ms de latência em cada `/api` e a CPU 4 vezes mais lenta. O teste de navegador do CI confere os limites (LCP < 2,5 s, CLS < 0,1, INP < 200 ms) na Mesa, em 1440 e 390 px, e no Painel.
+
+| Tela | LCP | CLS | INP |
+|---|---|---|---|
+| Mesa 1440 | 1,34 s | 0,038 | 56 ms |
+| Mesa 390 | 1,27 s | 0,070 | 48 ms |
+| Painel 1440 | 0,61 s | 0,012 | 48 ms |
+| Notícias 1440 | 1,05 s | 0,014 | 40 ms |
+| Diário 1440 | 0,71 s | 0,007 | 24 ms |
+
 ## Testes de navegador (CI)
 `.github/workflows/ci.yml` roda em cada push e PR. Primeiro `npm test`; depois instala o Playwright só no CI (fora do `package.json`) e roda `npm run test:e2e`. Os testes cobrem:
 - a Mesa;

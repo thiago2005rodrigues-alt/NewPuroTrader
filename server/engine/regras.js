@@ -43,10 +43,13 @@ export function contexto(analysis, { candles = [], assetClass = 'fx', date = new
 
 // minutos desde a abertura de uma sessão (horário local da praça)
 const OPEN = { asia: ['Asia/Tokyo', 540], londres: ['Europe/London', 480], novayork: ['America/New_York', 480], b3futuros: ['America/Sao_Paulo', 540], b3acoes: ['America/Sao_Paulo', 600] };
+const FMT_HM = new Map();
 function minutesSinceOpen(id, date) {
   const [tz, abre] = OPEN[id] || [];
   if (!tz) return 9999;
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(date).map((x) => [x.type, x.value]));
+  let f = FMT_HM.get(tz);
+  if (!f) FMT_HM.set(tz, (f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })));
+  const p = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, x.value]));
   return +p.hour * 60 + +p.minute - abre;
 }
 

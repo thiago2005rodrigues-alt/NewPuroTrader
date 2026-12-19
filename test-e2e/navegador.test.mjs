@@ -208,3 +208,34 @@ test('replay: um dia passado vela a vela, conta de replay separada e volta ao ao
   assert.deepEqual(p.erros, []);
   await p.context().close();
 });
+
+test('desempenho: LCP < 2,5 s, CLS < 0,1 e INP < 200 ms na Mesa e no Painel (CPU 4x mais lenta)', async () => {
+  for (const [hash, w, h] of [['#/mesa', 1440, 900], ['#/mesa', 390, 844], ['#/painel', 1440, 900]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, bypassCSP: true });
+    const p = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await p.addInitScript(() => {
+      sessionStorage.setItem('npt-intro', '1');
+      window.__v = { lcp: 0, cls: 0, inp: 0 };
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__v.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__v.cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (e.interactionId) window.__v.inp = Math.max(window.__v.inp, e.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
+    });
+    await p.goto(`http://localhost:${ABERTO}/${hash}`);
+    await pronto(p);
+    await p.waitForTimeout(2500);
+    if (hash === '#/mesa') {
+      for (const sel of ['#tab-historico', '#tab-ordens', '[data-blado="venda"]', '[data-blado="compra"]', '#drawerToggle']) await p.click(sel).catch(() => {});
+    } else {
+      for (const sel of ['#tfs [data-tf="H1"]', '#clockToggle', '.bias-top .info-btn']) await p.click(sel).catch(() => {});
+    }
+    await p.waitForTimeout(800);
+    const v = await p.evaluate(() => window.__v);
+    assert.ok(v.lcp > 0 && v.lcp < 2500, `${hash} ${w}: LCP ${Math.round(v.lcp)} ms`);
+    assert.ok(v.cls < 0.1, `${hash} ${w}: CLS ${v.cls.toFixed(3)}`);
+    assert.ok(v.inp < 200, `${hash} ${w}: INP ${Math.round(v.inp)} ms`);
+    await ctx.close();
+  }
+});
