@@ -561,12 +561,15 @@ function renderAnalysis(a) {
   $('biasWhy').title = fatores.map((f) => `${f.peso > 0 ? '+' : ''}${f.peso} ${f.texto}`).join('\n');
   $('scenarios').innerHTML = a.cenarios.map((c, i) => `
     <article class="scn${c.favorecido ? ' fav' : ''}" data-lado="${c.lado}">
-      <div class="t"><span>${esc(c.titulo)}</span><span class="tag">${c.favorecido ? 'Favorecido · ' : ''}${LADO[c.lado]}</span></div>
+      <div class="t"><span>${esc(c.titulo)}</span><span class="tag">${c.bloqueado ? 'Bloqueado · ' : c.favorecido ? 'Favorecido · ' : ''}${LADO[c.lado]}</span></div>
       <p>${esc(c.gatilho)}</p>
+      ${c.bloqueado ? `<p class="blocked">${esc(c.bloqueado.texto)}</p>` : ''}
       ${c.entrada ? `<div class="lv"><span>Entrada<b>${fmt(c.entrada)}</b></span><span>Stop<b>${fmt(c.stop)}</b></span><span>Alvo<b>${fmt(c.alvo)}</b></span><span>Risco:retorno<b>1:${String(c.rr).replace('.', ',')}</b></span></div>
       <p>${esc(c.invalidacao)}</p>
       <button type="button" class="link-btn" data-use="${i}">Levar para a calculadora</button>` : ''}
     </article>`).join('');
+  renderRuleNotes(a);
+  reportRuleTriggers(a);
   $('scenarios').querySelectorAll('[data-use]').forEach((b) => (b.onclick = () => {
     const c = a.cenarios[+b.dataset.use];
     const f = $('riskForm');
@@ -574,6 +577,25 @@ function renderAnalysis(a) {
     f.closest('details').open = true;
     if (!f.closest('#blockStore')) f.saldo.focus();
   }));
+}
+
+// Regras de estudo: as ativas já estão nos fatores; as em teste aparecem aqui, fora da pontuação.
+function renderRuleNotes(a) {
+  const obs = a.regras?.observacoes || [];
+  const ativas = (a.confluencia.fatores || []).filter((f) => f.regra);
+  const el = $('ruleNotes');
+  el.hidden = !obs.length && !ativas.length;
+  el.innerHTML = `${ativas.length ? `<h3>Regras de estudo aplicadas</h3><ul>${ativas.map((f) => `<li><b class="${f.peso > 0 ? 'up' : 'down'}">${f.peso > 0 ? '+' : '−'}${Math.abs(f.peso)}</b> ${esc(f.texto)}</li>`).join('')}</ul>` : ''}
+    ${obs.length ? `<h3>Observações de estudo em teste <small class="muted">(não entram na pontuação)</small></h3><ul>${obs.map((o) => `<li>${esc(o.texto)} <small class="muted">${esc(o.fonte)}</small></li>`).join('')}</ul>` : ''}`;
+}
+// Avisa o servidor quais regras dispararam na vela fechada (uma vez por vela). Serve para a estatística do admin.
+function reportRuleTriggers(a) {
+  const ids = (a.regras?.disparadas || []).map((r) => r.id);
+  const t = state.snap?.candles?.at(-2)?.t;
+  const key = `${state.symbol}|${state.tf}|${t}`;
+  if (!ids.length || !t || state.lastTrigger === key) return;
+  state.lastTrigger = key;
+  api('/api/estudos/eventos', { method: 'POST', body: { eventos: [{ tipo: 'disparo', regras: ids, simbolo: state.symbol, tf: state.tf, t }] } }).catch(() => {});
 }
 
 function addMsg(texto, who = 'ia', t = Date.now(), speak = true) {

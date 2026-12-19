@@ -55,10 +55,10 @@ export async function requireUser(req) {
   throw new HttpError(401, 'Entre com sua conta para ver o mercado.');
 }
 
-function requireAdminRead(req) {
+export function requireAdminRead(req) {
   if (authEnabled() && !isAdmin(req)) throw new HttpError(401, 'Entre como administrador.');
 }
-function requireAdminWrite(req) {
+export function requireAdminWrite(req) {
   if (!authEnabled()) throw new HttpError(403, 'Modo aberto: configure SESSION_SECRET e ADMIN_PASSWORD na Vercel para liberar as alterações do admin.');
   if (!isAdmin(req)) throw new HttpError(401, 'Entre como administrador.');
 }

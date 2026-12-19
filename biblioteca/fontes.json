@@ -1,0 +1,18 @@
+{
+  "versao": 1,
+  "fontes": [
+    {
+      "id": "exemplo-newpurotrader",
+      "tipo": "artigo",
+      "autor": "newpurotrader (exemplo)",
+      "titulo": "Regras de exemplo do sistema",
+      "pais": "BR",
+      "idioma": "pt-BR",
+      "url": "",
+      "data_estudo": "2026-12-19",
+      "status": "estudada",
+      "notas": "Regras ilustrativas escritas pela equipe para mostrar o formato. Não vêm de estudo real e começam em teste: não mudam a pontuação.",
+      "exemplo": true
+    }
+  ]
+}

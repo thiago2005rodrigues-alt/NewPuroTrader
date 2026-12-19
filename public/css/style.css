@@ -255,6 +255,10 @@ body[data-view='conta'] .toolbar, body[data-view='bot'] .toolbar, body[data-view
 .link-btn { margin-top: 8px; padding: 0; min-height: 24px; background: none; border: 0; color: var(--cyan-400); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .link-btn:hover { color: var(--cyan-200); text-decoration: underline; }
 #biasWhy { margin-top: 10px; }
+.blocked { color: var(--warn) !important; font-size: 12.5px; }
+.rule-notes { margin-top: 12px; font-size: 12.5px; }
+.rule-notes h3 { margin: 10px 0 4px; }
+.rule-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-2); }
 
 /* chat */
 .chat-log { height: 260px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }

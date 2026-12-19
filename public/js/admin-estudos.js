@@ -1,0 +1,146 @@
+// /admin#/estudos: fontes estudadas, regras e o resultado real de cada regra (inclusive os negativos).
+const PCT = (x) => (x == null ? '—' : `${(x * 100).toFixed(0)}%`);
+
+export async function renderEstudos(view, ui) {
+  const { call, toast, esc, head, dis } = ui;
+  const d = await call('/api/admin/estudos');
+  const state = renderEstudos.state || (renderEstudos.state = { tipo: '', pais: '', status: '', q: '', rstatus: '' });
+  const min = d.config.amostraMinima;
+
+  // totais
+  const by = (arr, k) => arr.reduce((m, x) => ((m[x[k]] = (m[x[k]] || 0) + 1), m), {});
+  const porTipo = by(d.fontes, 'tipo');
+  const porPais = by(d.fontes, 'pais');
+  const porStatus = by(d.regras, 'status');
+  const bars = (obj) => {
+    const max = Math.max(1, ...Object.values(obj));
+    return `<div class="bars">${Object.entries(obj).map(([k, v]) => `<div class="bar-row"><span>${esc(k)}</span><i style="width:${(v / max) * 100}%"></i><b class="num">${v}</b></div>`).join('') || '<p class="muted">—</p>'}</div>`;
+  };
+  // linha do tempo (fontes por mês de estudo)
+  const meses = by(d.fontes.map((f) => ({ m: String(f.data_estudo).slice(0, 7) })), 'm');
+  const timeline = Object.keys(meses).sort().map((m) => `<li><b>${esc(m)}</b> · ${meses[m]} fonte${meses[m] === 1 ? '' : 's'}</li>`).join('');
+
+  const fontes = d.fontes.filter((f) => (!state.tipo || f.tipo === state.tipo) && (!state.pais || f.pais === state.pais) && (!state.status || f.status === state.status) && (!state.q || `${f.autor} ${f.titulo}`.toLowerCase().includes(state.q.toLowerCase())));
+  const regras = d.regras.filter((r) => !state.rstatus || r.status === state.rstatus);
+  const opt = (vals, cur) => `<option value="">Todos</option>${vals.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
+  const fonteNome = (id) => d.fontes.find((f) => f.id === id)?.autor || id;
+
+  view.innerHTML = `<section class="adm-sec">
+    ${head('Estudos', 'Fontes estudadas (vídeos, livros, artigos e traders) e as regras tiradas delas. Os números abaixo são os resultados reais da conta demo e dos cenários rastreados, inclusive os negativos. Nada aqui é promessa de lucro.')}
+    ${d.origem === 'repositorio' ? '<p class="warn-box">Usando a biblioteca do repositório (biblioteca/*.json). A primeira importação passa a guardar a biblioteca no armazenamento.</p>' : ''}
+    <dl class="cards">
+      <div class="kpi"><dt>Fontes</dt><dd>${d.fontes.length}</dd></div>
+      <div class="kpi"><dt>Regras ativas</dt><dd>${porStatus.ativa || 0}</dd></div>
+      <div class="kpi"><dt>Em teste</dt><dd>${porStatus['em teste'] || 0}</dd></div>
+      <div class="kpi"><dt>Descartadas</dt><dd>${porStatus.descartada || 0}</dd></div>
+    </dl>
+    <div class="grid2">
+      <div class="panel"><h2>Fontes por tipo</h2>${bars(porTipo)}</div>
+      <div class="panel"><h2>Fontes por país</h2>${bars(porPais)}</div>
+      <div class="panel"><h2>Linha do tempo</h2><ul class="ph-list">${timeline || '<li>Nenhuma fonte.</li>'}</ul></div>
+    </div>
+
+    <div class="panel"><h2>Fontes (${fontes.length})</h2>
+      <div class="row" style="margin-bottom:10px">
+        <label class="field">Tipo<select id="fTipo">${opt(d.esquema.tipos, state.tipo)}</select></label>
+        <label class="field">País<select id="fPais">${opt(d.esquema.paises, state.pais)}</select></label>
+        <label class="field">Situação<select id="fStatus">${opt(['estudando', 'estudada', 'descartada'], state.status)}</select></label>
+        <label class="field">Buscar<input id="fQ" class="search" type="search" value="${esc(state.q)}" placeholder="Autor ou título…" /></label>
+      </div>
+      ${fontes.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Autor</th><th>Título</th><th>Tipo</th><th>País</th><th>Idioma</th><th>Estudo</th><th>Situação</th></tr></thead><tbody>${fontes.map((f) => `<tr><td>${esc(f.autor)}${f.exemplo ? ' <span class="pill">exemplo</span>' : ''}</td><td>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>` : esc(f.titulo)}</td><td>${esc(f.tipo)}</td><td>${esc(f.pais)}</td><td>${esc(f.idioma)}</td><td>${esc(f.data_estudo)}</td><td>${esc(f.status)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma fonte com esses filtros.</p>'}
+    </div>
+
+    <div class="panel"><h2>Regras (${regras.length})</h2>
+      <div class="row" style="margin-bottom:10px">
+        <label class="field">Situação<select id="rStatus">${opt(['ativa', 'em teste', 'descartada'], state.rstatus)}</select></label>
+        <form id="minForm" class="row"><label class="field">Amostra mínima para promover<input name="min" type="number" min="5" max="1000" value="${min}" style="width:110px" /></label><button class="mini" ${dis()}>Salvar</button></form>
+      </div>
+      ${regras.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Regra</th><th>Categoria</th><th>Efeito</th><th class="num">Disparos</th><th class="num">Acertos</th><th class="num">Erros</th><th class="num">Taxa</th><th>Evolução</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${regras.map((r) => rowRegra(r)).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma regra com esse filtro.</p>'}
+      <p class="muted small" style="margin-top:8px">Taxa = acertos ÷ (acertos + erros) dos cenários em que a regra disparou. Com menos de ${min} resultados a amostra é pequena e a taxa pode enganar. Promover para ativa exige a amostra mínima e é sempre decisão do admin.</p>
+    </div>
+
+    <form id="impForm" class="panel adm-sec">
+      <h2>Importar fontes e regras</h2>
+      <p class="muted">Cole o JSON gerado a partir dos estudos (esquema versão ${d.esquema.versao}). Regras importadas entram sempre em teste. Mesmo id substitui o existente.</p>
+      <label class="field">JSON<textarea name="json" spellcheck="false" placeholder='{"versao":1,"fontes":[…],"regras":[…]}'></textarea></label>
+      <details><summary class="small">Campos que a condição pode usar</summary><p class="small muted" style="margin-top:6px">${Object.entries(d.esquema.campos).map(([k, v]) => `<code>${esc(k)}</code> (${esc(v.tipo)}${v.valores ? `: ${esc(v.valores.join(', '))}` : ''})`).join(' · ')}. Operadores: ${d.esquema.operadores.join(', ')}.</p></details>
+      <div class="row"><button type="button" id="impValidar" class="mini">Validar e pré-visualizar</button><button type="submit" id="impSalvar" class="mini ok" disabled ${dis()}>Salvar importação</button></div>
+      <div id="impPrev" role="status"></div>
+    </form>
+  </section>`;
+
+  function rowRegra(r) {
+    const s = r.stats;
+    const pequena = s.amostra < min;
+    const ef = r.efeito.tipo === 'confluencia' ? `${r.efeito.direcao === 'alta' ? '+' : '−'}${r.peso} para ${r.efeito.direcao}` : `filtra ${r.efeito.bloqueia}`;
+    return `<tr data-id="${esc(r.id)}"><td><b>${esc(r.descricao)}</b><br><small class="muted">${esc(r.id)} · ${esc(fonteNome(r.fonte_id))}${r.minuto ? ` · min ${esc(r.minuto)}` : ''}${r.pagina ? ` · p. ${r.pagina}` : ''}</small>${r.exemplo ? ' <span class="pill">exemplo</span>' : ''}</td>
+      <td>${esc(r.categoria)}</td><td>${esc(ef)}</td><td class="num">${s.disparos}</td><td class="num">${s.acertos}</td><td class="num">${s.erros}</td>
+      <td class="num">${PCT(s.taxa)}${pequena ? `<br><small class="muted" title="Menos de ${min} resultados">amostra ${s.amostra}</small>` : ''}</td>
+      <td>${sparkline(s.porDia)}</td>
+      <td><span class="pill ${r.status === 'ativa' ? 'ok' : r.status === 'descartada' ? 'erro' : 'pendente'}">${esc(r.status)}</span></td>
+      <td><div class="acts">${r.status !== 'ativa' ? `<button class="mini ok" data-st="ativa" ${pequena || ui.readOnly() ? 'disabled' : ''} title="${pequena ? `Precisa de ${min} resultados (tem ${s.amostra})` : 'Promover para ativa'}">Promover</button>` : `<button class="mini" data-st="em teste" ${dis()}>Voltar para teste</button>`}${r.status !== 'descartada' ? `<button class="mini danger" data-st="descartada" ${dis()}>Descartar</button>` : `<button class="mini" data-st="em teste" ${dis()}>Reabrir</button>`}</div></td></tr>`;
+  }
+
+  // filtros
+  const rerender = () => renderEstudos(view, ui);
+  for (const [id, k] of [['fTipo', 'tipo'], ['fPais', 'pais'], ['fStatus', 'status'], ['rStatus', 'rstatus']]) view.querySelector(`#${id}`).onchange = (e) => ((state[k] = e.target.value), rerender());
+  let t;
+  view.querySelector('#fQ').oninput = (e) => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      state.q = e.target.value;
+      rerender().then(() => view.querySelector('#fQ')?.focus());
+    }, 300);
+  };
+  view.querySelector('#minForm').onsubmit = async (e) => {
+    e.preventDefault();
+    await call('/api/admin/estudos/config', { method: 'POST', body: { amostraMinima: +e.target.min.value } });
+    toast('Amostra mínima salva.');
+    rerender();
+  };
+  view.querySelectorAll('[data-st]').forEach((b) => (b.onclick = async () => {
+    const id = b.closest('tr').dataset.id;
+    if (b.dataset.st === 'ativa' && !confirm('Promover esta regra para ativa? Ela passa a mudar a pontuação dos cenários para todos.')) return;
+    await call(`/api/admin/estudos/regra/${id}/status`, { method: 'POST', body: { status: b.dataset.st } });
+    toast('Situação da regra alterada.');
+    rerender();
+  }));
+
+  // importador
+  const f = view.querySelector('#impForm');
+  const prev = view.querySelector('#impPrev');
+  f.json.oninput = () => (view.querySelector('#impSalvar').disabled = true);
+  view.querySelector('#impValidar').onclick = async () => {
+    const r = await call('/api/admin/estudos/validar', { method: 'POST', body: { pacote: f.json.value } });
+    const lista = (t, xs) => (xs.length ? `<p><b>${t}:</b> ${xs.map(esc).join(', ')}</p>` : '');
+    prev.innerHTML = `<div class="${r.ok ? 'panel' : 'warn-box'}" style="margin-top:8px">
+      <p><b>${r.ok ? 'Tudo certo.' : `${r.erros.length} problema(s) encontrado(s).`}</b> Depois de salvar: ${r.totais.fontes} fontes e ${r.totais.regras} regras.</p>
+      ${lista('Fontes novas', r.previa.fontes.novas)}${lista('Fontes atualizadas', r.previa.fontes.atualizadas)}${lista('Regras novas', r.previa.regras.novas)}${lista('Regras atualizadas', r.previa.regras.atualizadas)}
+      ${r.erros.length ? `<ul class="ph-list">${r.erros.slice(0, 30).map((e) => `<li><b>${esc(e.item)}:</b> ${e.erros.map(esc).join('; ')}</li>`).join('')}</ul>` : ''}
+    </div>`;
+    view.querySelector('#impSalvar').disabled = !r.ok || ui.readOnly();
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await call('/api/admin/estudos/importar', { method: 'POST', body: { pacote: f.json.value } });
+    toast('Importação salva. As regras novas entram em teste.');
+    rerender();
+  };
+}
+
+// taxa de acerto acumulada por dia (SVG simples, sem biblioteca)
+function sparkline(porDia = {}) {
+  const dias = Object.keys(porDia).sort();
+  if (dias.length < 2) return '<small class="muted">sem dados</small>';
+  let a = 0;
+  let n = 0;
+  const pts = dias.map((d) => {
+    a += porDia[d].acertos;
+    n += porDia[d].acertos + porDia[d].erros;
+    return n ? a / n : 0;
+  });
+  const w = 90;
+  const h = 26;
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * w).toFixed(1)},${(h - p * h).toFixed(1)}`).join('');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Taxa acumulada de ${(pts[0] * 100).toFixed(0)}% para ${(pts.at(-1) * 100).toFixed(0)}%"><line x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}" stroke="#24505b" stroke-dasharray="2 3"/><path d="${path}" fill="none" stroke="#38bfd1" stroke-width="1.6"/></svg>`;
+}

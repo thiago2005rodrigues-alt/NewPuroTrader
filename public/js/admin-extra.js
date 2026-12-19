@@ -1,2 +1,4 @@
-// Seções extras do admin: [id, nome, render(view, ui)]. A Fase 2 acrescenta Estudos aqui.
-export const extraAdminSections = [];
+// Seções extras do admin: [id, nome, render(view, ui)].
+import { renderEstudos } from './admin-estudos.js';
+
+export const extraAdminSections = [['estudos', 'Estudos', renderEstudos]];
