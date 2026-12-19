@@ -61,11 +61,23 @@ export async function initTrading(ctx) {
   S.brain = loadLocal('cerebro') || createBrain();
   S.bot = loadLocal('bot') || { cfg: { ...BOT_PADRAO }, log: [], atualizado: 0 };
   S.metas = loadLocal('metas') || { ...METAS_PADRAO, atualizado: 0 };
-  [S.demo, S.brain, S.bot, S.metas] = await Promise.all([syncFromServer('demo', S.demo), syncFromServer('cerebro', S.brain), syncFromServer('bot', S.bot), syncFromServer('metas', S.metas)]);
-  S.metas = { ...normalizarMetas(S.metas || {}), atualizado: S.metas?.atualizado || 0 };
-  if (!S.demo.contas) S.demo.contas = {};
-  if (!S.brain.registros) S.brain = createBrain();
-  catchUp(); // velas perdidas com a aba fechada
+  const ajustar = () => {
+    S.metas = { ...normalizarMetas(S.metas || {}), atualizado: S.metas?.atualizado || 0 };
+    if (!S.demo.contas) S.demo.contas = {};
+    if (!S.brain.registros) S.brain = createBrain();
+  };
+  ajustar();
+  // a cópia local já serve para desenhar; a do servidor (se for mais nova) chega em segundo plano
+  Promise.all([syncFromServer('demo', S.demo), syncFromServer('cerebro', S.brain), syncFromServer('bot', S.bot), syncFromServer('metas', S.metas)]).then(([d, b, bt, m]) => {
+    const mudou = d !== S.demo || b !== S.brain || bt !== S.bot || m !== S.metas;
+    [S.demo, S.brain, S.bot, S.metas] = [d, b, bt, m];
+    ajustar();
+    if (mudou) {
+      updateChart();
+      renderAll();
+    }
+    catchUp(); // velas perdidas com a aba fechada
+  });
   setInterval(backgroundCheck, 60e3);
   renderAll();
 }

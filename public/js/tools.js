@@ -315,7 +315,7 @@ export function onSymbolChange() {
   decorateAssets();
   clearInterval(T.mtfTimer);
   $('mtfChip').textContent = '';
-  setTimeout(loadMtf, 1500);
+  setTimeout(loadMtf, 300);
   T.mtfTimer = setInterval(loadMtf, 120e3);
 }
 

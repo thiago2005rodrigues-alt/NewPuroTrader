@@ -562,7 +562,7 @@ function switchTo(symbol, tf, { jumpT = null } = {}) {
   document.querySelectorAll('#assets [data-sym]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sym === symbol)));
   document.querySelectorAll('#tfs [data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
   const a = asset(symbol);
-  $('symName').innerHTML = `<span translate="no" style="font-size:15px;color:var(--ink)">${esc(symbol)}</span><span>${esc(a.curto)} · ${tf}</span>`;
+  $('symName').innerHTML = `<span translate="no" class="sym">${esc(symbol)}</span><span>${esc(a.curto)} · ${tf}</span>`;
   $('refNote').hidden = !a.referencia;
   $('refNote').textContent = a.referencia || '';
   $('ajusteNote').hidden = true;
@@ -965,16 +965,15 @@ async function loadNews() {
   const symbol = state.symbol;
   $('newsInfo').textContent = 'Atualizando…';
   try {
-    // um horizonte por vez: evita disparar várias consultas simultâneas à brapi (o plano aceita uma por vez)
-    const list = [];
-    for (const h of HORIZ) {
+    // os horizontes saem juntos: o servidor já enfileira as consultas à brapi (uma por vez)
+    const list = await Promise.all(HORIZ.map(async (h) => {
       const resp = await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}&h=${h}`);
-      if (handleUnauthorized(resp.status)) return;
+      if (handleUnauthorized(resp.status)) throw new Error('sessão expirada');
       const d = await resp.json();
       if (d.erro) throw new Error(d.erro);
-      if (!state.power || symbol !== state.symbol) return;
-      list.push([h, d]);
-    }
+      return [h, d];
+    }));
+    if (!state.power || symbol !== state.symbol) return;
     if (!state.power || symbol !== state.symbol) return;
     const horizontes = Object.fromEntries(list);
     const termometro = consolidate(horizontes);

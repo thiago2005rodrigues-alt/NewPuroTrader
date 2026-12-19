@@ -46,7 +46,7 @@ export async function initMesa(ctx) {
   if (C) return;
   C = ctx;
   M.cfg = loadMesaCfg();
-  T = await C.ensureTrading();
+  // o casco da Mesa (lista, painel do bot, gaveta) aparece já; a conta demo chega em seguida
   setupResizers();
   setupLista();
   setupBoleta();
@@ -55,6 +55,9 @@ export async function initMesa(ctx) {
   setupGraficos();
   setupReplay();
   aplicarCfg();
+  renderLista();
+  renderBotPanel();
+  T = await C.ensureTrading();
   // linhas da boleta no gráfico: na Mesa o plano desenhado é o da boleta
   const antes = C.chart.onPlanoChange;
   C.chart.onPlanoChange = (p, o) => (C.state.view === 'mesa' ? daLinha(p, o) : antes?.(p, o));
@@ -437,7 +440,7 @@ export function renderBotPanel() {
   const regras = (a.confluencia.fatores || []).filter((f) => f.regra);
   const obs = a.regras?.observacoes || [];
   const alto = (C.state.newsAlto || []).slice(0, 2);
-  const bot = T?.mesaDados?.().botLog?.[0];
+  const bot = TT()?.mesaDados?.().botLog?.[0];
   const botOn = C.moduleOn('bot');
   $('botPanelBody').innerHTML = `
     <div class="semaforo" data-s="${sem.estado}" role="status"><span class="sem-dot" aria-hidden="true">${SEMAFORO_ICON[sem.estado]}</span><div><b>Operar agora: ${esc(sem.texto.toLowerCase())}</b><p>${esc(sem.motivo)}</p></div></div>
