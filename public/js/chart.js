@@ -10,6 +10,7 @@ export class CandleChart {
     this.offset = 0; // velas deslocadas a partir da direita
     this.mouse = null;
     this.layers = { medias: true, zonas: true, rsi: true };
+    this.projections = []; // { lado, entrada, stop, alvo, t0, t1, estado, tracejada, rotulo, destaque }
     this.colors = { up: '#3ccf91', down: '#f0727a', grid: '#10272f', txt: '#7d939a', ema20: '#c9a35a', ema50: '#6aa7d6', bg: '#0a1f27', zone: 'rgba(56,191,209,.11)', zoneEdge: 'rgba(56,191,209,.35)' };
     this.font = "11px Archivo, system-ui, sans-serif";
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -43,6 +44,65 @@ export class CandleChart {
     this.W = width;
     this.H = height;
     this.draw();
+  }
+
+  setProjections(list) {
+    this.projections = list || [];
+    this.draw();
+  }
+
+  drawProjections({ ctx, start, end, per, x, y, lo, hi }) {
+    if (!this.projections.length || !this.candles.length) return;
+    const idxAt = (t) => {
+      if (t == null) return null;
+      const i = this.candles.findIndex((c) => c.t >= t - (this.candles[1] ? this.candles[1].t - this.candles[0].t : 60) + 1);
+      return i < 0 ? this.candles.length - 1 : i;
+    };
+    const right = this.plotW;
+    for (const p of this.projections) {
+      const i0 = idxAt(p.t0);
+      if (i0 == null || i0 >= end) continue;
+      const x0 = i0 < start ? 0 : x(i0) - per / 2;
+      const i1 = p.t1 != null ? idxAt(p.t1) : null;
+      const x1 = i1 == null ? right : i1 < start ? -1 : Math.min(right, x(i1) + per / 2);
+      if (x1 <= x0) continue;
+      const clampY = (v) => Math.max(0, Math.min(this.H, y(v)));
+      const band = (a, b, color) => {
+        if (a == null || b == null) return;
+        const ya = clampY(a);
+        const yb = clampY(b);
+        ctx.fillStyle = color;
+        ctx.fillRect(x0, Math.min(ya, yb), x1 - x0, Math.max(1, Math.abs(yb - ya)));
+      };
+      const fade = p.estado && p.estado !== 'ativa' && p.estado !== 'virtual' ? 0.6 : 1;
+      band(p.entrada, p.stop, `rgba(240,114,122,${0.13 * fade})`);
+      band(p.entrada, p.alvo, `rgba(60,207,145,${0.13 * fade})`);
+      const line = (v, color, dash) => {
+        if (v == null || v < lo || v > hi) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = p.destaque ? 2 : 1.2;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(x0, y(v));
+        ctx.lineTo(x1, y(v));
+        ctx.stroke();
+      };
+      const dash = p.tracejada ? [6, 5] : [];
+      line(p.entrada, '#e2ecef', dash);
+      line(p.stop, '#f0727a', dash);
+      line(p.alvo, '#3ccf91', dash);
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+      if (p.rotulo) {
+        const ty = Math.max(12, Math.min(this.H - 30, y(p.entrada) - 8));
+        ctx.font = this.font;
+        const w = ctx.measureText(p.rotulo).width + 10;
+        ctx.fillStyle = 'rgba(5,20,26,.85)';
+        ctx.fillRect(x0 + 4, ty - 8, w, 16);
+        ctx.fillStyle = p.tracejada ? '#a3b5bb' : p.estado === 'stop' ? '#f0727a' : p.estado === 'alvo' ? '#3ccf91' : '#e2ecef';
+        ctx.fillText(p.rotulo, x0 + 9, ty);
+      }
+    }
   }
 
   setData(candles, analysis, decimals) {
@@ -110,6 +170,9 @@ export class CandleChart {
         }
       }
     }
+
+    // projeções congeladas (operações) e o cenário favorecido atual (tracejado)
+    this.drawProjections({ ctx, start, end, per, x, y, lo, hi });
 
     // velas
     view.forEach((c, k) => {

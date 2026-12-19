@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
 </head>
 <body data-view="painel" class="gate">
   <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -157,52 +158,34 @@
 
       <section class="view" data-view="projecoes" aria-labelledby="t-proj" hidden>
         <header class="vhead">
-          <div><h1 id="t-proj">Projeções</h1><p>Faixas prováveis de preço para a próxima vela, a sessão e o dia, calculadas a partir da volatilidade e das zonas.</p></div>
+          <div><h1 id="t-proj">Projeções</h1><p>Cada operação congela o plano (entrada, stop, alvo, hora e viés) e ele é desenhado no gráfico em qualquer tempo gráfico, com o caminho real do preço por cima. O cenário favorecido atual aparece tracejado.</p></div>
           <button class="switch" type="button" data-module="projecoes" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Projeções desligadas</span></button>
         </header>
-        <div class="ph-grid">
-          <article class="ph"><h2>Próxima vela</h2><dl class="ph-dl"><div><dt>Faixa provável</dt><dd>—</dd></div><div><dt>Viés</dt><dd>—</dd></div></dl></article>
-          <article class="ph"><h2>Até o fim da sessão</h2><dl class="ph-dl"><div><dt>Máxima provável</dt><dd>—</dd></div><div><dt>Mínima provável</dt><dd>—</dd></div></dl></article>
-          <article class="ph"><h2>Dia</h2><dl class="ph-dl"><div><dt>Faixa do dia</dt><dd>—</dd></div><div><dt>Zonas no caminho</dt><dd>—</dd></div></dl></article>
-        </div>
-        <p class="ph-note">O cálculo das projeções chega na próxima etapa. Projeção é faixa provável, não previsão.</p>
+        <div id="projView"></div>
       </section>
 
       <section class="view" data-view="conta" aria-labelledby="t-conta" hidden>
         <header class="vhead">
-          <div><h1 id="t-conta">Conta demo</h1><p>Conta simulada para treinar os cenários com dinheiro de mentira. Nada é enviado a corretoras.</p></div>
+          <div><h1 id="t-conta">Conta demo</h1><p>Conta simulada para treinar os cenários com dinheiro de mentira. Usa as regras de contrato da plataforma escolhida. Nada é enviado a corretoras.</p></div>
           <button class="switch" type="button" data-module="conta" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Conta demo desligada</span></button>
         </header>
-        <div class="ph-grid">
-          <article class="ph"><h2>Saldo</h2><p class="ph-big num" data-conta="saldo">—</p><p class="muted">Saldo inicial configurável na próxima etapa.</p></article>
-          <article class="ph"><h2>Resultado do dia</h2><p class="ph-big num">—</p></article>
-          <article class="ph"><h2>Posições abertas</h2><p class="ph-big num">0</p></article>
-        </div>
-        <div class="ph wide"><h2>Histórico de operações simuladas</h2><p class="empty">Nenhuma operação ainda.</p></div>
+        <div id="contaView"></div>
       </section>
 
       <section class="view" data-view="bot" aria-labelledby="t-bot" hidden>
         <header class="vhead">
-          <div><h1 id="t-bot">Bot</h1><p>Robô que segue os cenários da IA na conta demo. Ele só opera na simulação.</p></div>
+          <div><h1 id="t-bot">Bot</h1><p>Robô que segue o cenário favorecido na conta demo, com limites de risco. Só funciona com a página aberta e só na simulação: nunca envia ordem real.</p></div>
           <button class="switch" type="button" data-module="bot" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Bot desligado</span></button>
         </header>
-        <div class="ph-grid">
-          <article class="ph"><h2>Regras</h2><ul class="ph-list"><li>Entra só no cenário favorecido com risco:retorno de 1:1,5 ou mais</li><li>Risco fixo por operação, definido na calculadora</li><li>Para no limite de perda diária</li></ul></article>
-          <article class="ph"><h2>Estado</h2><dl class="ph-dl"><div><dt>Modo</dt><dd>Somente conta demo</dd></div><div><dt>Operações hoje</dt><dd>0</dd></div></dl></article>
-        </div>
-        <div class="ph wide"><h2>Registro do bot</h2><p class="empty">O bot ainda não registrou nenhuma ação.</p></div>
+        <div id="botView"></div>
       </section>
 
       <section class="view" data-view="cerebro" aria-labelledby="t-cerebro" hidden>
         <header class="vhead">
-          <div><h1 id="t-cerebro">Cérebro IA</h1><p>Memória da IA: o que ela aprendeu com os cenários que deram certo e errado, por ativo e horário.</p></div>
+          <div><h1 id="t-cerebro">Cérebro IA</h1><p>Estatística do seu próprio histórico: o que deu certo e errado por ativo, horário, viés, padrão e regra. Não é uma IA treinando sozinha e não garante resultado.</p></div>
           <button class="switch" type="button" data-module="cerebro" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Cérebro desligado</span></button>
         </header>
-        <div class="ph-grid">
-          <article class="ph"><h2>Aprendizados</h2><p class="empty">Nenhum aprendizado registrado.</p></article>
-          <article class="ph"><h2>Acerto por cenário</h2><p class="empty">Sem dados suficientes.</p></article>
-          <article class="ph"><h2>Fontes consultadas</h2><ul class="ph-list"><li>Memória de mercado do projeto</li><li>Notícias pontuadas</li><li>Histórico da conta demo</li></ul></article>
-        </div>
+        <div id="cerebroView"></div>
       </section>
 
       <section class="view" data-view="personalizar" aria-labelledby="t-pers" hidden>
@@ -304,10 +287,11 @@
       <div class="block-head"><h2 id="contaTitle">Conta demo</h2><a class="small" href="#/conta">Abrir</a></div>
       <dl class="facts">
         <div><dt>Saldo</dt><dd class="num" data-conta="saldo">—</dd></div>
-        <div><dt>Resultado do dia</dt><dd class="num">—</dd></div>
-        <div><dt>Posições abertas</dt><dd class="num">0</dd></div>
+        <div><dt>Resultado do dia</dt><dd class="num" data-conta="dia">—</dd></div>
+        <div><dt>Posições abertas</dt><dd class="num" data-conta="abertas">0</dd></div>
         <div><dt>Estado</dt><dd id="contaEstado">Desligada</dd></div>
       </dl>
+      <div id="contaMini" class="small"></div>
     </section>
   </div>
 

@@ -2,6 +2,7 @@ import { CandleChart } from './chart.js';
 import { Narrator } from './voice.js';
 import { BLOCKS, PRESETS, DEFAULT_LAYOUT, normalizeLayout, loadLayout, saveLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, parseRoute, carouselItems } from './prefs.js';
 import { api, playIntro, showAuth, maybeShowVideo } from './access.js';
+import { initTrading, onAnalysis, onTick, renderAll, bindScenarioButtons } from './trading.js';
 import { renderCarousel, setPaused, installImageFallback } from './carousel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -160,6 +161,7 @@ function stopLive() {
   state.es = null;
   clearTimeout(state.pollTimer);
   state.pollTimer = null;
+  state.pollGen = (state.pollGen || 0) + 1; // invalida consultas em andamento
 }
 
 // =====================================================================
@@ -174,6 +176,7 @@ function route(moveFocus) {
   placeBlocks();
   closeDrawer();
   if (view === 'personalizar') renderPersonalize();
+  renderAll();
   if (moveFocus) $('main').focus({ preventScroll: true });
   window.scrollTo({ top: 0 });
 }
@@ -262,6 +265,8 @@ function setupModules() {
       state.modules[k] = !state.modules[k];
       store.setItem(`npt-mod-${k}`, state.modules[k] ? '1' : '0');
       renderModules();
+      renderAll();
+      onAnalysis();
     };
   });
 }
@@ -401,6 +406,7 @@ function switchTo(symbol, tf) {
     chart.setData(s.candles, s.analysis, s.spec.decimals);
     renderAnalysis(s.analysis);
     renderStatus(s.status);
+    onAnalysis();
     s.narration.forEach((m) => addMsg(m.texto, 'ia', m.t, false));
   });
   es.addEventListener('tick', (e) => {
@@ -411,12 +417,14 @@ function switchTo(symbol, tf) {
     else cs.push(candle);
     chart.setData(cs);
     renderPrice();
+    onTick(candle);
   });
   es.addEventListener('analysis', (e) => {
     if (!state.snap) return;
     state.snap.analysis = JSON.parse(e.data);
     chart.setData(state.snap.candles, state.snap.analysis);
     renderAnalysis(state.snap.analysis);
+    onAnalysis();
   });
   es.addEventListener('narration', (e) => {
     const m = JSON.parse(e.data);
@@ -427,18 +435,20 @@ function switchTo(symbol, tf) {
 }
 
 // Modo Vercel: sem processo contínuo no servidor, o navegador pede um snapshot a cada pollMs.
-async function poll(symbol, tf) {
+async function poll(symbol, tf, gen = state.pollGen) {
   let wait = 30000;
   try {
     const r = await fetch(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
     if (handleUnauthorized(r.status)) return;
     const s = await r.json();
-    if (!state.power || symbol !== state.symbol || tf !== state.tf) return;
+    if (!state.power || symbol !== state.symbol || tf !== state.tf || gen !== state.pollGen) return;
     if (s.erro) throw new Error(s.erro);
     state.snap = s;
     chart.setData(s.candles, s.analysis, s.spec.decimals);
     renderAnalysis(s.analysis);
     renderStatus(s.status, s.pollMs);
+    onAnalysis();
+    onTick(s.candles.at(-1));
     const first = state.seen.size === 0;
     for (const m of s.narration) {
       if (state.seen.has(m.id)) continue;
@@ -446,12 +456,12 @@ async function poll(symbol, tf) {
       if (m.tipo === 'resumo' && !first) continue; // o resumo só é falado ao abrir o ativo
       addMsg(m.texto, 'ia', Date.now());
     }
-    wait = s.pollMs;
+    wait = Math.max(5000, Number(s.pollMs) || 30000);
   } catch (err) {
     if (!state.power) return;
     setFeed('sim', `Sem conexão com os dados: ${err.message}. Nova tentativa em 30 s.`);
   }
-  if (state.power && symbol === state.symbol && tf === state.tf) state.pollTimer = setTimeout(() => poll(symbol, tf), wait);
+  if (state.power && symbol === state.symbol && tf === state.tf && gen === state.pollGen) state.pollTimer = setTimeout(() => poll(symbol, tf, gen), wait);
 }
 
 const decimals = () => state.snap?.spec?.decimals ?? asset()?.decimals ?? 2;
@@ -566,10 +576,11 @@ function renderAnalysis(a) {
       ${c.bloqueado ? `<p class="blocked">${esc(c.bloqueado.texto)}</p>` : ''}
       ${c.entrada ? `<div class="lv"><span>Entrada<b>${fmt(c.entrada)}</b></span><span>Stop<b>${fmt(c.stop)}</b></span><span>Alvo<b>${fmt(c.alvo)}</b></span><span>Risco:retorno<b>1:${String(c.rr).replace('.', ',')}</b></span></div>
       <p>${esc(c.invalidacao)}</p>
-      <button type="button" class="link-btn" data-use="${i}">Levar para a calculadora</button>` : ''}
+      <div class="row"><button type="button" class="link-btn" data-use="${i}">Levar para a calculadora</button>${c.bloqueado ? '' : `<button type="button" class="link-btn" data-operar="${i}">Operar este cenário na conta demo</button>`}</div>` : ''}
     </article>`).join('');
   renderRuleNotes(a);
   reportRuleTriggers(a);
+  bindScenarioButtons($('scenarios'), a);
   $('scenarios').querySelectorAll('[data-use]').forEach((b) => (b.onclick = () => {
     const c = a.cenarios[+b.dataset.use];
     const f = $('riskForm');
@@ -837,6 +848,21 @@ async function start(me) {
     };
   }
   await init();
+  initTrading({
+    state,
+    chart,
+    api,
+    addMsg,
+    switchTo,
+    usuario: me.usuario?.nome || (me.admin ? 'admin' : 'local'),
+    platform: (id) => state.cfg.plataformas.find((p) => p.id === id),
+    fmtPrice: (sym, v) => {
+      const a = state.cfg.plataformas.flatMap((p) => p.ativos).find((x) => x.symbol === sym);
+      const d = a?.decimals ?? 2;
+      return v == null ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    },
+    moduleOn: (k) => state.power && state.modules[k] && !motorOff(k === 'projecoes' ? 'analise' : k === 'conta' ? 'risco' : k),
+  }).catch((e) => console.warn('trading', e));
   maybeShowVideo(me.usuario?.nome).catch(() => {});
 }
 

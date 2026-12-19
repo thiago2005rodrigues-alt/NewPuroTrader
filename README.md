@@ -22,6 +22,22 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - Agentes e skills do Kiro em `.kiro/`, memória de mercado em `.kiro/steering/memoria-mercado.md`, visual em `.kiro/skills/design-newpurotrader/SKILL.md`.
 - Projeções, Conta demo, Bot e Cérebro IA já têm tela e botão liga/desliga; a lógica chega na próxima etapa.
 
+## Conta demo, projeções, bot e cérebro (só simulação)
+- **Conta demo:** local, sincronizada com o servidor quando há login. Saldo inicial de US$ 10.000, ou R$ 50.000 na B3.
+  - Tipos de ordem: a mercado, limite e stop. O lote sai do risco % pela especificação do contrato.
+  - Gestão: zero a zero, parcial e fechamento por stop ou alvo pela máxima e mínima das velas (inclusive as que passaram com a aba fechada).
+  - Custos configuráveis; métricas, curva de capital e CSV. A lógica fica em `public/js/demo.js`.
+- **Projeções:** cada operação congela o plano e o gráfico desenha entrada, stop, alvo e as zonas de risco e retorno em qualquer tempo gráfico, com o resultado em moeda e em R. O cenário favorecido aparece tracejado.
+- **Bot** (`public/js/bot.js`):
+  - opera só na conta demo, com pontuação mínima, risco:retorno mínimo, horário, máximo de posições, pausa após perdas, perda diária máxima e opção de exigir regra ativa;
+  - registra o porquê de cada decisão;
+  - nunca envia ordem real.
+- **Cérebro** (`public/js/cerebro.js`):
+  - estatística do próprio histórico por ativo, tempo gráfico, sessão, viés, padrão e regra;
+  - rastreia o cenário favorecido como projeção virtual;
+  - só sugere com amostra mínima e nunca aplica nada sozinho.
+- Os desfechos alimentam a estatística das regras em `/admin#/estudos`. Dado simulado não abre, não fecha e não conta resultado.
+
 ## Estudos (regras com fonte)
 - `biblioteca/fontes.json` e `biblioteca/regras.json` (esquema versionado, validado em `server/estudos/schema.js`).
 - Cada regra tem condição objetiva que o motor avalia (`server/engine/regras.js`).
@@ -51,7 +67,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 123 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
+npm test                  # 140 testes (motor, plataformas, brapi, notícias, preferências, acesso e API)
 ```
 
 ## Publicar na Vercel
