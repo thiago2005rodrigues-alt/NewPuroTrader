@@ -19,7 +19,7 @@ export { proximosEventos };
 
 const dentro = (v, z, tol) => v >= z.lo - tol && v <= z.hi + tol;
 
-export function avaliarParecer({ analise, plano, mercado, classe = 'fx', noticias = [], agora = new Date(), decimals = 2, moeda = 'USD', simulado = false } = {}) {
+export function avaliarParecer({ analise, plano, mercado, classe = 'fx', noticias = [], agora = new Date(), decimals = 2, moeda = 'USD', simulado = false, calendario = null } = {}) {
   const erro = validarPlano(plano);
   if (erro) return { erro };
   if (!analise?.pronto) return { erro: 'A leitura do gráfico ainda não está pronta. Tente de novo em alguns segundos.' };
@@ -76,11 +76,14 @@ export function avaliarParecer({ analise, plano, mercado, classe = 'fx', noticia
   else if (liq === 1) add(false, `Liquidez baixa agora (${sessoes.join(', ') || 'fora das sessões principais'}): movimentos mais lentos e falsos rompimentos.`, 1);
 
   // 6. notícias e horários de alto impacto
-  const ev = proximosEventos(agora, { horas: 3, classe });
+  // calendário econômico real quando disponível; sem ele, as janelas fixas de horário
+  const ev = calendario ? calendario : proximosEventos(agora, { horas: 3, classe });
   const recentes = noticias.filter((n) => n.impacto >= 70 && agora.getTime() - n.t < 3 * 3600e3);
-  if (ev.length) add(false, `Nas próximas horas: ${ev.map((e) => `${e.texto} em ${e.emMin < 60 ? `${e.emMin} min` : `${Math.floor(e.emMin / 60)} h ${String(e.emMin % 60).padStart(2, '0')}`}`).join('; ')}. A volatilidade costuma subir.`, 1);
+  const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
+  if (ev.length && calendario) add(false, `Calendário econômico: ${ev.slice(0, 3).map((e) => `${e.curto} em ${dur(e.emMin)}`).join('; ')}. Evento de alto impacto: a volatilidade costuma disparar.`, ev.some((e) => e.emMin <= 30) ? 2 : 1);
+  else if (ev.length) add(false, `Nas próximas horas: ${ev.map((e) => `${e.texto} em ${e.emMin < 60 ? `${e.emMin} min` : `${Math.floor(e.emMin / 60)} h ${String(e.emMin % 60).padStart(2, '0')}`}`).join('; ')}. A volatilidade costuma subir.`, 1);
   if (recentes.length) add(false, `Notícia de alto impacto nas últimas 3 horas: "${recentes[0].titulo.slice(0, 90)}".`, 1);
-  if (!ev.length && !recentes.length) add(true, 'Nenhum horário fixo de dados nem notícia de alto impacto recente nas próximas 3 horas.', 1);
+  if (!ev.length && !recentes.length) add(true, calendario ? 'Calendário econômico sem evento de alto impacto nas próximas 3 horas, e nenhuma notícia forte recente.' : 'Nenhum horário fixo de dados nem notícia de alto impacto recente nas próximas 3 horas.', 1);
 
   // 7. regras ativas dos estudos
   const regrasAtivas = (analise.confluencia.fatores || []).filter((x) => x.regra);

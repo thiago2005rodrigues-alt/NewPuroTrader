@@ -1064,3 +1064,6 @@ body[data-view='mesa'] #chart { height: 100%; min-height: 300px; }
 .tbl-sm .acts .mini, .tbl-sm td .mini { white-space: nowrap; }
 .tbl-sm td { white-space: nowrap; }
 @media (max-width: 600px) { body[data-view='mesa'] .chart-count { display: none; } }
+.bp-list .imp { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--warn); vertical-align: middle; }
+.bp-list .imp[data-i='medio'] { background: rgb(226 173 79 / 0.45); }
+.botpanel h3 small { font-weight: 500; font-size: 11px; }
