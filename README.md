@@ -124,6 +124,16 @@ npm run demo              # força dados simulados, para testar sem chaves
 npm test                  # 186 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
+## Testes de navegador (CI)
+`.github/workflows/ci.yml` roda em cada push e PR. Primeiro `npm test`; depois instala o Playwright só no CI (fora do `package.json`) e roda `npm run test:e2e`. Os testes cobrem:
+- a Mesa;
+- a boleta: confirmação com B, Esc, posição, zero a zero e fechar;
+- o bot automático e a paleta Ctrl+K;
+- o login (pedido de acesso, aprovação no admin, entrada e senha errada);
+- o admin (Motores > Voz e Estudos).
+
+Para rodar no seu computador: `npm i --no-save playwright && npx playwright install chromium && npm run test:e2e`.
+
 ## Publicar na Vercel
 
 1. Em https://vercel.com/new clique em **Import** no repositório `NewPuroTrader`.

@@ -1,0 +1,180 @@
+// Testes de navegador (Playwright): Mesa, boleta, bot, login e admin.
+// No CI: `npx playwright install --with-deps chromium` e `node --test test-e2e/*.test.mjs`.
+// Na sandbox: PW_MODULE=<caminho do playwright-core> PW_CHROMIUM=<binário do chromium>.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const pw = process.env.PW_MODULE ? require(process.env.PW_MODULE) : await import('playwright');
+const { chromium } = pw.chromium ? pw : pw.default;
+
+const tmp = mkdtempSync(join(tmpdir(), 'npt-e2e-'));
+const servidores = [];
+function subir(porta, env = {}) {
+  const p = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env: { ...process.env, PORT: String(porta), SIMULATED: '1', STORE_FILE: join(tmp, `store-${porta}.json`), ...env }, stdio: 'ignore' });
+  servidores.push(p);
+  return (async () => {
+    for (let i = 0; i < 60; i++) {
+      try {
+        if ((await fetch(`http://localhost:${porta}/api/health`)).ok) return;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    throw new Error(`servidor ${porta} não subiu`);
+  })();
+}
+const ABERTO = 8301;
+const LOGIN = 8302;
+let browser;
+before(async () => {
+  await Promise.all([subir(ABERTO), subir(LOGIN, { SESSION_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres-123', ADMIN_PASSWORD: 'senha-admin-teste-123', ADMIN_USER: 'admin' })]);
+  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--no-sandbox', '--disable-gpu'] });
+});
+after(async () => {
+  await browser?.close();
+  for (const p of servidores) p.kill();
+});
+
+async function nova(porta, { real = false, w = 1440, h = 900, conta = true } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const p = await ctx.newPage();
+  p.erros = [];
+  p.on('pageerror', (e) => p.erros.push(e.message));
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  if (real) {
+    // a conta demo só opera com cotação real: no teste, o snapshot simulado é marcado como real
+    await p.route(/\/api\/config$/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.modo = 'polling'; r.fulfill({ response: res, json: j }); });
+    await p.route(/\/api\/snapshot\?/, async (r) => { const res = await r.fetch(); const j = await res.json(); if (j.status) j.status.simulado = false; j.pollMs = 5000; r.fulfill({ response: res, json: j }); });
+  }
+  await p.addInitScript((c) => { sessionStorage.setItem('npt-intro', '1'); if (c) localStorage.setItem('npt-mod-conta', '1'); }, conta);
+  return p;
+}
+const pronto = (p) => p.waitForFunction(() => /\d/.test(document.getElementById('price')?.textContent || ''), null, { timeout: 20000 });
+
+test('Mesa é a tela inicial, com lista de ativos, gráfico, boleta, painel do bot e gaveta', async () => {
+  const p = await nova(ABERTO);
+  await p.goto(`http://localhost:${ABERTO}/`);
+  await pronto(p);
+  assert.equal(await p.evaluate(() => document.body.dataset.view), 'mesa');
+  await p.waitForFunction(() => document.querySelectorAll('#mesaLista .ml-item').length >= 3);
+  assert.ok((await p.locator('#chart').boundingBox()).height >= 400);
+  await p.waitForSelector('.semaforo');
+  assert.match(await p.textContent('.semaforo'), /Operar agora: (sim|esperar|não operar)/);
+  assert.match(await p.textContent('.semaforo'), /simulados/, 'com dados simulados o semáforo manda não operar');
+  assert.equal(await p.locator('#drawerTabs [role=tab]').count(), 6);
+  assert.deepEqual(p.erros, []);
+  await p.context().close();
+});
+
+test('boleta: prévia, confirmação com B, Esc cancela, posição aberta registra se seguiu o bot, zero a zero e fechar', async () => {
+  const p = await nova(ABERTO, { real: true });
+  await p.goto(`http://localhost:${ABERTO}/#/mesa`);
+  await pronto(p);
+  await p.waitForFunction(() => /lotes|lote/.test(document.getElementById('boletaPrevia')?.textContent || ''));
+  assert.match(await p.textContent('#boletaPrevia'), /Risco \(1 R\)/);
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.keyboard.press('b');
+  assert.ok(await p.isVisible('#boletaConf'));
+  await p.keyboard.press('Escape');
+  assert.ok(!(await p.isVisible('#boletaConf')));
+  await p.keyboard.press('b');
+  await p.click('#confOk');
+  await p.waitForSelector('#drawerBody [data-act="fechar"]');
+  assert.match(await p.textContent('#drawerBody'), /Seguiu o bot|Contrariou o bot|Bot sem sinal/);
+  assert.equal(await p.locator('#posAcoes .pos-acao').count(), 1, 'Zero a zero e Fechar na linha da posição');
+  await p.click('#posAcoes [data-pa="be"]');
+  await p.click('#drawerBody [data-act="fechar"]');
+  await p.click('#tab-historico');
+  assert.match(await p.textContent('#drawerBody'), /fechada manualmente/);
+  assert.deepEqual(p.erros, []);
+  await p.context().close();
+});
+
+test('bot automático liga pela Mesa (só demo) e a paleta Ctrl+K navega', async () => {
+  const p = await nova(ABERTO, { conta: false });
+  await p.goto(`http://localhost:${ABERTO}/#/mesa`);
+  await pronto(p);
+  await p.waitForSelector('#botSwitchMesa');
+  await p.click('#botSwitchMesa');
+  assert.equal(await p.getAttribute('#botSwitchMesa', 'aria-pressed'), 'true');
+  assert.equal(await p.evaluate(() => localStorage.getItem('npt-mod-bot')), '1');
+  assert.equal(await p.evaluate(() => localStorage.getItem('npt-mod-conta')), '1', 'ligar o bot liga a conta demo');
+  await p.keyboard.press('Control+k');
+  await p.fill('#paletteInput', 'noticias');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.body.dataset.view === 'noticias');
+  await p.context().close();
+});
+
+test('login: pedido de acesso, aprovação no admin e entrada do usuário', async () => {
+  const base = `http://localhost:${LOGIN}`;
+  const u = await nova(LOGIN);
+  await u.goto(base);
+  await u.waitForSelector('#authScreen:not([hidden])');
+  await u.click('#tabSignup');
+  const f = u.locator('#panelSignup');
+  await f.locator('[name=nome]').fill('trader_e2e');
+  await f.locator('[name=senha]').fill('senha-forte-123');
+  await f.locator('[name=confirmacao]').fill('senha-forte-123');
+  await f.locator('[name=aceite]').check();
+  await f.locator('button[type=submit]').click();
+  await u.waitForFunction(() => /administrador aprovar|Pedido enviado/.test(document.querySelector('#panelSignup .auth-msg')?.textContent || document.body.textContent));
+  // admin aprova
+  const a = await nova(LOGIN);
+  await a.goto(`${base}/admin`);
+  await a.waitForSelector('#admLoginForm');
+  await a.fill('#admLoginForm [name=nome]', 'admin');
+  await a.fill('#admLoginForm [name=senha]', 'senha-admin-teste-123');
+  await a.click('#admLoginForm button[type=submit]');
+  await a.waitForSelector('#admApp:not([hidden])');
+  await a.goto(`${base}/admin#/acessos`);
+  await a.waitForSelector('[data-act="aprovar"]', { timeout: 10000 });
+  await a.click('[data-act="aprovar"]');
+  await a.waitForTimeout(500);
+  // usuário entra
+  await u.reload();
+  await u.waitForSelector('#authScreen:not([hidden])');
+  await u.fill('#panelLogin [name=nome]', 'trader_e2e');
+  await u.fill('#panelLogin [name=senha]', 'senha-forte-123');
+  await u.click('#panelLogin button[type=submit]');
+  await u.waitForFunction(() => !document.body.classList.contains('gate'), null, { timeout: 15000 });
+  await pronto(u);
+  assert.equal(await u.evaluate(() => document.body.dataset.view), 'mesa');
+  assert.match(await u.textContent('#profileText'), /trader_e2e/);
+  // senha errada recebe mensagem genérica
+  const x = await nova(LOGIN);
+  await x.goto(base);
+  await x.waitForSelector('#authScreen:not([hidden])');
+  await x.fill('#panelLogin [name=nome]', 'trader_e2e');
+  await x.fill('#panelLogin [name=senha]', 'errada-123456');
+  await x.click('#panelLogin button[type=submit]');
+  await x.waitForFunction(() => (document.querySelector('#panelLogin .auth-msg')?.textContent || '').length > 5);
+  assert.ok(await x.evaluate(() => document.body.classList.contains('gate')));
+  for (const p of [u, a, x]) await p.context().close();
+});
+
+test('admin: Motores mostra a voz e o uso do dia, Estudos carrega com o link da Mesa', async () => {
+  const base = `http://localhost:${LOGIN}`;
+  const a = await nova(LOGIN);
+  await a.goto(`${base}/admin`);
+  await a.waitForSelector('#admLoginForm');
+  await a.fill('#admLoginForm [name=nome]', 'admin');
+  await a.fill('#admLoginForm [name=senha]', 'senha-admin-teste-123');
+  await a.click('#admLoginForm button[type=submit]');
+  await a.waitForSelector('#admApp:not([hidden])');
+  await a.goto(`${base}/admin#/motores`);
+  await a.waitForSelector('[name="voz-modelo"]');
+  assert.match(await a.textContent('#admView'), /Uso de hoje/);
+  assert.doesNotMatch(await a.content(), /ELEVENLABS_API_KEY=|xi-api-key/);
+  await a.goto(`${base}/admin#/estudos?q=rsi-sobrecomprado`);
+  await a.waitForFunction(() => /Regras|regra/.test(document.getElementById('admView')?.textContent || ''), null, { timeout: 10000 });
+  assert.deepEqual(a.erros, []);
+  await a.context().close();
+});

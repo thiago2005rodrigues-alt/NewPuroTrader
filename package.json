@@ -4,11 +4,14 @@
   "description": "IA para leitura de mercado ao vivo: XAU/USD, BTC, EUR/USD, Nasdaq 100 e USD/BRL",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "demo": "SIMULATED=1 node server/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 test-e2e/*.test.mjs"
   }
 }
