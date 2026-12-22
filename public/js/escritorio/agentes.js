@@ -39,6 +39,11 @@ export const AGENTES_PADRAO = {
     { numero: 70, nome: 'Day Solana', bancada: 'daytraders', symbol: 'SOL/USD', tf: 'M15', cor: '#38bfd1' },
     { numero: 99, nome: 'Hold BTC', bancada: 'holders', symbol: 'BTC/USD', tf: 'H4', cor: '#2563eb' },
   ],
+  nasdaq: [
+    { numero: 44, nome: 'Day QQQ', bancada: 'daytraders', symbol: 'QQQ', tf: 'H1', cor: '#38bfd1' },
+    { numero: 46, nome: 'Day Nvidia', bancada: 'daytraders', symbol: 'NVDA', tf: 'H1', cor: '#0ea5e9' },
+    { numero: 48, nome: 'Hold Apple', bancada: 'holders', symbol: 'AAPL', tf: 'H4', cor: '#2563eb' },
+  ],
 };
 
 export const MAX_AGENTES = 12;

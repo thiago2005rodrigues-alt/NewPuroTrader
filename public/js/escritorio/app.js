@@ -712,7 +712,7 @@ function renderRecepcao() {
 }
 
 function renderAndares() {
-  const nums = { mt5: '01', b3: '02', cripto: '03' };
+  const nums = { mt5: '01', b3: '02', cripto: '03', nasdaq: '04' };
   $('andares').innerHTML = S.cfg.plataformas.map((p, i) => `<button type="button" data-andar="${esc(p.id)}" aria-pressed="${p.id === S.plat}"><span class="num">${nums[p.id] || String(i + 1).padStart(2, '0')}</span><span><b>${esc(p.nome)}</b><small>${(S.andares[p.id] || []).length} traders + ${(S.equipe[p.id] || []).length} · ${esc(p.moeda)}</small></span></button>`).join('');
 }
 

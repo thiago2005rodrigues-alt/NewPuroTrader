@@ -311,7 +311,7 @@ test('config do admin: salva, normaliza e aparece em /api/public-config', async 
   authOn();
   const a = client();
   await adminLogin(a);
-  const valor = { blocos: { chat: false }, ordemPadrao: ['grafico', 'chat', 'xxx'], plataformas: { mt5: false, b3: false, cripto: false }, ativosOcultos: ['WDO', 'NADA'], carrossel: { segundosPorCartao: 99 }, camadas: { rsi: false } };
+  const valor = { blocos: { chat: false }, ordemPadrao: ['grafico', 'chat', 'xxx'], plataformas: { mt5: false, b3: false, cripto: false, nasdaq: false }, ativosOcultos: ['WDO', 'NADA'], carrossel: { segundosPorCartao: 99 }, camadas: { rsi: false } };
   const r = await a.req('/api/admin/config/dashboard', { method: 'POST', body: { valor } });
   assert.equal(r.status, 200);
   const pub = (await a.req('/api/public-config')).data;

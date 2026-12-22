@@ -99,7 +99,7 @@ export function marketStatus(assetClass, date = new Date()) {
   let aberto;
   if (b3) aberto = b3.ativa;
   else if (assetClass === 'crypto') aberto = true;
-  else if (assetClass === 'index') aberto = !weekend && ny.minutes >= NYSE.abre && ny.minutes < NYSE.fecha;
+  else if (assetClass === 'index' || assetClass === 'usacao') aberto = !weekend && ny.minutes >= NYSE.abre && ny.minutes < NYSE.fecha;
   else aberto = fx;
 
   const eventos = [];
@@ -126,7 +126,7 @@ export function marketStatus(assetClass, date = new Date()) {
   if (b3 && feriadoB3) observacao = `B3 fechada hoje: ${feriadoB3}. Não há pregão.`;
   else if (b3) observacao = aberto ? `Pregão da B3 aberto (${b3.id === 'b3acoes' ? 'ações 10h00 às 17h55' : 'WIN e WDO 9h00 às 18h25'}, horário de Brasília).` : `Pregão da B3 fechado. ${b3.id === 'b3acoes' ? 'Ações negociam das 10h00 às 17h55' : 'WIN e WDO negociam das 9h00 às 18h25'} em dias úteis, fora os feriados da B3.`;
   else if (assetClass === 'crypto') observacao = 'Cripto opera 24/7. Liquidez cai no fim de semana e na madrugada da Ásia.';
-  else if (!aberto) observacao = assetClass === 'index' ? 'Pregão da Nasdaq fechado. CFDs/futuros podem seguir em horário estendido com liquidez menor.' : 'Mercado de câmbio/ouro fechado (fim de semana).';
+  else if (!aberto) observacao = assetClass === 'usacao' ? 'Pregão de Nova York fechado (abre 9h30 ET em dias úteis). Fora dele os robôs não abrem ação.' : assetClass === 'index' ? 'Pregão da Nasdaq fechado. CFDs/futuros podem seguir em horário estendido com liquidez menor.' : 'Mercado de câmbio/ouro fechado (fim de semana).';
   else if (ativas.length === 1 && ativas[0] === 'asia') observacao = 'Só a Ásia está aberta: costuma ser lateral para EUR/USD; ouro pode formar a faixa que Londres rompe depois.';
   else observacao = 'Mercado aberto.';
 

@@ -2,22 +2,24 @@
 // aliases: como o nome aparece nas notícias (regex sem diferenciar maiúsculas). ativos: onde a fala costuma pesar.
 export const PESSOAS = [
   // EUA: governo e banco central
-  { id: 'trump', nome: 'Donald Trump', cargo: 'Presidente dos EUA', pais: 'US', grupo: 'governo', aliases: ['donald trump', '\\btrump\\b'], ativos: ['BTC/USD', 'XAU/USD', 'NDX', 'EUR/USD', 'USD/BRL', 'ETH/USD', 'SOL/USD'], peso: 1 },
-  { id: 'warsh', nome: 'Kevin Warsh', cargo: 'Presidente do Federal Reserve', pais: 'US', grupo: 'banco central', aliases: ['kevin warsh', '\\bwarsh\\b'], ativos: ['XAU/USD', 'EUR/USD', 'NDX', 'BTC/USD', 'USD/BRL'], peso: 1 },
+  { id: 'trump', nome: 'Donald Trump', cargo: 'Presidente dos EUA', pais: 'US', grupo: 'governo', aliases: ['donald trump', '\\btrump\\b'], ativos: ['BTC/USD', 'XAU/USD', 'NDX', 'QQQ', 'EUR/USD', 'USD/BRL', 'ETH/USD', 'SOL/USD', 'XRP/USD'], peso: 1 },
+  { id: 'warsh', nome: 'Kevin Warsh', cargo: 'Presidente do Federal Reserve', pais: 'US', grupo: 'banco central', aliases: ['kevin warsh', '\\bwarsh\\b'], ativos: ['XAU/USD', 'EUR/USD', 'NDX', 'QQQ', 'BTC/USD', 'USD/BRL'], peso: 1 },
   { id: 'powell', nome: 'Jerome Powell', cargo: 'Ex-presidente do Federal Reserve', pais: 'US', grupo: 'banco central', aliases: ['jerome powell', '\\bpowell\\b'], ativos: ['XAU/USD', 'EUR/USD', 'NDX', 'BTC/USD', 'USD/BRL'], peso: 0.8 },
   { id: 'bessent', nome: 'Scott Bessent', cargo: 'Secretário do Tesouro dos EUA', pais: 'US', grupo: 'governo', aliases: ['scott bessent', '\\bbessent\\b'], ativos: ['EUR/USD', 'XAU/USD', 'NDX', 'USD/BRL'], peso: 0.8 },
-  { id: 'atkins', nome: 'Paul Atkins', cargo: 'Presidente da SEC', pais: 'US', grupo: 'regulador', aliases: ['paul atkins', 'sec chair(man)? atkins'], ativos: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'NDX'], peso: 0.7 },
+  { id: 'atkins', nome: 'Paul Atkins', cargo: 'Presidente da SEC', pais: 'US', grupo: 'regulador', aliases: ['paul atkins', 'sec chair(man)? atkins'], ativos: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'NDX'], peso: 0.7 },
   { id: 'gensler', nome: 'Gary Gensler', cargo: 'Ex-presidente da SEC', pais: 'US', grupo: 'regulador', aliases: ['gary gensler', '\\bgensler\\b'], ativos: ['BTC/USD', 'ETH/USD'], peso: 0.5 },
   // Empresários e investidores
-  { id: 'musk', nome: 'Elon Musk', cargo: 'CEO da Tesla e da SpaceX', pais: 'US', grupo: 'empresário', aliases: ['elon musk', '\\bmusk\\b'], ativos: ['BTC/USD', 'NDX', 'ETH/USD'], peso: 1 },
+  { id: 'musk', nome: 'Elon Musk', cargo: 'CEO da Tesla e da SpaceX', pais: 'US', grupo: 'empresário', aliases: ['elon musk', '\\bmusk\\b'], ativos: ['TSLA', 'BTC/USD', 'NDX', 'ETH/USD'], peso: 1 },
   { id: 'saylor', nome: 'Michael Saylor', cargo: 'Fundador da Strategy (MicroStrategy)', pais: 'US', grupo: 'empresário', aliases: ['michael saylor', '\\bsaylor\\b', 'microstrategy'], ativos: ['BTC/USD'], peso: 0.8 },
   { id: 'fink', nome: 'Larry Fink', cargo: 'CEO da BlackRock', pais: 'US', grupo: 'investidor', aliases: ['larry fink', '\\bfink\\b', 'blackrock'], ativos: ['BTC/USD', 'ETH/USD', 'NDX'], peso: 0.8 },
-  { id: 'buffett', nome: 'Warren Buffett', cargo: 'Berkshire Hathaway', pais: 'US', grupo: 'investidor', aliases: ['warren buffett', '\\bbuffett\\b', 'berkshire'], ativos: ['NDX', 'XAU/USD'], peso: 0.6 },
+  { id: 'buffett', nome: 'Warren Buffett', cargo: 'Berkshire Hathaway', pais: 'US', grupo: 'investidor', aliases: ['warren buffett', '\\bbuffett\\b', 'berkshire'], ativos: ['AAPL', 'NDX', 'XAU/USD'], peso: 0.6 },
   { id: 'dimon', nome: 'Jamie Dimon', cargo: 'CEO do JPMorgan', pais: 'US', grupo: 'investidor', aliases: ['jamie dimon', '\\bdimon\\b'], ativos: ['NDX', 'BTC/USD', 'XAU/USD'], peso: 0.6 },
-  { id: 'huang', nome: 'Jensen Huang', cargo: 'CEO da Nvidia', pais: 'US', grupo: 'empresário', aliases: ['jensen huang', '\\bhuang\\b'], ativos: ['NDX'], peso: 0.8 },
+  { id: 'huang', nome: 'Jensen Huang', cargo: 'CEO da Nvidia', pais: 'US', grupo: 'empresário', aliases: ['jensen huang', '\\bhuang\\b'], ativos: ['NVDA', 'NDX', 'QQQ'], peso: 0.8 },
+  { id: 'cook', nome: 'Tim Cook', cargo: 'CEO da Apple', pais: 'US', grupo: 'empresário', aliases: ['tim cook'], ativos: ['AAPL', 'NDX', 'QQQ'], peso: 0.6 },
+  { id: 'nadella', nome: 'Satya Nadella', cargo: 'CEO da Microsoft', pais: 'US', grupo: 'empresário', aliases: ['satya nadella', '\\bnadella\\b'], ativos: ['MSFT', 'NDX', 'QQQ'], peso: 0.6 },
   { id: 'wood', nome: 'Cathie Wood', cargo: 'CEO da ARK Invest', pais: 'US', grupo: 'investidor', aliases: ['cathie wood', 'ark invest'], ativos: ['BTC/USD', 'NDX'], peso: 0.5 },
   { id: 'dalio', nome: 'Ray Dalio', cargo: 'Fundador da Bridgewater', pais: 'US', grupo: 'investidor', aliases: ['ray dalio', '\\bdalio\\b'], ativos: ['XAU/USD', 'BTC/USD', 'NDX'], peso: 0.5 },
-  { id: 'cz', nome: 'Changpeng Zhao (CZ)', cargo: 'Fundador da Binance', pais: 'outro', grupo: 'empresário', aliases: ['changpeng zhao', '\\bcz\\b'], ativos: ['BTC/USD', 'ETH/USD', 'SOL/USD'], peso: 0.6 },
+  { id: 'cz', nome: 'Changpeng Zhao (CZ)', cargo: 'Fundador da Binance', pais: 'outro', grupo: 'empresário', aliases: ['changpeng zhao', '\\bcz\\b'], ativos: ['BNB/USD', 'BTC/USD', 'ETH/USD', 'SOL/USD'], peso: 0.6 },
   { id: 'vitalik', nome: 'Vitalik Buterin', cargo: 'Cofundador do Ethereum', pais: 'outro', grupo: 'empresário', aliases: ['vitalik', 'buterin'], ativos: ['ETH/USD'], peso: 0.6 },
   // Europa e mundo
   { id: 'lagarde', nome: 'Christine Lagarde', cargo: 'Presidente do BCE', pais: 'UE', grupo: 'banco central', aliases: ['christine lagarde', '\\blagarde\\b'], ativos: ['EUR/USD', 'XAU/USD'], peso: 0.9 },

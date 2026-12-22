@@ -62,10 +62,10 @@ test('ativo inválido e rota inexistente', async () => {
   assert.equal((await fetch(`${base}/api/naoexiste`)).status, 404);
 });
 
-test('config traz as 3 plataformas e as sessões (incluindo B3)', async () => {
+test('config traz as 4 plataformas e as sessões (incluindo B3)', async () => {
   const c = await (await fetch(`${base}/api/config`)).json();
-  assert.deepEqual(c.plataformas.map((p) => p.id), ['mt5', 'b3', 'cripto']);
-  assert.deepEqual(c.plataformas.map((p) => p.ativos.length), [5, 7, 3]);
+  assert.deepEqual(c.plataformas.map((p) => p.id), ['mt5', 'b3', 'cripto', 'nasdaq']);
+  assert.deepEqual(c.plataformas.map((p) => p.ativos.length), [5, 7, 5, 6]);
   assert.ok(c.sessoes.some((s) => s.id === 'b3acoes' && s.tz === 'America/Sao_Paulo'));
 });
 
