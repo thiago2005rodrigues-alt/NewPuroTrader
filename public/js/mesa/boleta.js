@@ -220,6 +220,8 @@ function enviar() {
       `${mesa.tipo === 'mercado' ? 'Posição aberta' : 'Ordem criada'} na conta demo · ${SEGUIU_TXT[bot.seguiu].toLowerCase()}.`,
       'up',
     );
+    // a gaveta mostra o que acabou de ser criado (antes de a boleta voltar para "a mercado")
+    mesa.aba = mesa.tipo === 'mercado' ? 'posicoes' : 'ordens';
     // a posição passa a ser desenhada pela conta demo; a boleta volta ao estado inicial
     mesa.desenhar = false;
     mesa.tipo = 'mercado';
@@ -227,7 +229,6 @@ function enviar() {
     $('bPrecoWrap').hidden = true;
     resetBoleta();
     app.chart.setPlano(null);
-    mesa.aba = mesa.tipo === 'mercado' ? 'posicoes' : 'ordens';
     abrirGaveta(true);
     renderGaveta();
   } catch (e) {

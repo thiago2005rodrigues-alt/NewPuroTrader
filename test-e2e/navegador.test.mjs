@@ -105,6 +105,14 @@ test('boleta: prévia, confirmação com B, Esc cancela, posição aberta regist
   await p.click('#drawerBody [data-act="fechar"]');
   await p.click('#tab-historico');
   assert.match(await p.textContent('#drawerBody'), /fechada manualmente/);
+  // ordem limite (preço entre o stop e o atual): a gaveta abre em Ordens, não em Posições
+  await p.selectOption('#boletaForm [name=tipo]', 'limite');
+  const [preco, stop] = await p.$eval('#boletaForm', (f) => [f.preco.value, f.stop.value].map(Number));
+  await p.fill('#boletaForm [name=preco]', ((preco + stop) / 2).toFixed(2));
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.keyboard.press('b');
+  await p.click('#confOk');
+  await p.waitForSelector('#tab-ordens[aria-selected="true"]', { timeout: 5000 });
   assert.deepEqual(p.erros, []);
   await p.context().close();
 });
