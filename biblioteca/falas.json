@@ -1,0 +1,20 @@
+{
+  "versao": 1,
+  "nota": "Curadoria inicial de falas e decisões públicas de personalidades. A reação do preço NÃO está aqui: o servidor calcula com as velas diárias reais. 'direcao' é o que a fala sugeria para o ativo; 'tom' é como a pessoa falou do assunto. Confira e complete pelo admin.",
+  "falas": [
+    { "id": "musk-2021-01-29", "pessoa": "musk", "data": "2021-01-29T09:00:00Z", "ativos": { "BTC/USD": "alta" }, "tom": "positivo", "resumo": "Musk coloca #bitcoin na biografia do Twitter." },
+    { "id": "musk-2021-02-08", "pessoa": "musk", "data": "2021-02-08T13:00:00Z", "ativos": { "BTC/USD": "alta" }, "tom": "positivo", "resumo": "Tesla revela compra de US$ 1,5 bilhão em bitcoin e diz que vai aceitá-lo como pagamento." },
+    { "id": "musk-2021-05-12", "pessoa": "musk", "data": "2021-05-12T22:00:00Z", "ativos": { "BTC/USD": "baixa" }, "tom": "negativo", "resumo": "Musk anuncia que a Tesla suspende pagamentos em bitcoin por causa do consumo de energia." },
+    { "id": "musk-2021-06-13", "pessoa": "musk", "data": "2021-06-13T19:00:00Z", "ativos": { "BTC/USD": "alta" }, "tom": "positivo", "resumo": "Musk diz que a Tesla volta a aceitar bitcoin quando a mineração usar cerca de 50% de energia limpa." },
+    { "id": "musk-2022-07-20", "pessoa": "musk", "data": "2022-07-20T20:30:00Z", "ativos": { "BTC/USD": "baixa", "NDX": "baixa" }, "tom": "negativo", "resumo": "Tesla informa que vendeu cerca de 75% dos bitcoins que tinha." },
+    { "id": "gensler-2024-01-10", "pessoa": "gensler", "data": "2024-01-10T21:00:00Z", "ativos": { "BTC/USD": "alta" }, "tom": "positivo", "resumo": "SEC aprova os primeiros ETFs de bitcoin à vista nos EUA." },
+    { "id": "trump-2024-07-27", "pessoa": "trump", "data": "2024-07-27T21:00:00Z", "ativos": { "BTC/USD": "alta" }, "tom": "positivo", "resumo": "Na Bitcoin Conference, Trump promete reserva estratégica de bitcoin se eleito." },
+    { "id": "trump-2025-03-02", "pessoa": "trump", "data": "2025-03-02T16:00:00Z", "ativos": { "BTC/USD": "alta", "ETH/USD": "alta", "SOL/USD": "alta" }, "tom": "positivo", "resumo": "Trump anuncia reserva estratégica de criptomoedas com XRP, SOL e ADA, e depois cita BTC e ETH." },
+    { "id": "trump-2025-03-06", "pessoa": "trump", "data": "2025-03-06T23:00:00Z", "ativos": { "BTC/USD": "baixa" }, "tom": "neutro", "resumo": "Ordem executiva cria a reserva de bitcoin só com moedas apreendidas, sem compras novas." },
+    { "id": "trump-2025-04-02", "pessoa": "trump", "data": "2025-04-02T20:00:00Z", "ativos": { "BTC/USD": "baixa", "NDX": "baixa", "XAU/USD": "alta", "EUR/USD": "alta" }, "tom": "negativo", "resumo": "\"Dia da Libertação\": Trump anuncia tarifas amplas sobre importações." },
+    { "id": "trump-2025-04-09", "pessoa": "trump", "data": "2025-04-09T17:20:00Z", "ativos": { "BTC/USD": "alta", "NDX": "alta" }, "tom": "positivo", "resumo": "Trump pausa por 90 dias a maior parte das tarifas novas." },
+    { "id": "powell-2022-08-26", "pessoa": "powell", "data": "2022-08-26T14:00:00Z", "ativos": { "XAU/USD": "baixa", "NDX": "baixa", "EUR/USD": "baixa", "BTC/USD": "baixa" }, "tom": "negativo", "resumo": "Jackson Hole: Powell avisa que juros altos vão causar \"alguma dor\" às famílias e empresas." },
+    { "id": "powell-2024-09-18", "pessoa": "powell", "data": "2024-09-18T18:00:00Z", "ativos": { "XAU/USD": "alta", "NDX": "alta", "BTC/USD": "alta", "EUR/USD": "alta" }, "tom": "positivo", "resumo": "Fed corta os juros em 0,50 ponto, o primeiro corte desde 2020." },
+    { "id": "haddad-2024-11-27", "pessoa": "haddad", "data": "2024-11-27T23:00:00Z", "ativos": { "USD/BRL": "alta" }, "tom": "neutro", "resumo": "Haddad anuncia pacote de corte de gastos junto com isenção de IR até R$ 5 mil; o mercado lê risco fiscal." }
+  ]
+}

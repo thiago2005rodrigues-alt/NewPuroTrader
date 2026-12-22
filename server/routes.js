@@ -16,6 +16,8 @@ import { handleAuthApi, requireUser, HttpError } from './auth.js';
 import { loadAdminConfig } from './adminconfig.js';
 import { getStore } from './store/index.js';
 import { handleEstudosApi } from './estudos/api.js';
+import { handleEscritorioApi } from './escritorio.js';
+import { handlePersonalidadesApi } from './personalidades/api.js';
 import { marketsNow } from './engine/mercados.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
@@ -80,11 +82,11 @@ export async function handleApi(route, req, res, url, { snapshotFor = buildSnaps
   }
 }
 
-const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos', 'analise', 'metas'];
+const DADOS = ['demo', 'cerebro', 'bot', 'diario', 'desenhos', 'alertas', 'favoritos', 'analise', 'metas', 'escritorio'];
 
 async function routeApi(route, req, res, url, { snapshotFor }) {
   if (!csrfOk(req)) throw new HttpError(403, 'Requisição recusada: falta o cabeçalho de segurança X-NPT.');
-  const limit = route.startsWith('dados/') ? 400_000 : route.startsWith('admin/estudos') ? 600_000 : 20_000;
+  const limit = route.startsWith('dados/') || route === 'escritorio/relatorio' ? 400_000 : route.startsWith('admin/estudos') ? 600_000 : 20_000;
   const body = req.method === 'POST' ? await readBody(req, limit) : {};
 
   // ---------- dados do usuário (conta demo, cérebro, bot, diário, desenhos, alertas, favoritos) ----------
@@ -135,6 +137,19 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   if (route === 'public-config') {
     const cfg = await loadAdminConfig();
     sendJSON(res, 200, { dashboard: cfg.dashboard, motores: Object.fromEntries(Object.entries(cfg.motores).map(([k, v]) => [k, { ativo: v.ativo, params: v.params }])), agentes: cfg.agentes, authAtivo: authEnabled() }, 30);
+    return true;
+  }
+
+  const escOut = await handleEscritorioApi(route, req, body);
+  if (escOut !== undefined) {
+    sendJSON(res, 200, escOut);
+    return true;
+  }
+
+  const perOut = await handlePersonalidadesApi(route, req, body, url);
+  if (perOut !== undefined) {
+    // sem cache na CDN: a resposta traz a decisão do Head, que precisa aparecer na hora
+    sendJSON(res, 200, perOut);
     return true;
   }
 

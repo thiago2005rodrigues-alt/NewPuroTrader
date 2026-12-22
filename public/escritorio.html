@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#05141a" />
+  <meta name="color-scheme" content="dark" />
+  <title>O Escritório · newpurotrader</title>
+  <meta name="description" content="O escritório dos robôs do newpurotrader: cada agente opera a própria conta demo com a leitura da IA, e você acompanha tudo ao vivo." />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/escritorio.css" />
+  <link rel="modulepreload" href="/vendor/three.module.min.js" />
+</head>
+<body class="esc">
+  <a class="skip" href="#escLista">Pular para a lista de agentes</a>
+
+  <header class="esc-bar">
+    <a class="brand" href="/#/mesa" translate="no" aria-label="newpurotrader, voltar para a Mesa">
+      <img src="/assets/logo.svg" width="28" height="28" alt="" />
+      <span class="wordmark">newpurotrader</span>
+    </a>
+    <div class="esc-firma">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M7 11h2M15 11h2"/></svg>
+      <div><b>O Escritório</b><small>Escolha seu andar</small></div>
+    </div>
+    <nav id="andares" class="esc-andares" aria-label="Andares do escritório"></nav>
+    <div class="esc-bar-acoes">
+      <button id="btnHead" class="esc-chip head" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V7z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Caixa do Head<span id="headBadge" class="badge" hidden>0</span></button>
+      <button id="btnRadar" class="esc-chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 6"/></svg>Radar<span id="radarBadge" class="badge amarelo" hidden>0</span></button>
+      <button id="btnMusica" class="esc-chip" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Música</button>
+      <button id="btnSom" class="esc-chip icon" type="button" aria-pressed="false" aria-label="Efeitos sonoros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      <button id="btnFoto" class="esc-chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="4"/></svg>Foto do escritório</button>
+      <a class="esc-chip ciano" href="/#/mesa">Abrir a Mesa</a>
+    </div>
+  </header>
+
+  <main id="escMain" class="esc-main">
+    <div id="palco" class="esc-palco" aria-label="Escritório em 3D. Use a lista de agentes para navegar pelo teclado."></div>
+
+    <section class="esc-resumo" aria-labelledby="resumoTitulo">
+      <p id="resumoTitulo" class="esc-kicker">Fechados hoje</p>
+      <p class="esc-total"><span id="totalValor" class="num">—</span><svg id="totalSeta" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></p>
+      <div id="modoTotal" class="esc-seg" role="group" aria-label="O que somar">
+        <button type="button" data-modo="fechados" aria-pressed="true">Fechados</button>
+        <button type="button" data-modo="abertos" aria-pressed="false">Abertos</button>
+        <button type="button" data-modo="ambos" aria-pressed="false">Ambos</button>
+      </div>
+      <p class="esc-status"><span class="dot" aria-hidden="true"></span><b>Meu escritório</b><span class="sep" aria-hidden="true"></span><span id="statusTexto">carregando…</span></p>
+      <p id="aviso" class="esc-aviso"></p>
+    </section>
+
+    <aside class="esc-lista-wrap" aria-labelledby="listaTitulo">
+      <div class="esc-lista-head">
+        <h2 id="listaTitulo">Agentes</h2>
+        <button id="btnNovo" class="esc-chip mini" type="button">+ Contratar</button>
+      </div>
+      <ul id="escLista" class="esc-lista" tabindex="-1"></ul>
+    </aside>
+
+    <p class="esc-dica" aria-hidden="true">Clique no agente para ver detalhes · arraste para mover · role para aproximar</p>
+
+    <div class="esc-rodape">
+      <button id="cardHoje" class="esc-card-hoje" type="button" aria-label="Abrir o mural do escritório">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>
+        <span><small>Fechado hoje</small><b id="hojeValor" class="num">—</b><small id="atualizado">—</small></span>
+      </button>
+      <div class="esc-operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20a5 5 0 0 1 7-4.6"/></svg><span><small>Em operação</small><b id="operandoTxt">—</b></span></div>
+      <div class="esc-zoom" role="group" aria-label="Câmera">
+        <button id="zMenos" type="button" aria-label="Afastar">−</button>
+        <button id="zReset" type="button" aria-label="Centralizar a câmera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></button>
+        <button id="zMais" type="button" aria-label="Aproximar">+</button>
+      </div>
+    </div>
+
+    <!-- painel do agente -->
+    <aside id="painel" class="esc-painel" hidden aria-labelledby="pNome" tabindex="-1">
+      <button id="pFechar" class="esc-x" type="button" aria-label="Fechar o painel do agente">×</button>
+      <p id="pBancada" class="esc-kicker"></p>
+      <h2 id="pNome"></h2>
+      <p id="pSub" class="muted"></p>
+      <div id="pFuncao" class="esc-funcao" hidden>
+        <p id="pSkill"></p>
+        <dl class="esc-func-dl">
+          <div><dt>Recebe</dt><dd id="pEntradas"></dd></div>
+          <div><dt>Entrega</dt><dd id="pSaidas"></dd></div>
+          <div><dt>É medido por</dt><dd id="pKpi"></dd></div>
+          <div><dt>Inspirado em</dt><dd id="pInsp"></dd></div>
+        </dl>
+      </div>
+      <div class="esc-humor" aria-label="Dopamina e experiência do agente">
+        <div class="linha"><span>Dopamina</span><b id="pDopa" class="num"></b></div>
+        <div class="barra" aria-hidden="true"><i id="pDopaBar"></i></div>
+        <div class="linha"><span>Nível <b id="pNivel"></b> · <span id="pXp" class="num"></span> XP</span><span id="pDescanso" class="rest"></span></div>
+      </div>
+      <dl id="pKpis" class="esc-kpis">
+        <div><dt>Equity</dt><dd id="pEquity" class="num"></dd></div>
+        <div><dt>Fechado hoje</dt><dd id="pHoje" class="num"></dd></div>
+        <div><dt>Semana</dt><dd id="pSemana" class="num"></dd></div>
+        <div><dt>Total</dt><dd id="pTotal" class="num"></dd></div>
+      </dl>
+      <p id="pDecisao" class="esc-decisao"></p>
+      <details id="pPersonalizar" class="esc-personalizar">
+        <summary>Personalizar personagem</summary>
+        <form id="pForm" class="esc-form">
+          <label>Nome<input name="nome" maxlength="24" autocomplete="off" /></label>
+          <label>Número<input name="numero" type="number" min="1" max="999" /></label>
+          <label>Cor<input name="cor" type="color" /></label>
+          <label>Bancada<select name="bancada"><option value="scalpers">Scalpers</option><option value="daytraders">Daytraders</option><option value="holders">Holders</option></select></label>
+          <label>Ativo<select name="symbol"></select></label>
+          <label>Tempo gráfico<select name="tf"></select></label>
+          <label class="check"><input name="ligado" type="checkbox" /> Agente ligado (desligado, ele só cuida das posições abertas)</label>
+          <div class="esc-form-acoes">
+            <button class="btn" type="submit">Salvar</button>
+            <button id="pZerar" class="btn btn-ghost" type="button">Zerar conta demo</button>
+            <button id="pDemitir" class="btn btn-ghost perigo" type="button">Demitir agente</button>
+          </div>
+        </form>
+      </details>
+      <div id="pGraficoBloco" class="esc-grafico-bloco">
+        <div id="pAba" class="esc-seg" role="group" aria-label="Gráfico do agente">
+          <button type="button" data-aba="resultado" aria-pressed="true">Resultado</button>
+          <button type="button" data-aba="drawdown" aria-pressed="false">Drawdown</button>
+        </div>
+        <div class="esc-grafico-top"><span><small>Realizado hoje</small><b id="pRealizado" class="num"></b></span><small id="pLanc" class="muted"></small></div>
+        <div id="pGrafico" class="esc-grafico"></div>
+        <dl class="esc-mini">
+          <div><dt>Maior resultado</dt><dd id="pMaior" class="num"></dd></div>
+          <div><dt>Menor resultado</dt><dd id="pMenor" class="num down"></dd></div>
+          <div><dt>DD máximo</dt><dd id="pDD" class="num"></dd></div>
+        </dl>
+      </div>
+      <details class="esc-sobre"><summary>Sobre os dados</summary><p id="pSobre"></p></details>
+      <h3>Últimos movimentos</h3>
+      <ol id="pLog" class="esc-log"></ol>
+      <p class="esc-atual muted" id="pAtual"></p>
+      <button id="pVoltar" class="esc-voltar" type="button">Voltar ao escritório <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
+    </aside>
+
+    <!-- mural -->
+    <div id="mural" class="esc-modal" hidden>
+      <div class="esc-modal-card" role="dialog" aria-modal="true" aria-labelledby="muralTitulo">
+        <button id="muralFechar" class="esc-x" type="button" aria-label="Fechar o mural">×</button>
+        <p class="esc-kicker">Mural do escritório</p>
+        <h2 id="muralTitulo">Fechados hoje</h2>
+        <div id="mAba" class="esc-seg" role="group" aria-label="Gráfico do andar">
+          <button type="button" data-aba="resultado" aria-pressed="true">Resultado</button>
+          <button type="button" data-aba="drawdown" aria-pressed="false">Drawdown</button>
+        </div>
+        <div class="esc-grafico-top"><span><small>Realizado hoje</small><b id="mRealizado" class="num"></b></span><small id="mLanc" class="muted"></small></div>
+        <div id="mGrafico" class="esc-grafico grande"></div>
+        <dl class="esc-mini">
+          <div><dt>Maior resultado</dt><dd id="mMaior" class="num"></dd></div>
+          <div><dt>Menor resultado</dt><dd id="mMenor" class="num down"></dd></div>
+          <div><dt>DD máximo</dt><dd id="mDD" class="num"></dd></div>
+        </dl>
+        <h3>Por agente</h3>
+        <table class="esc-tabela"><thead><tr><th scope="col">Agente</th><th scope="col">Ativo</th><th scope="col">Hoje</th><th scope="col">Semana</th><th scope="col">Acerto</th></tr></thead><tbody id="mTabela"></tbody></table>
+        <details class="esc-sobre"><summary>Sobre os dados</summary><p>Os robôs do newpurotrader operam contas <b>demo</b> simuladas com cotações reais (ou simuladas, quando a fonte cai, e isso aparece marcado). Contas MT5 aparecem só quando o seu próprio MT5 manda o relatório pelo EA de relatório (somente leitura). Resultado passado não garante resultado futuro, e nada aqui é recomendação de investimento.</p></details>
+      </div>
+    </div>
+
+    <div id="caixa" class="esc-modal" hidden>
+      <div class="esc-modal-card" role="dialog" aria-modal="true" aria-labelledby="caixaTitulo">
+        <button class="esc-x" type="button" data-fechar="caixa" aria-label="Fechar a Caixa do Head">×</button>
+        <p class="esc-kicker">Você é o Head da Mesa</p>
+        <h2 id="caixaTitulo">Caixa do Head</h2>
+        <fieldset class="esc-autonomia">
+          <legend>Autonomia do escritório</legend>
+          <label><input type="radio" name="autonomia" value="manual" /> <b>Manual</b><small>toda ideia espera você</small></label>
+          <label><input type="radio" name="autonomia" value="90" /> <b>90%</b><small>você decide só o que tem conflito</small></label>
+          <label><input type="radio" name="autonomia" value="total" /> <b>Total na demo</b><small>o escritório decide tudo</small></label>
+        </fieldset>
+        <p id="autonomiaTexto" class="muted"></p>
+        <h3>Ideias esperando você</h3>
+        <div id="caixaIdeias" class="esc-cards"></div>
+        <h3>Falas de personalidades para aprovar</h3>
+        <div id="caixaFalas" class="esc-cards"></div>
+        <h3>Sugestões do Quant</h3>
+        <div id="caixaSugestoes" class="esc-cards"></div>
+        <h3>Últimas decisões do comitê</h3>
+        <ol id="caixaHist" class="esc-log"></ol>
+      </div>
+    </div>
+
+    <div id="radar" class="esc-modal" hidden>
+      <div class="esc-modal-card" role="dialog" aria-modal="true" aria-labelledby="radarTitulo">
+        <button class="esc-x" type="button" data-fechar="radar" aria-label="Fechar o radar">×</button>
+        <p class="esc-kicker">Radar de personalidades</p>
+        <h2 id="radarTitulo">Quem falou e o que o mercado fez depois</h2>
+        <p class="muted">Presidentes, bancos centrais, congresso e grandes nomes do mercado. A reação do preço vem das velas diárias reais de cada data. Aprove para o escritório usar a fala na decisão; reprove para ignorar.</p>
+        <div id="radarAgora" class="esc-agora"></div>
+        <div id="radarLista" class="esc-cards"></div>
+        <h3>Histórico de uma pessoa</h3>
+        <form id="radarForm" class="esc-radar-form">
+          <label>Pessoa<select name="pessoa"></select></label>
+          <label>Ativo<select name="symbol"></select></label>
+          <button class="btn" type="submit">Ver histórico</button>
+        </form>
+        <div id="radarEstudo"></div>
+      </div>
+    </div>
+
+    <p id="semWebgl" class="esc-semwebgl" hidden>Este navegador não desenha 3D (WebGL desligado). A lista de agentes e os números continuam funcionando.</p>
+  </main>
+
+  <div id="toast" class="esc-toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/escritorio/app.js"></script>
+</body>
+</html>
