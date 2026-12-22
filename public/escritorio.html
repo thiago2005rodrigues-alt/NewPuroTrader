@@ -51,6 +51,7 @@
       </div>
       <p class="esc-status"><span class="dot" aria-hidden="true"></span><b>Meu escritório</b><span class="sep" aria-hidden="true"></span><span id="statusTexto">carregando…</span></p>
       <p id="aviso" class="esc-aviso"></p>
+      <p id="modoTurno" class="esc-turno" role="status"></p>
     </section>
 
     <aside class="esc-lista-wrap" aria-labelledby="listaTitulo">
@@ -103,6 +104,20 @@
         <div><dt>Total</dt><dd id="pTotal" class="num"></dd></div>
       </dl>
       <p id="pDecisao" class="esc-decisao"></p>
+      <section id="pCerebroBox" class="esc-bloco" hidden aria-labelledby="pCerebroTit">
+        <div class="esc-bloco-topo"><h3 id="pCerebroTit">Cérebro (aprende na demo)</h3><label class="mini-check"><input id="pAprender" type="checkbox" /> aprender sozinho</label></div>
+        <p id="pCerebroTxt" class="muted"></p>
+        <ol id="pLicoes" class="esc-log"></ol>
+      </section>
+      <section id="pGradBox" class="esc-bloco" hidden aria-labelledby="pGradTit">
+        <h3 id="pGradTit">Graduação para a conta real</h3>
+        <p id="pGradTxt"></p>
+        <ul id="pGrad" class="esc-grad"></ul>
+      </section>
+      <section id="pSkillsBox" class="esc-bloco" hidden aria-labelledby="pSkillsTit">
+        <h3 id="pSkillsTit">Skills que esse agente usa</h3>
+        <p id="pSkills" class="chips"></p>
+      </section>
       <details id="pPersonalizar" class="esc-personalizar">
         <summary>Personalizar personagem</summary>
         <form id="pForm" class="esc-form">

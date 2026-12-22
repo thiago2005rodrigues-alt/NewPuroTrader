@@ -288,3 +288,21 @@ body.esc { overflow: hidden; height: 100dvh; background: radial-gradient(1400px 
   .esc-andares button { padding: 6px 10px 6px 8px; }
 }
 .esc-tag-banc { font-size: 10.5px; padding: 3px 10px; opacity: .92; }
+
+.esc-bloco { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: rgb(5 20 26 / .55); border: 1px solid var(--line); }
+.esc-bloco h3 { margin: 0 0 6px; }
+.esc-bloco-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mini-check { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--ink-2); }
+.esc-bloco p { font-size: 12px; }
+.esc-bloco .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.esc-bloco .chips code { font-size: 11px; padding: 3px 7px; border-radius: 6px; background: var(--raised); color: var(--cyan-200); }
+.esc-grad { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; font-size: 12px; }
+.esc-grad li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; }
+.esc-grad li .ic { font-weight: 700; color: var(--ink-3); }
+.esc-grad li.ok .ic { color: var(--up); }
+.esc-grad li .v { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.esc-grad li .pb { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.esc-grad li .pb i { display: block; height: 100%; background: var(--cyan-400); }
+.esc-turno { margin-top: 6px; font-size: 11.5px; color: var(--ink-3); }
+.esc-turno b { color: var(--up); }
+.esc-turno.local b { color: var(--warn); }

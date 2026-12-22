@@ -3,7 +3,7 @@
 //   POST /api/escritorio/relatorio  (Authorization: Bearer ESCRITORIO_TOKEN, X-NPT: 1)
 //   GET  /api/escritorio            (usuário logado, ou modo aberto)
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { HttpError, requireUser } from './auth.js';
+import { HttpError, requireUser, tokenServico } from './auth.js';
 import { getStore } from './store/index.js';
 
 const CHAVE = 'escritorio_contas';
@@ -58,6 +58,33 @@ export function validarRelatorio(b) {
   };
 }
 
+const CHAVE_HEAD = 'escritorio_head';
+const ESTADO_URL = () => process.env.ESCRITORIO_ESTADO_URL
+  || `https://raw.githubusercontent.com/${process.env.VERCEL_GIT_REPO_OWNER || 'thiago2005rodrigues-alt'}/${process.env.VERCEL_GIT_REPO_SLUG || 'NewPuroTrader'}/escritorio-estado/estado.json`;
+let estadoCache = { em: 0, v: null };
+let fetchEstado = (...a) => fetch(...a);
+export const _setFetchEstado = (f) => {
+  fetchEstado = f;
+  estadoCache = { em: 0, v: null };
+};
+export async function estadoServidor() {
+  if (Date.now() - estadoCache.em < 30e3) return estadoCache.v;
+  let v = { estado: null, motivo: null };
+  try {
+    const r = await fetchEstado(`${ESTADO_URL()}?t=${Math.floor(Date.now() / 60e3)}`, { signal: AbortSignal.timeout(8000) });
+    if (r.status === 404) v.motivo = 'O turno 24 h ainda não rodou (o branch escritorio-estado não existe).';
+    else if (!r.ok) v.motivo = `Estado indisponível (HTTP ${r.status}).`;
+    else {
+      const e = await r.json();
+      v = { estado: e, idadeMin: Math.round((Date.now() - (e.atualizado || 0)) / 60e3) };
+    }
+  } catch (err) {
+    v.motivo = `Estado indisponível: ${err.message}`;
+  }
+  estadoCache = { em: Date.now(), v };
+  return v;
+}
+
 async function carregar() {
   const v = await getStore().getConfig(CHAVE);
   return v && typeof v === 'object' && v.contas ? v : { contas: {} };
@@ -82,6 +109,31 @@ export async function handleEscritorioApi(route, req, body) {
     const db = mesclar(await carregar(), rel);
     await getStore().setConfig(CHAVE, db);
     return { ok: true, deals: db.contas[rel.login].deals.length };
+  }
+  // estado do turno 24 h (GitHub Actions grava no branch escritorio-estado)
+  if (route === 'escritorio/estado' && req.method === 'GET') {
+    await requireUser(req);
+    return estadoServidor();
+  }
+  // decisões do Head para o turno 24 h: o site grava, o turno lê com o token
+  if (route === 'escritorio/head' && req.method === 'POST') {
+    const u = await requireUser(req);
+    const b = body || {};
+    const tipo = b.tipo || 'ideia';
+    if (!/^[a-z0-9]{2,12}$/.test(b.plat || '')) throw new HttpError(400, 'Andar inválido.');
+    if (tipo === 'ideia' && !/^i[a-z0-9]{4,30}$/.test(b.ideia || '')) throw new HttpError(400, 'Decisão inválida.');
+    if (tipo === 'sugestao' && !/^s[a-z0-9]{4,30}$/.test(b.ideia || '')) throw new HttpError(400, 'Sugestão inválida.');
+    if (tipo === 'autonomia' && !['manual', '90', 'total'].includes(b.valor)) throw new HttpError(400, 'Autonomia inválida.');
+    if (!['ideia', 'sugestao', 'autonomia'].includes(tipo)) throw new HttpError(400, 'Tipo inválido.');
+    const lista = ((await getStore().getConfig(CHAVE_HEAD)) || []).filter((d) => Date.now() - d.em < 2 * 86400e3);
+    const em = Date.now();
+    const d = { id: tipo === 'autonomia' ? `cfg:autonomia:${em}` : `${b.plat}:${b.ideia}`, tipo, plat: b.plat, ideia: b.ideia || null, valor: tipo === 'autonomia' ? b.valor : undefined, ok: Boolean(b.ok), por: u.nome || 'head', em };
+    await getStore().setConfig(CHAVE_HEAD, [...lista.filter((x) => x.id !== d.id), d].slice(-300));
+    return { ok: true, decisao: d };
+  }
+  if (route === 'escritorio/head' && req.method === 'GET') {
+    if (!tokenServico(req) && process.env.ESCRITORIO_TOKEN) throw new HttpError(401, 'Só o turno 24 h lê as decisões.');
+    return { decisoes: ((await getStore().getConfig(CHAVE_HEAD)) || []).filter((d) => Date.now() - d.em < 2 * 86400e3) };
   }
   if (route === 'escritorio' && req.method === 'GET') {
     await requireUser(req);

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 // Contas, sessões e painel do admin.
 import { randomBytes } from 'node:crypto';
 import {
@@ -47,12 +48,24 @@ export function isAdmin(req) {
   return Boolean(p && p.t === 'a' && p.pv === passwordVersion(process.env.ADMIN_PASSWORD));
 }
 
-// Rotas de dados: no modo aberto ninguém precisa entrar; com login ativo, só usuário aprovado ou admin.
+// Token de serviço do turno 24 h (GitHub Actions): ESCRITORIO_TOKEN no header Authorization: Bearer.
+export function tokenServico(req) {
+  const esperado = process.env.ESCRITORIO_TOKEN || '';
+  if (esperado.length < 24) return false;
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers?.authorization || '');
+  if (!m) return false;
+  const a = createHash('sha256').update(m[1].trim()).digest();
+  const b = createHash('sha256').update(esperado).digest();
+  return timingSafeEqual(a, b);
+}
+
+// Rotas de dados: no modo aberto ninguém precisa entrar; com login ativo, só usuário aprovado ou admin (ou o turno 24 h).
 export async function requireUser(req) {
   if (!authEnabled()) return { modo: 'aberto' };
   const u = await currentUser(req);
   if (u) return u;
   if (isAdmin(req)) return { id: 'admin', nome: adminUser(), admin: true };
+  if (tokenServico(req)) return { id: 'turno-24h', nome: 'Turno 24 h', servico: true };
   throw new HttpError(401, 'Entre com sua conta para ver o mercado.');
 }
 

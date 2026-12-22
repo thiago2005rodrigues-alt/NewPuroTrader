@@ -6,10 +6,8 @@ import {
 } from './agentes.js';
 import { criarSom } from './som.js';
 import { processCandles, processLive } from '../demo.js';
-import {
-  FUNCOES, AREAS, AUTONOMIAS, equipePadrao, descansando, minutosDescanso, recompensa, aplicarRecompensa, coachRodada,
-  montarIdeia, avaliarRisco, rotear, executar, avancarSombra, humorNovo,
-} from './equipe.js';
+import { FUNCOES, AREAS, AUTONOMIAS, SKILLS, equipePadrao, descansando, minutosDescanso, humorNovo, graduacao, cerebroNovo } from './equipe.js';
+import { turnoAndar, executarIdeia, prepararAndar } from './turno.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -46,8 +44,8 @@ const S = {
   radar: {}, // symbol -> resposta de /api/personalidades
   radarEm: {},
   autonomia: store.getItem('npt-esc-autonomia') || '90',
-  ultimoController: 0,
-  ultimoQuant: 0,
+  ultimo: {},
+  modo24h: false,
 };
 
 const platCfg = (id = S.plat) => S.cfg.plataformas.find((p) => p.id === id);
@@ -103,7 +101,6 @@ async function carregar() {
   for (const p of S.cfg.plataformas) {
     const raw = store.getItem(`npt-esc-${p.id}`);
     S.andares[p.id] = raw ? carregarAndar(raw, p.id, p.moeda) : andarPadrao(p.id, p.moeda);
-    for (const a of S.andares[p.id]) a.humor = a.humor || humorNovo();
     const ler = (k, def) => {
       try {
         const v = JSON.parse(store.getItem(k));
@@ -115,6 +112,7 @@ async function carregar() {
     S.equipe[p.id] = ler(`npt-esc-eq-${p.id}`, null)?.filter((m) => FUNCOES[m.funcao]) || equipePadrao(p.id);
     S.ideias[p.id] = ler(`npt-esc-ideias-${p.id}`, []);
     S.sombras[p.id] = ler(`npt-esc-sombras-${p.id}`, []);
+    prepararAndar(S, p.id, p.moeda);
   }
   const r = await api('/api/dados/escritorio').catch(() => null);
   if (r?.ok && r.data.sincronizado) {
@@ -167,32 +165,11 @@ const trabalha = (funcao, now) => {
   return m && !descansando(m, now) ? m : null;
 };
 
-// recompensa quem participou de uma ideia que fechou
-function premiarEquipe(ideia, r, now) {
-  const lucro = r > 0;
-  const rec = recompensa({ r, seguiuPlano: true, lucro });
-  const quem = ['estrategista', 'tecnico', 'risco', ...(ideia.favor?.length ? ['personalidades'] : [])].map(membro).filter(Boolean);
-  for (const m of quem) aplicarRecompensa(m, { ...rec, minutos: lucro ? 10 : 0, xp: Math.max(1, Math.round(rec.xp / 2)), motivo: lucro ? `ideia de ${ideia.symbol} fechou no alvo` : 'ideia fechou no stop, dentro do plano' }, now, { podeDescansarAgora: false });
-}
-
-// ---------- motor: o comitê do andar ----------
-async function ciclo() {
+// ---------- motor: o comitê do andar (turno.js, o mesmo código do turno 24 h) ----------
+async function buscarSnaps() {
   const now = Date.now();
-  const traders = S.andares[S.plat] || [];
-  const grupos = new Map();
-  for (const a of traders) {
-    const k = `${a.symbol}|${a.tf}`;
-    if (!grupos.has(k)) grupos.set(k, []);
-    grupos.get(k).push(a);
-  }
-  for (const sym of new Set(traders.map((a) => a.symbol))) atualizarRadar(sym);
-  const ideias = ideiasDoAndar();
-  // expira o que ficou esperando o Head por mais de 30 min (o mercado já andou)
-  for (const i of ideias) if (i.status === 'pendente' && now - i.t > 30 * 60e3) {
-    i.status = 'expirada';
-    i.motivoFinal = 'Expirou esperando o Head (30 min).';
-  }
-  await Promise.all([...grupos].map(async ([k, ags]) => {
+  const grupos = new Set((S.andares[S.plat] || []).map((a) => `${a.symbol}|${a.tf}`));
+  await Promise.all([...grupos].map(async (k) => {
     const cache = S.snaps.get(k);
     const intervalo = Math.max(15000, cache?.snap?.pollMs || 30000);
     if ((cache && now - cache.em < intervalo) || S.buscando.has(k)) return;
@@ -201,148 +178,64 @@ async function ciclo() {
       const [symbol, tf] = k.split('|');
       const r = await api(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
       if (!r.ok || r.data.erro) throw new Error(r.data.erro || `HTTP ${r.status}`);
-      const snap = r.data;
-      S.snaps.set(k, { snap, em: Date.now() });
-      if (snap.status?.simulado) S.simulado = true;
-      const contrato = ativo(symbol)?.contrato;
-      const closed = snap.candles.slice(0, -1);
-      const live = snap.candles.at(-1);
-      const mercadoAberto = snap.status?.mercado?.aberto !== false;
-      // sombras das ideias vetadas: o veto salvou ou custou?
-      for (const sb of (S.sombras[S.plat] || []).filter((x) => x.symbol === symbol && !x.desfecho)) {
-        avancarSombra(sb, closed);
-        if (sb.desfecho) {
-          const quem = membro(sb.vetadoPor) || membro('risco');
-          if (quem && sb.desfecho === 'teria batido o stop') aplicarRecompensa(quem, { minutos: 10, dopamina: 15, xp: 8, motivo: `o veto em ${symbol} evitou um stop` }, now, { podeDescansarAgora: false });
-          else if (quem) logEq(quem, now, `A ideia vetada em ${symbol} ${sb.desfecho}. Sem punição: veto é proteção.`);
-        }
-      }
-      for (const ag of ags) {
-        // 1) cuida das posições: stop e alvo vela a vela
-        const ev = [...processCandles(ag.conta, symbol, closed), ...(live ? processLive(ag.conta, symbol, live) : [])];
-        for (const e of ev) {
-          if (e.tipo !== 'fechada') continue;
-          const r = e.r ?? (e.resultado > 0 ? 1 : -1);
-          const seguiuPlano = e.motivo === 'stop' || e.motivo === 'alvo';
-          aplicarRecompensa(ag, recompensa({ r, seguiuPlano, lucro: e.resultado > 0 }), now, { podeDescansarAgora: false });
-          ag.humor.perdasSeguidas = e.resultado < 0 ? (ag.humor.perdasSeguidas || 0) + 1 : 0;
-          if (ag.humor.perdasSeguidas >= 2) {
-            ag.humor.descansoAte = now + 15 * 60e3;
-            ag.humor.motivo = 'Pausa de revisão de 15 min depois de 2 perdas seguidas (coach).';
-            ag.humor.perdasSeguidas = 0;
-            const coach = membro('coach');
-            if (coach) logEq(coach, now, `Mandei ${ag.nome} pausar 15 min para revisão, depois de 2 perdas seguidas.`);
-          }
-          const ideia = ideias.find((i) => i.id === e.projecao?.ideia);
-          if (ideia) {
-            ideia.status = 'fechada';
-            ideia.resultado = e.resultado;
-            ideia.r = e.r;
-            premiarEquipe(ideia, r, now);
-          }
-          S.som.efeito(e.resultado >= 0 ? 'ganho' : 'perda');
-          toast(`${ag.numero} · ${ag.nome}: ${e.desfecho} (${fmtMoeda(e.resultado, ag.conta.moeda, true)})`);
-        }
-        // 2) uma ideia por vela fechada, se o trader estiver na mesa
-        const lastT = closed.at(-1)?.t;
-        if (!ag.ligado || lastT == null || ag.ultimaVelaDecidida === lastT) continue;
-        ag.ultimaVelaDecidida = lastT;
-        if (descansando(ag, now)) continue;
-        const tec = trabalha('tecnico', now);
-        const pm = trabalha('estrategista', now);
-        if (!tec || !pm) {
-          ag.ultimaDecisao = { t: now, entrou: false, motivo: `${!tec ? 'O analista técnico' : 'O estrategista'} está no descanso: sem ideia nesta vela.` };
-          continue;
-        }
-        const { ideia, motivo } = montarIdeia({ trader: ag, snap, ctx: { agora: horaBrasilia(), hojeInicioMs: inicioDiaBrasilia(), mercadoAberto }, personalidades: S.radar[symbol]?.alertas || [], now });
-        if (!ideia) {
-          ag.ultimaDecisao = { t: now, entrou: false, motivo };
-          continue;
-        }
-        logEq(pm, now, `Ideia: ${ideia.lado} ${symbol} ${tf} para ${ag.nome}. ${ideia.titulo}.`);
-        logEq(tec, now, `Cenário de ${symbol}: ${ideia.titulo} (força ${ideia.forca}).`);
-        ideias.push(ideia);
-        // 3) risco
-        const rk = trabalha('risco', now);
-        const st = statsAndar(tradersDoAndar(), opts());
-        const avaliacao = rk ? avaliarRisco(ideia, { traders, resultadoDia: st.fechadoHoje, saldoAndar: traders.reduce((s2, t) => s2 + t.conta.saldoInicial, 0) }) : null;
-        if (avaliacao && !avaliacao.ok) {
-          ideia.status = 'vetada';
-          ideia.motivoFinal = `Risco vetou: ${avaliacao.motivo}`;
-          logEq(rk, now, `Vetei ${symbol}: ${avaliacao.motivo}`);
-          (S.sombras[S.plat] = S.sombras[S.plat] || []).push({ ...ideia, vetadoPor: 'risco' });
-          ag.ultimaDecisao = { t: now, entrou: false, motivo: ideia.motivoFinal };
-          continue;
-        }
-        ideia.pareceres.push(rk ? `Risco: ${avaliacao.motivo}` : 'Risco: o gestor está no descanso, a ideia sobe para o Head.');
-        if (rk) logEq(rk, now, `Aprovei o risco de ${symbol}.`);
-        // 4) compliance + autonomia
-        const cp = trabalha('compliance', now);
-        const rota = rotear(ideia, { autonomia: rk && cp ? S.autonomia : 'manual', mercadoAberto });
-        ideia.pareceres.push(`Compliance: ${rota.motivo}`);
-        if (cp) logEq(cp, now, `${symbol}: ${rota.motivo}`);
-        if (rota.destino === 'bloqueada') {
-          ideia.status = 'bloqueada';
-          ideia.motivoFinal = rota.motivo;
-          (S.sombras[S.plat] = S.sombras[S.plat] || []).push({ ...ideia, vetadoPor: 'compliance' });
-          ag.ultimaDecisao = { t: now, entrou: false, motivo: rota.motivo };
-        } else if (rota.destino === 'head') {
-          ideia.status = 'pendente';
-          ag.ultimaDecisao = { t: now, entrou: false, motivo: 'Ideia esperando o Head na Caixa.' };
-          toast(`Nova ideia esperando você: ${ideia.lado} ${symbol}.`);
-          S.som.efeito('entrada');
-        } else executarIdeia(ideia, ag, live?.c ?? closed.at(-1).c, now);
-      }
+      S.snaps.set(k, { snap: r.data, em: Date.now() });
     } catch (e) {
       S.erro = e.message;
     } finally {
       S.buscando.delete(k);
     }
   }));
-  rotinasEquipe(now);
+}
+
+function mostrarEventos(ev) {
+  for (const e of ev) {
+    if (e.tipo === 'fechada') {
+      S.som.efeito(e.resultado >= 0 ? 'ganho' : 'perda');
+      toast(`${e.numero} · ${e.nome}: ${e.desfecho} (${fmtMoeda(e.resultado, e.moeda, true)})`);
+    } else if (e.tipo === 'ideia-head') {
+      S.som.efeito('entrada');
+      toast(`Nova ideia esperando você: ${e.lado} ${e.symbol}.`);
+    } else if (e.tipo === 'entrada') S.som.efeito('entrada');
+    else if (e.tipo === 'aprendizado') toast(`Cérebro: ${e.texto}`);
+  }
+}
+
+async function ciclo() {
+  const now = Date.now();
+  if (S.modo24h) {
+    await carregarServidor();
+    render();
+    return;
+  }
+  for (const sym of new Set((S.andares[S.plat] || []).map((a) => a.symbol))) atualizarRadar(sym);
+  await buscarSnaps();
+  const snaps = new Map([...S.snaps].map(([k, v]) => [k, v.snap]));
+  S.simulado = [...snaps.values()].some((x) => x.status?.simulado);
+  const ev = turnoAndar(S, S.plat, { snaps, radar: S.radar, contratoDe: (sym) => ativo(sym)?.contrato, now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true });
+  mostrarEventos(ev);
   store.setItem('npt-esc-atualizado', String(Date.now()));
   salvar();
   render();
 }
 
-function executarIdeia(ideia, trader, preco, now) {
-  try {
-    executar(trader, ideia, { contrato: ativo(ideia.symbol)?.contrato, preco, now });
-    ideia.status = 'executada';
-    trader.ultimaDecisao = { t: now, entrou: true, motivo: `${ideia.titulo} (${ideia.pareceres.at(-1)})` };
-    S.som.efeito('entrada');
-  } catch (e) {
-    ideia.status = 'recusada';
-    ideia.motivoFinal = e.message;
-    trader.ultimaDecisao = { t: now, entrou: false, motivo: e.message };
+// ---------- modo 24 h: o turno roda no GitHub Actions e a página só mostra ----------
+async function carregarServidor() {
+  const r = await api('/api/escritorio/estado').catch(() => null);
+  const e = r?.ok ? r.data.estado : null;
+  if (!e || r.data.idadeMin > 20) {
+    S.modo24h = false;
+    S.estado24h = r?.ok ? r.data : null;
+    return false;
   }
-}
-
-// controller, quant e coach
-function rotinasEquipe(now) {
-  const todos = agentesDoAndar().filter((a) => a.fonte !== 'mt5');
-  coachRodada(todos, now);
-  const ctrl = trabalha('controller', now);
-  if (ctrl && now - S.ultimoController > 10 * 60e3) {
-    S.ultimoController = now;
-    const st = statsAndar(tradersDoAndar(), opts());
-    logEq(ctrl, now, `Fechamento parcial: ${fmtMoeda(st.fechadoHoje, moedaDe(), true)} hoje em ${st.lancamentosHoje} lançamentos, ${fmtMoeda(st.aberto, moedaDe(), true)} em aberto, DD do dia ${fmtMoeda(st.ddMax, moedaDe())}.`);
-  }
-  const q = trabalha('quant', now);
-  if (q && now - S.ultimoQuant > 30 * 60e3) {
-    S.ultimoQuant = now;
-    const sug = (S.sugestoes[S.plat] = S.sugestoes[S.plat] || []);
-    for (const t of S.andares[S.plat] || []) {
-      const h = t.conta.historico;
-      if (h.length < 10 || sug.some((x) => x.agente === t.id && !x.decidida)) continue;
-      const ac = h.filter((x) => x.resultado > 0).length / h.length;
-      const exp = h.reduce((a, x) => a + (x.r ?? 0), 0) / h.length;
-      if (exp < 0) {
-        sug.push({ id: `s${now.toString(36)}${t.numero}`, t: now, agente: t.id, texto: `${t.nome} tem expectativa de ${exp.toFixed(2).replace('.', ',')}R em ${h.length} operações (acerto ${Math.round(ac * 100)}%). Sugiro subir a força mínima de ${t.cfg.pontuacaoMin} para ${Math.min(90, t.cfg.pontuacaoMin + 10)}.`, campo: 'pontuacaoMin', valor: Math.min(90, t.cfg.pontuacaoMin + 10) });
-        logEq(q, now, `Sugestão para ${t.nome} enviada ao Head.`);
-      }
-    }
-  }
+  const antes = S.estado24hEm;
+  S.modo24h = true;
+  S.estado24h = r.data;
+  S.estado24hEm = e.atualizado;
+  for (const k of ['andares', 'equipe', 'ideias', 'sombras', 'sugestoes']) S[k] = e[k] || {};
+  S.autonomia = e.autonomia || S.autonomia;
+  for (const [sym, c] of Object.entries(e.radarCache || {})) if (!S.radar[sym]) S.radar[sym] = { ...c.v, pessoas: [] };
+  if (antes && antes !== e.atualizado) mostrarEventos((e.eventos || []).filter((x) => x.plat === S.plat && x.t > antes));
+  return true;
 }
 
 // ---------- gráfico em degraus (SVG) com dica pelo mouse, toque e setas ----------
@@ -469,8 +362,13 @@ function render() {
   S.cena?.setHeadPendentes(pend);
   const avisos = [];
   avisos.push('Contas demo dos robôs: cotações reais, dinheiro simulado. Os robôs trabalham enquanto o escritório está aberto; ao voltar, eles conferem stop e alvo nas velas que passaram.');
-  if (S.simulado) avisos.unshift('Atenção: alguma fonte de preço caiu e há agentes operando com dados SIMULADOS.');
+  if (S.simulado) avisos.unshift('Atenção: alguma fonte de preço caiu. Nesses ativos os robôs ficam parados: o escritório não opera nem aprende com dado simulado.');
   $('aviso').textContent = avisos[0];
+  const tu = $('modoTurno');
+  tu.classList.toggle('local', !S.modo24h);
+  tu.innerHTML = S.modo24h
+    ? `<b>● Turno 24 h ligado</b>: os robôs trabalham no servidor mesmo com o site fechado. Último turno há ${S.estado24h?.idadeMin ?? 0} min.`
+    : `<b>● Modo local</b>: os robôs trabalham enquanto esta página está aberta.${S.estado24h?.motivo ? ` ${esc(S.estado24h.motivo)}` : ''}`;
   $('aviso').classList.toggle('warn', S.simulado);
 
   // lista acessível
@@ -546,6 +444,10 @@ function renderPainelEquipe(m) {
   $('pKpi').textContent = f.kpi;
   $('pInsp').textContent = f.inspiracao;
   renderHumor(m);
+  $('pCerebroBox').hidden = true;
+  $('pGradBox').hidden = true;
+  $('pSkillsBox').hidden = false;
+  $('pSkills').innerHTML = (SKILLS[m.funcao] || []).map((k) => `<code>${esc(k)}</code>`).join('');
   $('pKpis').hidden = true;
   $('pGraficoBloco').hidden = true;
   $('pPersonalizar').hidden = true;
@@ -563,7 +465,22 @@ function renderPainel() {
   $('pFuncao').hidden = true;
   $('pKpis').hidden = false;
   $('pGraficoBloco').hidden = false;
-  if (a.fonte !== 'mt5') renderHumor(a);
+  $('pSkillsBox').hidden = a.fonte === 'mt5';
+  $('pSkills').innerHTML = SKILLS.trader.map((k) => `<code>${esc(k)}</code>`).join('');
+  $('pCerebroBox').hidden = a.fonte === 'mt5';
+  $('pGradBox').hidden = a.fonte === 'mt5';
+  if (a.fonte !== 'mt5') {
+    renderHumor(a);
+    const c = a.cerebro || cerebroNovo();
+    $('pAprender').checked = c.aprender !== false;
+    $('pAprender').disabled = S.modo24h;
+    const nCtx = Object.keys(c.ctx).length;
+    $('pCerebroTxt').textContent = `${nCtx} contextos medidos (sessão + viés + força). ${c.evitar.length ? `Evita: ${c.evitar.map((x) => x.replace(/\|/g, ', ')).join('; ')}. ` : ''}${c.preferir.length ? `Prefere: ${c.preferir.map((x) => x.replace(/\|/g, ', ')).join('; ')}. ` : ''}Ajusta sozinho só depois de 20 operações no mesmo contexto e só na demo.`;
+    $('pLicoes').innerHTML = c.licoes.slice(-6).reverse().map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}${l.ajuste ? ` <b>${esc(l.ajuste)}</b>` : ''}</li>`).join('') || '<li>Nenhuma lição ainda: ela vem depois da primeira operação fechada.</li>';
+    const g = graduacao(a);
+    $('pGradTxt').innerHTML = `<b class="${g.apto ? 'up' : ''}">${g.apto ? 'Apto' : 'Ainda não apto'}</b>. ${esc(g.resumo)}`;
+    $('pGrad').innerHTML = g.itens.map((i) => `<li class="${i.ok ? 'ok' : ''}"><span class="ic">${i.ok ? '✓' : '○'}</span><span>${esc(i.nome)} <span class="muted">(${esc(i.meta)})</span></span><span class="v">${i.valor ?? '—'}</span>${i.prog != null ? `<span class="pb"><i style="width:${Math.round(i.prog * 100)}%"></i></span>` : ''}</li>`).join('');
+  }
   const s = statsAgente(a, opts());
   const b = BANCADAS[a.bancada];
   const m = s.moeda;
@@ -710,16 +627,26 @@ function renderCaixa() {
   $('caixaHist').innerHTML = ideiasDoAndar().filter((i) => i.status !== 'pendente').slice(-12).reverse().map((i) => `<li><time>${hhmm(i.t)}</time>${i.lado} ${esc(i.symbol)}: ${st[i.status] || i.status}${i.resultado != null ? ` (${fmtMoeda(i.resultado, moedaDe(), true)})` : ''}${i.motivoFinal ? `. ${esc(i.motivoFinal)}` : ''}</li>`).join('') || '<li>Nenhuma decisão ainda.</li>';
 }
 
-function decidirIdeia(id, ok) {
+async function decidirIdeia(id, ok) {
   const i = ideiasDoAndar().find((x) => x.id === id && x.status === 'pendente');
   if (!i) return;
   const now = Date.now();
+  if (S.modo24h) {
+    // o turno 24 h executa: aqui só registramos a decisão
+    const r = await api('/api/escritorio/head', { method: 'POST', body: { plat: S.plat, ideia: id, ok } });
+    if (!r.ok) return toast(r.data.erro || 'Não foi possível enviar a decisão.');
+    i.status = 'enviada';
+    i.motivoFinal = `${ok ? 'Aprovada' : 'Não aprovada'} por você; o turno 24 h aplica em até 5 min.`;
+    toast(i.motivoFinal);
+    render();
+    return renderCaixa();
+  }
   if (ok) {
     const t = (S.andares[S.plat] || []).find((x) => x.id === i.traderId);
     const snap = S.snaps.get(`${i.symbol}|${i.tf}`)?.snap;
     if (!t || !snap) return toast('Sem cotação deste ativo agora. Tente de novo em instantes.');
     i.pareceres.push('Head: aprovado.');
-    executarIdeia(i, t, snap.candles.at(-1).c, now);
+    executarIdeia(i, t, snap.candles.at(-1).c, now, ativo(i.symbol)?.contrato);
     toast(i.status === 'executada' ? `Aprovada: ${i.lado} ${i.symbol} executada na demo.` : `Não deu para executar: ${i.motivoFinal}`);
   } else {
     i.status = 'reprovada';
@@ -745,9 +672,16 @@ async function decidirFala(id, ok) {
   if (!$('radar').hidden) renderRadar();
 }
 
-function decidirSugestao(id, ok) {
+async function decidirSugestao(id, ok) {
   const x = (S.sugestoes[S.plat] || []).find((y) => y.id === id);
   if (!x) return;
+  if (S.modo24h) {
+    const r = await api('/api/escritorio/head', { method: 'POST', body: { tipo: 'sugestao', plat: S.plat, ideia: id, ok } });
+    if (!r.ok) return toast(r.data.erro || 'Não foi possível enviar.');
+    x.decidida = ok ? 'aplicada' : 'ignorada';
+    toast('Enviado ao turno 24 h (aplica em até 5 min).');
+    return renderCaixa();
+  }
   x.decidida = ok ? 'aplicada' : 'ignorada';
   const t = (S.andares[S.plat] || []).find((a) => a.id === x.agente);
   if (ok && t) {
@@ -847,6 +781,7 @@ function ligarEventos() {
   document.querySelectorAll('input[name="autonomia"]').forEach((r) => r.addEventListener('change', () => {
     S.autonomia = r.value;
     store.setItem('npt-esc-autonomia', r.value);
+    if (S.modo24h) api('/api/escritorio/head', { method: 'POST', body: { tipo: 'autonomia', plat: S.plat, valor: r.value } }).then((x) => !x.ok && toast(x.data.erro || 'Não foi possível enviar a autonomia.'));
     $('autonomiaTexto').textContent = AUTONOMIAS[r.value];
     toast(AUTONOMIAS[r.value]);
   }));
@@ -874,11 +809,13 @@ function ligarEventos() {
     a.click();
   };
   $('btnNovo').onclick = () => {
+    if (S.modo24h) return toast('No turno 24 h a equipe é definida no servidor. Desligue o turno para contratar pelo navegador.');
     const lista = S.andares[S.plat];
     if (lista.length >= MAX_AGENTES) return toast(`Limite de ${MAX_AGENTES} agentes por andar.`);
     const at = platCfg().ativos.find((x) => x.contrato);
     const numero = Math.max(0, ...lista.map((a) => a.numero)) + 1;
     const ag = createAgente({ numero, nome: `Agente ${numero}`, bancada: 'daytraders', symbol: at.symbol, tf: 'M15' }, { plataforma: S.plat, moeda: moedaDe() });
+    Object.assign(ag, { humor: humorNovo(), cerebro: cerebroNovo() });
     lista.push(ag);
     salvar();
     renderAndares();
@@ -916,6 +853,14 @@ function ligarEventos() {
     toast('Agente atualizado.');
     if (mudouMercado) ciclo();
   });
+  $('pAprender').onchange = (e) => {
+    const a = (S.andares[S.plat] || []).find((x) => x.id === S.aberto);
+    if (!a || S.modo24h) return;
+    a.cerebro = a.cerebro || cerebroNovo();
+    a.cerebro.aprender = e.target.checked;
+    salvar();
+    toast(e.target.checked ? `${a.nome} volta a aprender sozinho na demo.` : `${a.nome} para de ajustar sozinho (o que já aprendeu fica guardado).`);
+  };
   $('pZerar').onclick = () => {
     const a = (S.andares[S.plat] || []).find((x) => x.id === S.aberto);
     if (!a || !confirm(`Zerar a conta demo de ${a.nome}? O histórico dele será apagado.`)) return;
@@ -965,6 +910,7 @@ async function iniciar() {
   ligarEventos();
   const pCena = iniciarCena();
   await Promise.all([carregar(), carregarMt5()]);
+  await carregarServidor();
   renderAndares();
   await pCena;
   render();
