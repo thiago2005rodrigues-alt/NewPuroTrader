@@ -24,6 +24,10 @@
     {
       "source": "/termos",
       "destination": "/termos.html"
+    },
+    {
+      "source": "/escritorio",
+      "destination": "/escritorio.html"
     }
   ],
   "headers": [

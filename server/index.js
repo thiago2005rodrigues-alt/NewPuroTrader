@@ -45,7 +45,7 @@ const server = createServer(async (req, res) => {
     }
 
     // arquivos estáticos
-    const pretty = { '/': '/index.html', '/admin': '/admin.html', '/termos': '/termos.html' };
+    const pretty = { '/': '/index.html', '/admin': '/admin.html', '/termos': '/termos.html', '/escritorio': '/escritorio.html' };
     const pn = url.pathname.startsWith('/admin/') ? '/admin.html' : pretty[url.pathname] || url.pathname;
     const path = normalize(pn).replace(/^(\.\.[/\\])+/, '');
     const file = join(PUBLIC, path);
