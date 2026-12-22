@@ -12,8 +12,8 @@ process.env.STORE_FILE = join(mkdtempSync(join(tmpdir(), 'npt-esc-')), 'store.js
 process.env.ESCRITORIO_TOKEN = 'token-de-teste-com-mais-de-24-caracteres';
 
 const A = await import('../public/js/escritorio/agentes.js');
-const { validarRelatorio, mesclar, _setFetchEstado } = await import('../server/escritorio.js');
-const { tokenServico } = await import('../server/auth.js');
+const { validarRelatorio, mesclar, _setFetchEstado } = await import('../server/escritorio/api.js');
+const { tokenServico } = await import('../server/acesso/auth.js');
 const { default: handler } = await import('../api/index.js');
 
 const contrato = { valorPorPontoPorLote: 100, loteMin: 0.01, passo: 0.01, unidade: 'lotes' };
@@ -149,8 +149,8 @@ test('API: relatório exige token e o escritório devolve a conta com login encu
 test('página /escritorio existe e carrega o Three.js do próprio site', async () => {
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(new URL('../public/escritorio.html', import.meta.url), 'utf8');
-  assert.match(html, /\/js\/escritorio\/app\.js/);
-  const cena = readFileSync(new URL('../public/js/escritorio/cena.js', import.meta.url), 'utf8');
+  assert.match(html, /\/js\/escritorio\/inicio\.js/);
+  const cena = readFileSync(new URL('../public/js/escritorio/cena/pecas.js', import.meta.url), 'utf8');
   assert.match(cena, /vendor\/three\.module\.min\.js/);
   assert.doesNotMatch(cena, /https?:\/\/[^'"]*three/, 'sem CDN: a CSP só permite scripts do próprio site');
 });

@@ -4,7 +4,7 @@ import { SYMBOLS, TIMEFRAMES } from './config.js';
 import { pickProvider, simulated } from './feeds/providers.js';
 import { analyze, narrate } from './engine/analysis.js';
 import { statusFor } from './feeds/hub.js';
-import { loadAdminConfig } from './adminconfig.js';
+import { loadAdminConfig } from './acesso/adminconfig.js';
 import { applyRules } from './engine/regras.js';
 import { loadBiblioteca } from './estudos/biblioteca.js';
 import { safeSettlement, redact } from './feeds/b3.js';
@@ -42,7 +42,12 @@ export async function buildSnapshot(symbol, tf) {
   const lastT = closed.at(-1)?.t ?? 0;
   const ctx = { symbol, tf, decimals: spec.decimals };
   const textos = [...narrate(null, cur, ctx), ...narrate(prev, cur, ctx)];
-  const narration = textos.map((texto, i) => ({ id: `${lastT}:${i === 0 ? 'resumo' : texto}`, t: lastT * 1000, texto, tipo: i === 0 ? 'resumo' : 'mercado' }));
+  const narration = textos.map((texto, i) => ({
+    id: `${lastT}:${i === 0 ? 'resumo' : texto}`,
+    t: lastT * 1000,
+    texto,
+    tipo: i === 0 ? 'resumo' : 'mercado',
+  }));
   return {
     symbol,
     tf,

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.ResizeObserver ||= class { observe() {} };
-const { CandleChart } = await import('../public/js/chart.js');
+const { CandleChart } = await import('../public/js/grafico/velas.js');
 
 function fakeChart(candles, per) {
   const textos = [];

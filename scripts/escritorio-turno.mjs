@@ -17,7 +17,10 @@ const TF_SEC = { M1: 60, M5: 300, M15: 900, H1: 3600, H4: 14400, D1: 86400 };
 const log = (...a) => console.log('[turno]', ...a);
 
 async function api(path) {
-  const r = await fetch(`${SITE}${path}`, { headers: TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}, signal: AbortSignal.timeout(25000) });
+  const r = await fetch(`${SITE}${path}`, {
+    headers: TOKEN ? { authorization: `Bearer ${TOKEN}` } : {},
+    signal: AbortSignal.timeout(25000),
+  });
   let d = {};
   try {
     d = await r.json();
@@ -93,7 +96,15 @@ async function main() {
         try {
           const r = await api(`/api/news?symbol=${encodeURIComponent(symbol)}&h=aovivo`);
           // guarda só o que interessa ao repórter (alto impacto, últimas 6 h): o estado fica pequeno
-          e.noticiasCache[symbol] = { em: now, itens: r.exemplo ? [] : (r.itens || []).filter((x) => x.impacto >= 70 && now - x.t < 6 * 3600e3).slice(0, 8).map(({ titulo, impacto, direcao, t, fonte }) => ({ titulo, impacto, direcao, t, fonte })) };
+          e.noticiasCache[symbol] = {
+            em: now,
+            itens: r.exemplo
+              ? []
+              : (r.itens || [])
+                  .filter((x) => x.impacto >= 70 && now - x.t < 6 * 3600e3)
+                  .slice(0, 8)
+                  .map(({ titulo, impacto, direcao, t, fonte }) => ({ titulo, impacto, direcao, t, fonte })),
+          };
         } catch (err) {
           log(p.id, symbol, 'notícias falharam:', err.message);
         }
@@ -103,14 +114,31 @@ async function main() {
       if (!c || now - c.em > 60 * 60e3) {
         try {
           const r = await api(`/api/calendario?symbol=${encodeURIComponent(symbol)}`);
-          e.calCache[symbol] = { em: now, eventos: (r.eventos || []).filter((x) => x.impacto === 'alto').slice(0, 10).map(({ t, titulo, pais, impacto }) => ({ t, titulo, pais, impacto })) };
+          e.calCache[symbol] = {
+            em: now,
+            eventos: (r.eventos || [])
+              .filter((x) => x.impacto === 'alto')
+              .slice(0, 10)
+              .map(({ t, titulo, pais, impacto }) => ({ t, titulo, pais, impacto })),
+          };
         } catch (err) {
           log(p.id, symbol, 'calendário falhou:', err.message);
         }
       }
       calendario[symbol] = e.calCache[symbol]?.eventos || [];
     }
-    const ctx = { snaps, radar, noticias, calendario, contratoDe: contratoDe(p.id), now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true };
+    const ctx = {
+      snaps,
+      radar,
+      noticias,
+      calendario,
+      contratoDe: contratoDe(p.id),
+      now,
+      agora: horaBrasilia(now),
+      hojeInicioMs: inicioDiaBrasilia(now),
+      semanaInicioMs: inicioSemanaBrasilia(now),
+      headPresente: true,
+    };
     // autonomia, "desligar tudo" e os andares valem para todos os mercados; o resto só para o mercado da decisão
     const global = (d) => d.tipo === 'autonomia' || (d.tipo === 'ligar' && d.alvo !== 'mercado');
     const minhas = decisoes.filter((d) => d.plat === p.id || global(d));
@@ -118,7 +146,9 @@ async function main() {
     // decisão de ideia que ainda não existe aqui fica para o próximo turno; o resto é marcado como aplicado
     e.headAplicadas.push(...minhas.filter((d) => global(d) || aplicadas.includes(d.id) || aplicadas.includes(d.ideia)).map((d) => d.id));
     const ev = turnoAndar(e, p.id, ctx);
-    resumo.push(`${p.id}: ${snaps.size} snapshots, ${ev.length} eventos${aplicadas.length ? `, ${aplicadas.length} decisões do Head` : ''}`);
+    resumo.push(
+      `${p.id}: ${snaps.size} snapshots, ${ev.length} eventos${aplicadas.length ? `, ${aplicadas.length} decisões do Head` : ''}`,
+    );
     e.eventos = [...(e.eventos || []), ...ev.map((x) => ({ ...x, plat: p.id, t: now }))].slice(-80);
   }
   e.headAplicadas = e.headAplicadas.slice(-500);

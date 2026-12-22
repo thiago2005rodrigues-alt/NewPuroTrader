@@ -1,8 +1,8 @@
 // Metas e disciplina: mede seguir o plano, nunca o lucro.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarMetas, avaliarOperacao, resumoDisciplina, avisoBoleta, riscoPctDe, METAS_PADRAO } from '../public/js/disciplina.js';
-import { createAccount, openPosition, moverNiveis } from '../public/js/demo.js';
+import { normalizarMetas, avaliarOperacao, resumoDisciplina, avisoBoleta, riscoPctDe, METAS_PADRAO } from '../public/js/conta/disciplina.js';
+import { createAccount, openPosition, moverNiveis } from '../public/js/conta/demo.js';
 
 const T0 = Date.parse('2026-12-14T13:00:00Z') / 1000; // segunda, 10h em Brasília
 const trade = (i, extra = {}) => ({ id: `h${i}`, aberta: T0 + i * 3600, fechada: T0 + i * 3600 + 600, entrada: 100, entradaPlano: 100, stop: 99, stopInicial: 99, lotes: 1, lotesIniciais: 1, valorPonto: 100, resultado: 50, projecao: { riscoPct: 1 }, ...extra });

@@ -6,7 +6,18 @@ export const VERSAO = 1;
 export const TIPOS_FONTE = ['youtube', 'livro', 'artigo', 'trader'];
 export const PAISES = ['BR', 'UK', 'US', 'outro'];
 export const STATUS_FONTE = ['estudando', 'estudada', 'descartada'];
-export const CATEGORIAS = ['estrutura', 'suporte e resistência', 'vela', 'rompimento', 'falso rompimento', 'gestão de risco', 'sessão e horário', 'volume', 'psicologia', 'notícia'];
+export const CATEGORIAS = [
+  'estrutura',
+  'suporte e resistência',
+  'vela',
+  'rompimento',
+  'falso rompimento',
+  'gestão de risco',
+  'sessão e horário',
+  'volume',
+  'psicologia',
+  'notícia',
+];
 export const STATUS_REGRA = ['em teste', 'ativa', 'descartada'];
 
 // Campos que o motor sabe avaliar (ver server/engine/regras.js)
@@ -16,7 +27,10 @@ export const CAMPOS = {
   em_zona: { tipo: 'texto', valores: ['suporte', 'resistencia', 'nenhuma'] },
   zona_toques: { tipo: 'numero' },
   zona_inversao: { tipo: 'booleano' },
-  rompimento: { tipo: 'texto', valores: ['rompimento_alta', 'rompimento_baixa', 'falso_rompimento_alta', 'falso_rompimento_baixa', 'nenhum'] },
+  rompimento: {
+    tipo: 'texto',
+    valores: ['rompimento_alta', 'rompimento_baixa', 'falso_rompimento_alta', 'falso_rompimento_baixa', 'nenhum'],
+  },
   evento_estrutura: { tipo: 'texto', valores: ['BOS_alta', 'BOS_baixa', 'CHoCH_alta', 'CHoCH_baixa', 'nenhum'] },
   padrao_vies: { tipo: 'texto', valores: ['alta', 'baixa', 'neutro', 'nenhum'] },
   padrao: { tipo: 'lista' },
@@ -54,7 +68,8 @@ export function validateFonte(f) {
 }
 
 function validateCondicao(c, e) {
-  if (!isObj(c) || !Array.isArray(c.todos) || !c.todos.length || c.todos.length > 8) return e.push('condição precisa de "todos": [1 a 8 critérios]');
+  if (!isObj(c) || !Array.isArray(c.todos) || !c.todos.length || c.todos.length > 8)
+    return e.push('condição precisa de "todos": [1 a 8 critérios]');
   for (const [i, p] of c.todos.entries()) {
     const def = CAMPOS[p?.campo];
     if (!def) {
@@ -62,10 +77,17 @@ function validateCondicao(c, e) {
       continue;
     }
     if (!OPERADORES[p.op]) e.push(`critério ${i + 1}: operador "${p.op}" inválido`);
-    if (def.tipo === 'numero' && ['maior', 'menor', 'maior_igual', 'menor_igual', 'igual', 'diferente'].includes(p.op) && typeof p.valor !== 'number') e.push(`critério ${i + 1}: valor numérico esperado`);
+    if (
+      def.tipo === 'numero' &&
+      ['maior', 'menor', 'maior_igual', 'menor_igual', 'igual', 'diferente'].includes(p.op) &&
+      typeof p.valor !== 'number'
+    )
+      e.push(`critério ${i + 1}: valor numérico esperado`);
     if (def.tipo === 'booleano' && typeof p.valor !== 'boolean') e.push(`critério ${i + 1}: valor true ou false esperado`);
-    if (def.tipo === 'texto' && p.op === 'em' && !(Array.isArray(p.valor) && p.valor.every((v) => def.valores.includes(v)))) e.push(`critério ${i + 1}: lista com valores de ${def.valores.join(', ')}`);
-    if (def.tipo === 'texto' && ['igual', 'diferente'].includes(p.op) && !def.valores.includes(p.valor)) e.push(`critério ${i + 1}: valor deve ser ${def.valores.join(', ')}`);
+    if (def.tipo === 'texto' && p.op === 'em' && !(Array.isArray(p.valor) && p.valor.every((v) => def.valores.includes(v))))
+      e.push(`critério ${i + 1}: lista com valores de ${def.valores.join(', ')}`);
+    if (def.tipo === 'texto' && ['igual', 'diferente'].includes(p.op) && !def.valores.includes(p.valor))
+      e.push(`critério ${i + 1}: valor deve ser ${def.valores.join(', ')}`);
   }
 }
 
@@ -84,7 +106,8 @@ export function validateRegra(r, fontesIds) {
   const ef = r.efeito;
   if (!isObj(ef) || !['confluencia', 'filtro'].includes(ef.tipo)) e.push('efeito.tipo deve ser confluencia ou filtro');
   else if (ef.tipo === 'confluencia' && !['alta', 'baixa'].includes(ef.direcao)) e.push('efeito.direcao deve ser alta ou baixa');
-  else if (ef.tipo === 'filtro' && !['compra', 'venda', 'todos'].includes(ef.bloqueia)) e.push('efeito.bloqueia deve ser compra, venda ou todos');
+  else if (ef.tipo === 'filtro' && !['compra', 'venda', 'todos'].includes(ef.bloqueia))
+    e.push('efeito.bloqueia deve ser compra, venda ou todos');
   if (!STATUS_REGRA.includes(r.status)) e.push(`status deve ser ${STATUS_REGRA.join(', ')}`);
   if (!(Number.isInteger(r.peso) && r.peso >= 1 && r.peso <= 30)) e.push('peso inteiro de 1 a 30');
   return e;
@@ -125,7 +148,10 @@ export function mergeBiblioteca(atual, pacote) {
   for (const r of pacote.regras || []) {
     (regras.has(r.id) ? previa.regras.atualizadas : previa.regras.novas).push(r.id);
     // regra importada nunca entra ativa: precisa de amostra e da aprovação do admin
-    regras.set(r.id, { ...r, status: r.status === 'descartada' ? 'descartada' : regras.get(r.id)?.status === 'ativa' ? 'ativa' : 'em teste' });
+    regras.set(r.id, {
+      ...r,
+      status: r.status === 'descartada' ? 'descartada' : regras.get(r.id)?.status === 'ativa' ? 'ativa' : 'em teste',
+    });
   }
   return { biblioteca: { fontes: [...fontes.values()], regras: [...regras.values()] }, previa };
 }

@@ -80,11 +80,22 @@ export function jsonStore(file) {
     // ---------- vídeos ----------
     async listVideos() {
       await load();
-      return clone([...db.videos].sort((a, b) => String(b.data_exibicao).localeCompare(String(a.data_exibicao)) || b.criado_em.localeCompare(a.criado_em)));
+      return clone(
+        [...db.videos].sort(
+          (a, b) => String(b.data_exibicao).localeCompare(String(a.data_exibicao)) || b.criado_em.localeCompare(a.criado_em),
+        ),
+      );
     },
     async createVideo(v) {
       await load();
-      const row = { id: randomUUID(), titulo: v.titulo, caminho: v.caminho, data_exibicao: v.data_exibicao, pulavel: Boolean(v.pulavel), criado_em: now() };
+      const row = {
+        id: randomUUID(),
+        titulo: v.titulo,
+        caminho: v.caminho,
+        data_exibicao: v.data_exibicao,
+        pulavel: Boolean(v.pulavel),
+        criado_em: now(),
+      };
       db.videos.push(row);
       await save();
       return clone(row);

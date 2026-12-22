@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { forcaSinal, concordancia, viesFrase, rrTexto, riscoCenario, cenarioFraco, ordenarCenarios, resumoHermes, velaImportante, mudancasSessao, explicar, INFO_IDS, gatilhoCurto } from '../public/js/explica.js';
+import { forcaSinal, concordancia, viesFrase, rrTexto, riscoCenario, cenarioFraco, ordenarCenarios, resumoHermes, velaImportante, mudancasSessao, explicar, INFO_IDS, gatilhoCurto } from '../public/js/comum/explica.js';
 import { avaliarParecer, validarPlano, proximosEventos } from '../server/engine/parecer.js';
-import { sintetizar, limparTexto, hashTexto, usoHoje, _clearTtsCache, TtsError, MODELOS } from '../server/tts.js';
+import { sintetizar, limparTexto, hashTexto, usoHoje, _clearTtsCache, TtsError, MODELOS } from '../server/ia/tts.js';
 import { jsonStore } from '../server/store/json.js';
-import { normalizeMotores } from '../server/adminconfig.js';
+import { normalizeMotores } from '../server/acesso/adminconfig.js';
 import { analyze } from '../server/engine/analysis.js';
 import { marketStatus } from '../server/engine/sessions.js';
 
@@ -272,7 +272,7 @@ test('tts: texto limpo, hash estável e config do admin', () => {
 });
 
 test('cérebro rastreia o parecer e grava o desfecho por veredito', async () => {
-  const { createBrain, trackParecer, advanceVirtual, stats, trackScenario } = await import('../public/js/cerebro.js');
+  const { createBrain, trackParecer, advanceVirtual, stats, trackScenario } = await import('../public/js/conta/cerebro.js');
   const brain = createBrain();
   const contexto = { symbol: 'XAU/USD', tf: 'M5', sessao: 'londres', vies: 'comprador', estrutura: 'alta', padroes: [], regras: [] };
   const item = trackParecer(brain, { parecer: { veredito: 'Boa', plano: { lado: 'compra', entrada: 100, stop: 99, alvo: 102 } }, contexto, t: 1000 });

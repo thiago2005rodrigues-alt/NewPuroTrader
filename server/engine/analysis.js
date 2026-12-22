@@ -1,7 +1,7 @@
 // Motor de leitura de gráfico: estrutura, zonas SNR, rompimentos, padrões de vela e cenários.
 // Saída é determinística e explicável: cada conclusão traz o motivo.
 import { ema, rsi, atr, last } from './indicators.js';
-import { forcaSinal, LADO_VIES } from '../../public/js/explica.js';
+import { forcaSinal, LADO_VIES } from '../../public/js/comum/explica.js';
 
 // números no padrão brasileiro (4.123,72): o mesmo texto vai para a tela e para a voz
 const fmt = (n, d) => (n == null ? '-' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n));
@@ -47,10 +47,24 @@ export function marketStructure(candles, swings) {
   const lastH = highs.at(-1);
   const lastL = lows.at(-1);
   if (lastClose > lastH.price) {
-    eventos.push({ tipo: tendencia === 'baixa' ? 'CHoCH_alta' : 'BOS_alta', nivel: lastH.price, texto: tendencia === 'baixa' ? `Mudança de caráter: fechou acima do último topo ${fmt(lastH.price, 2)} contra a tendência de baixa.` : `Quebra de estrutura para cima: fechou acima do topo ${fmt(lastH.price, 2)}.` });
+    eventos.push({
+      tipo: tendencia === 'baixa' ? 'CHoCH_alta' : 'BOS_alta',
+      nivel: lastH.price,
+      texto:
+        tendencia === 'baixa'
+          ? `Mudança de caráter: fechou acima do último topo ${fmt(lastH.price, 2)} contra a tendência de baixa.`
+          : `Quebra de estrutura para cima: fechou acima do topo ${fmt(lastH.price, 2)}.`,
+    });
   }
   if (lastClose < lastL.price) {
-    eventos.push({ tipo: tendencia === 'alta' ? 'CHoCH_baixa' : 'BOS_baixa', nivel: lastL.price, texto: tendencia === 'alta' ? `Mudança de caráter: fechou abaixo do último fundo ${fmt(lastL.price, 2)} contra a tendência de alta.` : `Quebra de estrutura para baixo: fechou abaixo do fundo ${fmt(lastL.price, 2)}.` });
+    eventos.push({
+      tipo: tendencia === 'alta' ? 'CHoCH_baixa' : 'BOS_baixa',
+      nivel: lastL.price,
+      texto:
+        tendencia === 'alta'
+          ? `Mudança de caráter: fechou abaixo do último fundo ${fmt(lastL.price, 2)} contra a tendência de alta.`
+          : `Quebra de estrutura para baixo: fechou abaixo do fundo ${fmt(lastL.price, 2)}.`,
+    });
   }
   return { tendencia, motivo, eventos, ultimoTopo: lastH.price, ultimoFundo: lastL.price };
 }
@@ -59,10 +73,9 @@ export function marketStructure(candles, swings) {
 // Agrupa pivôs próximos (dentro de 0,6 ATR). Força = número de toques. Zona "flip" = já foi resistência e virou suporte (ou o contrário).
 export function snrZones(candles, swings, atrValue, maxZones = 6) {
   if (!atrValue) return [];
-  const pts = [
-    ...swings.highs.map((s) => ({ ...s, kind: 'topo' })),
-    ...swings.lows.map((s) => ({ ...s, kind: 'fundo' })),
-  ].sort((a, b) => a.price - b.price);
+  const pts = [...swings.highs.map((s) => ({ ...s, kind: 'topo' })), ...swings.lows.map((s) => ({ ...s, kind: 'fundo' }))].sort(
+    (a, b) => a.price - b.price,
+  );
   const tol = atrValue * 0.6;
   const maxWidth = atrValue * 1.2; // zona nunca fica mais larga que ~1 ATR
   const clusters = [];
@@ -120,22 +133,48 @@ export function candlePatterns(candles, atrValue) {
   const bull = (k) => k.c > k.o;
   const bear = (k) => k.c < k.o;
 
-  if (body(c) / range(c) < 0.1) out.push({ nome: 'Doji', vies: 'neutro', texto: 'Doji: indecisão. Vale mais quando aparece em zona de suporte ou resistência.' });
+  if (body(c) / range(c) < 0.1)
+    out.push({ nome: 'Doji', vies: 'neutro', texto: 'Doji: indecisão. Vale mais quando aparece em zona de suporte ou resistência.' });
   if (lower(c) >= 2 * body(c) && upper(c) <= body(c) * 0.6 && range(c) > atrValue * 0.6)
-    out.push({ nome: 'Martelo / Pin bar de alta', vies: 'alta', texto: 'Pavio inferior longo: o preço foi rejeitado embaixo (compradores defenderam).' });
+    out.push({
+      nome: 'Martelo / Pin bar de alta',
+      vies: 'alta',
+      texto: 'Pavio inferior longo: o preço foi rejeitado embaixo (compradores defenderam).',
+    });
   if (upper(c) >= 2 * body(c) && lower(c) <= body(c) * 0.6 && range(c) > atrValue * 0.6)
-    out.push({ nome: 'Estrela cadente / Pin bar de baixa', vies: 'baixa', texto: 'Pavio superior longo: o preço foi rejeitado em cima (vendedores defenderam).' });
+    out.push({
+      nome: 'Estrela cadente / Pin bar de baixa',
+      vies: 'baixa',
+      texto: 'Pavio superior longo: o preço foi rejeitado em cima (vendedores defenderam).',
+    });
   if (bear(b) && bull(c) && c.c >= b.o && c.o <= b.c && body(c) > body(b))
     out.push({ nome: 'Engolfo de alta', vies: 'alta', texto: 'Corpo de alta engoliu o corpo de baixa anterior.' });
   if (bull(b) && bear(c) && c.c <= b.o && c.o >= b.c && body(c) > body(b))
     out.push({ nome: 'Engolfo de baixa', vies: 'baixa', texto: 'Corpo de baixa engoliu o corpo de alta anterior.' });
   if (body(c) / range(c) > 0.85 && range(c) > atrValue * 1.3)
-    out.push({ nome: bull(c) ? 'Marubozu de alta' : 'Marubozu de baixa', vies: bull(c) ? 'alta' : 'baixa', texto: 'Vela cheia, quase sem pavio e maior que o normal: impulso forte. Evite entrar contra; evite também perseguir sem recuo.' });
-  if (c.h < b.h && c.l > b.l) out.push({ nome: 'Inside bar', vies: 'neutro', texto: 'Vela dentro da anterior: compressão. O rompimento da máxima ou mínima da mãe costuma definir a direção.' });
+    out.push({
+      nome: bull(c) ? 'Marubozu de alta' : 'Marubozu de baixa',
+      vies: bull(c) ? 'alta' : 'baixa',
+      texto: 'Vela cheia, quase sem pavio e maior que o normal: impulso forte. Evite entrar contra; evite também perseguir sem recuo.',
+    });
+  if (c.h < b.h && c.l > b.l)
+    out.push({
+      nome: 'Inside bar',
+      vies: 'neutro',
+      texto: 'Vela dentro da anterior: compressão. O rompimento da máxima ou mínima da mãe costuma definir a direção.',
+    });
   if (bear(a) && body(b) < body(a) * 0.4 && bull(c) && c.c > (a.o + a.c) / 2)
-    out.push({ nome: 'Estrela da manhã', vies: 'alta', texto: 'Três velas: queda, pausa e retomada compradora acima da metade da primeira.' });
+    out.push({
+      nome: 'Estrela da manhã',
+      vies: 'alta',
+      texto: 'Três velas: queda, pausa e retomada compradora acima da metade da primeira.',
+    });
   if (bull(a) && body(b) < body(a) * 0.4 && bear(c) && c.c < (a.o + a.c) / 2)
-    out.push({ nome: 'Estrela da noite', vies: 'baixa', texto: 'Três velas: alta, pausa e retomada vendedora abaixo da metade da primeira.' });
+    out.push({
+      nome: 'Estrela da noite',
+      vies: 'baixa',
+      texto: 'Três velas: alta, pausa e retomada vendedora abaixo da metade da primeira.',
+    });
   return out;
 }
 
@@ -148,14 +187,30 @@ export function breakouts(candles, zones, atrValue) {
   for (const z of zones) {
     // rompimento para cima: fechou acima da zona, veio de dentro/abaixo, corpo relevante
     if (p.c <= z.hi && c.c > z.hi + atrValue * 0.1 && c.c - c.o > atrValue * 0.5)
-      out.push({ tipo: 'rompimento_alta', zona: z, texto: `Rompimento para cima da zona ${fmt(z.lo, 2)}–${fmt(z.hi, 2)} com vela de força. Ideal: esperar reteste da zona como suporte.` });
+      out.push({
+        tipo: 'rompimento_alta',
+        zona: z,
+        texto: `Rompimento para cima da zona ${fmt(z.lo, 2)}–${fmt(z.hi, 2)} com vela de força. Ideal: esperar reteste da zona como suporte.`,
+      });
     if (p.c >= z.lo && c.c < z.lo - atrValue * 0.1 && c.o - c.c > atrValue * 0.5)
-      out.push({ tipo: 'rompimento_baixa', zona: z, texto: `Rompimento para baixo da zona ${fmt(z.lo, 2)}–${fmt(z.hi, 2)} com vela de força. Ideal: esperar reteste da zona como resistência.` });
+      out.push({
+        tipo: 'rompimento_baixa',
+        zona: z,
+        texto: `Rompimento para baixo da zona ${fmt(z.lo, 2)}–${fmt(z.hi, 2)} com vela de força. Ideal: esperar reteste da zona como resistência.`,
+      });
     // varredura de liquidez: pavio passa da zona e fecha de volta
     if (c.h > z.hi + atrValue * 0.15 && c.c < z.hi && z.papel === 'resistencia')
-      out.push({ tipo: 'falso_rompimento_alta', zona: z, texto: `Falso rompimento / varredura de liquidez acima de ${fmt(z.hi, 2)}: pavio passou e fechou de volta. Sinal de fraqueza compradora.` });
+      out.push({
+        tipo: 'falso_rompimento_alta',
+        zona: z,
+        texto: `Falso rompimento / varredura de liquidez acima de ${fmt(z.hi, 2)}: pavio passou e fechou de volta. Sinal de fraqueza compradora.`,
+      });
     if (c.l < z.lo - atrValue * 0.15 && c.c > z.lo && z.papel === 'suporte')
-      out.push({ tipo: 'falso_rompimento_baixa', zona: z, texto: `Falso rompimento / varredura de liquidez abaixo de ${fmt(z.lo, 2)}: pavio furou e fechou de volta. Sinal de força compradora.` });
+      out.push({
+        tipo: 'falso_rompimento_baixa',
+        zona: z,
+        texto: `Falso rompimento / varredura de liquidez abaixo de ${fmt(z.lo, 2)}: pavio furou e fechou de volta. Sinal de força compradora.`,
+      });
   }
   return out;
 }
@@ -166,12 +221,18 @@ function rsiDivergence(swings, rsiArr) {
   if (highs.length >= 2) {
     const [h1, h2] = highs.slice(-2);
     if (h2.price > h1.price && rsiArr[h2.i] != null && rsiArr[h1.i] != null && rsiArr[h2.i] < rsiArr[h1.i] - 2)
-      return { tipo: 'baixa', texto: 'Divergência de baixa: preço fez topo mais alto e o RSI fez topo mais baixo. Impulso comprador perdendo força.' };
+      return {
+        tipo: 'baixa',
+        texto: 'Divergência de baixa: preço fez topo mais alto e o RSI fez topo mais baixo. Impulso comprador perdendo força.',
+      };
   }
   if (lows.length >= 2) {
     const [l1, l2] = lows.slice(-2);
     if (l2.price < l1.price && rsiArr[l2.i] != null && rsiArr[l1.i] != null && rsiArr[l2.i] > rsiArr[l1.i] + 2)
-      return { tipo: 'alta', texto: 'Divergência de alta: preço fez fundo mais baixo e o RSI fez fundo mais alto. Impulso vendedor perdendo força.' };
+      return {
+        tipo: 'alta',
+        texto: 'Divergência de alta: preço fez fundo mais baixo e o RSI fez fundo mais alto. Impulso vendedor perdendo força.',
+      };
   }
   return null;
 }
@@ -210,7 +271,13 @@ export function analyze(candles, { decimals = 2, assetClass = 'fx', minVelas = 6
   if (divergencia) add(divergencia.tipo === 'alta' ? 10 : -10, divergencia.texto);
   if (rsiV > 70) add(-5, `RSI ${fmt(rsiV, 1)} sobrecomprado: comprar aqui é perseguir preço.`);
   if (rsiV < 30) add(5, `RSI ${fmt(rsiV, 1)} sobrevendido: vender aqui é perseguir preço.`);
-  const score = Math.max(-100, Math.min(100, fatores.reduce((s, f) => s + f.peso, 0)));
+  const score = Math.max(
+    -100,
+    Math.min(
+      100,
+      fatores.reduce((s, f) => s + f.peso, 0),
+    ),
+  );
   const vies = score >= 25 ? 'comprador' : score <= -25 ? 'vendedor' : 'neutro';
 
   const suporte = [...zonas].filter((z) => z.hi < price).sort((x, y) => y.hi - x.hi)[0];
@@ -304,7 +371,10 @@ function buildScenarios({ price, atrV, suporte, resist, vies, rsiV, decimals }) 
 }
 
 const forcaTxt = (score) => `Força do sinal ${forcaSinal(score).nivel.toLowerCase()}`;
-const viesTxt = (c) => (c.vies === 'neutro' ? `Sem viés claro (aguardar), força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}` : `Viés de ${LADO_VIES[c.vies]}, força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}`);
+const viesTxt = (c) =>
+  c.vies === 'neutro'
+    ? `Sem viés claro (aguardar), força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}`
+    : `Viés de ${LADO_VIES[c.vies]}, força do sinal ${forcaSinal(c.score).nivel.toLowerCase()}`;
 
 // ---------- Narração: compara análise anterior x atual e gera frases novas ----------
 export function narrate(prev, cur, { symbol, tf, decimals = 2 } = {}) {
@@ -318,7 +388,9 @@ export function narrate(prev, cur, { symbol, tf, decimals = 2 } = {}) {
   if (prev.estrutura.tendencia !== cur.estrutura.tendencia)
     msgs.push(`Estrutura mudou de ${prev.estrutura.tendencia} para ${cur.estrutura.tendencia}. ${cur.estrutura.motivo}`);
   if (prev.confluencia.vies !== cur.confluencia.vies)
-    msgs.push(`Viés mudou de ${LADO_VIES[prev.confluencia.vies]} para ${LADO_VIES[cur.confluencia.vies]}. ${forcaTxt(cur.confluencia.score)}.`);
+    msgs.push(
+      `Viés mudou de ${LADO_VIES[prev.confluencia.vies]} para ${LADO_VIES[cur.confluencia.vies]}. ${forcaTxt(cur.confluencia.score)}.`,
+    );
   const key = (x) => x.tipo + Math.round(x.zona?.mid ?? x.nivel ?? 0);
   const prevR = new Set(prev.rompimentos.map(key));
   for (const b of cur.rompimentos) if (!prevR.has(key(b))) msgs.push(b.texto);
@@ -332,7 +404,10 @@ export function narrate(prev, cur, { symbol, tf, decimals = 2 } = {}) {
   for (const z of cur.zonas) {
     const inside = cur.preco >= z.lo && cur.preco <= z.hi;
     const wasInside = prev.preco >= z.lo && prev.preco <= z.hi;
-    if (inside && !wasInside) msgs.push(`Preço entrou na zona de ${z.papel} ${f(z.lo)}–${f(z.hi)} (${z.toques} toques${z.flip ? ', zona de inversão' : ''}). Observe a reação no fechamento.`);
+    if (inside && !wasInside)
+      msgs.push(
+        `Preço entrou na zona de ${z.papel} ${f(z.lo)}–${f(z.hi)} (${z.toques} toques${z.flip ? ', zona de inversão' : ''}). Observe a reação no fechamento.`,
+      );
   }
   return msgs;
 }

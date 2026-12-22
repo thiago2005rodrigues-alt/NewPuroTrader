@@ -73,7 +73,13 @@ export async function recordEvents(eventos, usuario = 'anon') {
       const k = `${usuario}:${e.tipo}:${id}:${e.simbolo}:${e.tf}:${e.t}:${origem}`;
       if (vistos.has(k)) continue;
       vistos.add(k);
-      const r = (stats.regras[id] ||= { disparos: 0, acertos: 0, erros: 0, porOrigem: { demo: { acertos: 0, erros: 0 }, rastreado: { acertos: 0, erros: 0 } }, porDia: {} });
+      const r = (stats.regras[id] ||= {
+        disparos: 0,
+        acertos: 0,
+        erros: 0,
+        porOrigem: { demo: { acertos: 0, erros: 0 }, rastreado: { acertos: 0, erros: 0 } },
+        porDia: {},
+      });
       if (e.tipo === 'disparo') r.disparos++;
       else {
         const campo = e.resultado === 'acerto' ? 'acertos' : 'erros';
@@ -89,7 +95,16 @@ export async function recordEvents(eventos, usuario = 'anon') {
         // últimas operações em que a regra disparou, para o "Ver no gráfico"
         if (origem === 'demo' && typeof e.simbolo === 'string') {
           r.operacoes ||= [];
-          r.operacoes.unshift({ simbolo: String(e.simbolo).slice(0, 12), plataforma: ['mt5', 'b3', 'cripto', 'nasdaq'].includes(e.plataforma) ? e.plataforma : null, tf: String(e.tf || '').slice(0, 4), t: Number(e.tVela || e.t) || null, resultado: e.resultado, lado: e.lado === 'venda' ? 'venda' : 'compra', seguiuBot: ['seguiu', 'contrariou'].includes(e.seguiuBot) ? e.seguiuBot : null, r: Number.isFinite(+e.r) ? +e.r : null });
+          r.operacoes.unshift({
+            simbolo: String(e.simbolo).slice(0, 12),
+            plataforma: ['mt5', 'b3', 'cripto', 'nasdaq'].includes(e.plataforma) ? e.plataforma : null,
+            tf: String(e.tf || '').slice(0, 4),
+            t: Number(e.tVela || e.t) || null,
+            resultado: e.resultado,
+            lado: e.lado === 'venda' ? 'venda' : 'compra',
+            seguiuBot: ['seguiu', 'contrariou'].includes(e.seguiuBot) ? e.seguiuBot : null,
+            r: Number.isFinite(+e.r) ? +e.r : null,
+          });
           r.operacoes = r.operacoes.slice(0, 30);
         }
       }

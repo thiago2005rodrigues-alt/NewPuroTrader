@@ -59,7 +59,18 @@ export function resumo(rs, { filtro = false } = {}) {
   };
 }
 
-export function backtestRegras(candles, biblioteca, { assetClass = 'fx', decimals = 2, horizonte = PADRAO.horizonte, rAlvo = PADRAO.rAlvo, minVelas = PADRAO.minVelas, amostraMinima = 30 } = {}) {
+export function backtestRegras(
+  candles,
+  biblioteca,
+  {
+    assetClass = 'fx',
+    decimals = 2,
+    horizonte = PADRAO.horizonte,
+    rAlvo = PADRAO.rAlvo,
+    minVelas = PADRAO.minVelas,
+    amostraMinima = 30,
+  } = {},
+) {
   const regras = (biblioteca?.regras || []).filter((r) => r.status !== 'descartada');
   const por = Object.fromEntries(regras.map((r) => [r.id, { rs: [], ocupadoAte: -1, operacoes: [] }]));
   const inicio = Math.max(60, minVelas);
@@ -79,7 +90,11 @@ export function backtestRegras(candles, biblioteca, { assetClass = 'fx', decimal
       }
       if (!ok) continue;
       const filtro = r.efeito?.tipo !== 'confluencia';
-      const lados = filtro ? (r.efeito?.bloqueia === 'todos' ? ['compra', 'venda'] : [r.efeito?.bloqueia]) : [r.efeito?.direcao === 'baixa' ? 'venda' : 'compra'];
+      const lados = filtro
+        ? r.efeito?.bloqueia === 'todos'
+          ? ['compra', 'venda']
+          : [r.efeito?.bloqueia]
+        : [r.efeito?.direcao === 'baixa' ? 'venda' : 'compra'];
       for (const lado of lados.filter((l) => l === 'compra' || l === 'venda')) {
         const t = simularTrade(candles, i, lado, a.atr, { horizonte, rAlvo });
         if (!t) continue;
@@ -92,7 +107,16 @@ export function backtestRegras(candles, biblioteca, { assetClass = 'fx', decimal
   const linhas = regras.map((r) => {
     const filtro = r.efeito?.tipo !== 'confluencia';
     const s = resumo(por[r.id].rs, { filtro });
-    return { id: r.id, descricao: r.descricao, status: r.status, efeito: filtro ? `filtra ${r.efeito?.bloqueia}` : `confluência para ${r.efeito?.direcao}`, filtro, ...s, amostraPequena: s.sinais < amostraMinima, operacoes: por[r.id].operacoes };
+    return {
+      id: r.id,
+      descricao: r.descricao,
+      status: r.status,
+      efeito: filtro ? `filtra ${r.efeito?.bloqueia}` : `confluência para ${r.efeito?.direcao}`,
+      filtro,
+      ...s,
+      amostraPequena: s.sinais < amostraMinima,
+      operacoes: por[r.id].operacoes,
+    };
   });
   return {
     velas: candles.length,
@@ -100,6 +124,7 @@ export function backtestRegras(candles, biblioteca, { assetClass = 'fx', decimal
     ate: candles.at(-1)?.t ?? null,
     metodo: { horizonte, rAlvo, stopAtr: 1, custos: false },
     regras: linhas.sort((x, y) => (y.sinais ? 1 : 0) - (x.sinais ? 1 : 0) || (y.expectativa ?? -9) - (x.expectativa ?? -9)),
-    aviso: 'Resultado passado não garante resultado futuro. Backtest simples, sem custos, spread nem slippage, sobre as velas disponíveis da fonte.',
+    aviso:
+      'Resultado passado não garante resultado futuro. Backtest simples, sem custos, spread nem slippage, sobre as velas disponíveis da fonte.',
   };
 }

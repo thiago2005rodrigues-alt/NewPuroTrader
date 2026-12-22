@@ -20,7 +20,12 @@ const QUERY = {
   'EUR/USD': { finnhub: 'forex', av: { tickers: 'FOREX:EUR' }, gdelt: '(euro OR ECB OR "federal reserve")' },
   NDX: { finnhub: 'general', av: { tickers: 'QQQ' }, gdelt: '(nasdaq OR nvidia OR "big tech")' },
   'BTC/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:BTC' }, gdelt: '(bitcoin OR crypto)' },
-  'USD/BRL': { finnhub: 'forex', av: { tickers: 'FOREX:BRL' }, gdelt: '(brazil real OR copom OR selic)', google: 'dólar real câmbio OR Copom OR Selic' },
+  'USD/BRL': {
+    finnhub: 'forex',
+    av: { tickers: 'FOREX:BRL' },
+    gdelt: '(brazil real OR copom OR selic)',
+    google: 'dólar real câmbio OR Copom OR Selic',
+  },
   'ETH/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:ETH' }, gdelt: '(ethereum OR ether)' },
   'SOL/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:SOL' }, gdelt: '(solana)' },
   'BNB/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:BNB' }, gdelt: '(binance OR bnb)' },
@@ -32,30 +37,86 @@ const QUERY = {
   MSFT: { finnhub: 'general', av: { tickers: 'MSFT' }, gdelt: '(microsoft)' },
   TSLA: { finnhub: 'general', av: { tickers: 'TSLA' }, gdelt: '(tesla)' },
   // B3: Google Notícias em português primeiro
-  WIN: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR "mini índice" OR Copom OR Selic', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  IBOV: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR Copom OR Selic OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  BOVA11: { brapi: { tickers: 'BOVA11', market: true, ativos: ['BOVA11', 'IBOV'] }, google: 'Ibovespa OR BOVA11 OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
-  WDO: { brapi: { market: true, ativos: ['USD-BRL', 'USDBRL', 'USD'] }, google: 'dólar OR câmbio OR Copom OR "risco fiscal"', finnhub: 'forex', av: { tickers: 'FOREX:BRL' }, gdelt: '(brazil real OR copom OR selic)' },
-  PETR4: { brapi: { tickers: 'PETR4', ativos: ['PETR4', 'PETR3'] }, google: 'Petrobras OR PETR4 OR "preço do petróleo"', av: { tickers: 'PBR' }, gdelt: '(petrobras)' },
-  VALE3: { brapi: { tickers: 'VALE3', ativos: ['VALE3'] }, google: 'Vale VALE3 OR "minério de ferro"', av: { tickers: 'VALE' }, gdelt: '("vale sa" OR "iron ore")' },
-  ITUB4: { brapi: { tickers: 'ITUB4', ativos: ['ITUB4', 'ITUB3'] }, google: 'Itaú OR ITUB4 OR bancos Selic', av: { tickers: 'ITUB' }, gdelt: '(itau unibanco)' },
+  WIN: {
+    brapi: { market: true, ativos: ['IBOV', '^BVSP'] },
+    google: 'Ibovespa OR "mini índice" OR Copom OR Selic',
+    av: { tickers: 'EWZ' },
+    gdelt: '(ibovespa OR "brazil stocks")',
+  },
+  IBOV: {
+    brapi: { market: true, ativos: ['IBOV', '^BVSP'] },
+    google: 'Ibovespa OR Copom OR Selic OR "bolsa brasileira"',
+    av: { tickers: 'EWZ' },
+    gdelt: '(ibovespa OR "brazil stocks")',
+  },
+  BOVA11: {
+    brapi: { tickers: 'BOVA11', market: true, ativos: ['BOVA11', 'IBOV'] },
+    google: 'Ibovespa OR BOVA11 OR "bolsa brasileira"',
+    av: { tickers: 'EWZ' },
+    gdelt: '(ibovespa OR "brazil stocks")',
+  },
+  WDO: {
+    brapi: { market: true, ativos: ['USD-BRL', 'USDBRL', 'USD'] },
+    google: 'dólar OR câmbio OR Copom OR "risco fiscal"',
+    finnhub: 'forex',
+    av: { tickers: 'FOREX:BRL' },
+    gdelt: '(brazil real OR copom OR selic)',
+  },
+  PETR4: {
+    brapi: { tickers: 'PETR4', ativos: ['PETR4', 'PETR3'] },
+    google: 'Petrobras OR PETR4 OR "preço do petróleo"',
+    av: { tickers: 'PBR' },
+    gdelt: '(petrobras)',
+  },
+  VALE3: {
+    brapi: { tickers: 'VALE3', ativos: ['VALE3'] },
+    google: 'Vale VALE3 OR "minério de ferro"',
+    av: { tickers: 'VALE' },
+    gdelt: '("vale sa" OR "iron ore")',
+  },
+  ITUB4: {
+    brapi: { tickers: 'ITUB4', ativos: ['ITUB4', 'ITUB3'] },
+    google: 'Itaú OR ITUB4 OR bancos Selic',
+    av: { tickers: 'ITUB' },
+    gdelt: '(itau unibanco)',
+  },
 };
 
 const decodeXml = (s = '') =>
-  s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim();
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+    .trim();
 const tag = (xml, name) => (xml.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`, 'i')) || [])[1];
 
 // RSS do Google Notícias: <item><title>Manchete - Fonte</title><link/><pubDate/><source url>Fonte</source></item>
 export function parseGoogleNewsRss(xml) {
   const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
-  return items.map((it) => {
-    const fonte = decodeXml(tag(it, 'source') || '');
-    let titulo = decodeXml(tag(it, 'title') || '');
-    if (fonte && titulo.endsWith(` - ${fonte}`)) titulo = titulo.slice(0, -(fonte.length + 3));
-    const t = Date.parse(decodeXml(tag(it, 'pubDate') || ''));
-    const resumo = decodeXml(tag(it, 'description') || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    return { titulo, resumo: resumo && !resumo.startsWith(titulo) ? resumo : '', fonte: fonte || 'Google Notícias', url: decodeXml(tag(it, 'link') || ''), t, via: 'Google Notícias' };
-  }).filter((n) => n.titulo && Number.isFinite(n.t));
+  return items
+    .map((it) => {
+      const fonte = decodeXml(tag(it, 'source') || '');
+      let titulo = decodeXml(tag(it, 'title') || '');
+      if (fonte && titulo.endsWith(` - ${fonte}`)) titulo = titulo.slice(0, -(fonte.length + 3));
+      const t = Date.parse(decodeXml(tag(it, 'pubDate') || ''));
+      const resumo = decodeXml(tag(it, 'description') || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        titulo,
+        resumo: resumo && !resumo.startsWith(titulo) ? resumo : '',
+        fonte: fonte || 'Google Notícias',
+        url: decodeXml(tag(it, 'link') || ''),
+        t,
+        via: 'Google Notícias',
+      };
+    })
+    .filter((n) => n.titulo && Number.isFinite(n.t));
 }
 
 const cache = new Map();
@@ -78,7 +139,9 @@ export function mapBrapiNews(json, cfg = {}) {
   const ativos = new Set((cfg.ativos || []).map((x) => x.toUpperCase()));
   return (json?.results || [])
     .map((n) => {
-      const asset = (n.assets || []).find((a) => ativos.has(String(a.ticker).toUpperCase()) || (a.tickers || []).some((t) => ativos.has(String(t).toUpperCase())));
+      const asset = (n.assets || []).find(
+        (a) => ativos.has(String(a.ticker).toUpperCase()) || (a.tickers || []).some((t) => ativos.has(String(t).toUpperCase())),
+      );
       const fonte = n.sources?.[0];
       return {
         titulo: n.title,
@@ -107,8 +170,15 @@ async function fromBrapiNews(symbol, sinceMs) {
   const from = new Date(Date.now() - 365 * 86400e3).toISOString().slice(0, 10);
   const out = [];
   try {
-    if (cfg.tickers) out.push(...mapBrapiNews(await brapiCached(`news:${cfg.tickers}`, 600, () => brapiGet('/api/v2/news', { tickers: cfg.tickers, from, limit: 50 })), cfg));
-    if (cfg.market) out.push(...mapBrapiNews(await brapiCached('news:market', 600, () => brapiGet('/api/v2/news/market', { from, limit: 50 })), cfg));
+    if (cfg.tickers)
+      out.push(
+        ...mapBrapiNews(
+          await brapiCached(`news:${cfg.tickers}`, 600, () => brapiGet('/api/v2/news', { tickers: cfg.tickers, from, limit: 50 })),
+          cfg,
+        ),
+      );
+    if (cfg.market)
+      out.push(...mapBrapiNews(await brapiCached('news:market', 600, () => brapiGet('/api/v2/news/market', { from, limit: 50 })), cfg));
   } catch (e) {
     if (e.status === 401 || e.status === 403) brapiNewsOffUntil = Date.now() + 30 * 60e3;
     if (!out.length) throw new Error(redact(e.message));
@@ -125,7 +195,10 @@ async function fromGoogleNews(symbol, sinceMs) {
   const dias = Math.ceil((Date.now() - sinceMs) / 86400e3);
   const janela = dias <= 7 ? ` when:${Math.max(1, dias)}d` : ` after:${new Date(sinceMs).toISOString().slice(0, 10)}`;
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q + janela)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-  const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; newpurotrader/1.0)' }, signal: AbortSignal.timeout(12000) });
+  const res = await fetch(url, {
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; newpurotrader/1.0)' },
+    signal: AbortSignal.timeout(12000),
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return parseGoogleNewsRss(await res.text()).filter((n) => n.t >= sinceMs);
 }
@@ -134,26 +207,58 @@ async function fromFinnhub(symbol, sinceMs) {
   if (!KEYS.finnhub || !QUERY[symbol].finnhub) return [];
   const data = await getJSON(`https://finnhub.io/api/v1/news?category=${QUERY[symbol].finnhub}&token=${KEYS.finnhub}`);
   return data
-    .map((n) => ({ titulo: n.headline, resumo: n.summary, fonte: n.source, url: n.url, t: n.datetime * 1000, imagem: n.image || null, via: 'Finnhub' }))
+    .map((n) => ({
+      titulo: n.headline,
+      resumo: n.summary,
+      fonte: n.source,
+      url: n.url,
+      t: n.datetime * 1000,
+      imagem: n.image || null,
+      via: 'Finnhub',
+    }))
     .filter((n) => n.t >= sinceMs);
 }
 
 async function fromAlphaVantage(symbol, sinceMs) {
   if (!KEYS.alphavantage || !QUERY[symbol].av) return [];
   const q = QUERY[symbol].av;
-  const params = new URLSearchParams({ function: 'NEWS_SENTIMENT', time_from: avDate(sinceMs), sort: 'RELEVANCE', limit: '50', apikey: KEYS.alphavantage, ...q });
+  const params = new URLSearchParams({
+    function: 'NEWS_SENTIMENT',
+    time_from: avDate(sinceMs),
+    sort: 'RELEVANCE',
+    limit: '50',
+    apikey: KEYS.alphavantage,
+    ...q,
+  });
   const data = await getJSON(`https://www.alphavantage.co/query?${params}`);
   if (!data.feed) throw new Error(data.Information || data.Note || 'Alpha Vantage sem feed');
   return data.feed.map((n) => {
     const p = n.time_published; // 20250110T143000
     const t = Date.UTC(+p.slice(0, 4), +p.slice(4, 6) - 1, +p.slice(6, 8), +p.slice(9, 11), +p.slice(11, 13));
-    return { titulo: n.title, resumo: n.summary, fonte: n.source, url: n.url, t, sentimento: n.overall_sentiment_score, imagem: n.banner_image || null, via: 'Alpha Vantage' };
+    return {
+      titulo: n.title,
+      resumo: n.summary,
+      fonte: n.source,
+      url: n.url,
+      t,
+      sentimento: n.overall_sentiment_score,
+      imagem: n.banner_image || null,
+      via: 'Alpha Vantage',
+    };
   });
 }
 
 async function fromGdelt(symbol, sinceMs) {
   // GDELT DOC API cobre aproximadamente os últimos 3 meses
-  const params = new URLSearchParams({ query: `${QUERY[symbol].gdelt} sourcelang:english`, mode: 'artlist', format: 'json', maxrecords: '75', sort: 'hybridrel', startdatetime: gdeltDate(sinceMs), enddatetime: gdeltDate(Date.now()) });
+  const params = new URLSearchParams({
+    query: `${QUERY[symbol].gdelt} sourcelang:english`,
+    mode: 'artlist',
+    format: 'json',
+    maxrecords: '75',
+    sort: 'hybridrel',
+    startdatetime: gdeltDate(sinceMs),
+    enddatetime: gdeltDate(Date.now()),
+  });
   const data = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?${params}`);
   return (data.articles || []).map((a) => {
     const s = a.seendate; // 20250110T143000Z
@@ -176,14 +281,27 @@ function demoItems(symbol) {
         { titulo: 'EXEMPLO: Itaú tem lucro recorde no trimestre', fonte: 'exemplo', t: now - 210 * 24 * H },
       ]
     : [
-    { titulo: 'EXEMPLO: Fed signals rate cuts could come later than expected as inflation stays sticky', fonte: 'exemplo', t: now - 2 * H },
-    { titulo: 'EXEMPLO: Gold climbs as geopolitical tension lifts safe-haven demand', fonte: 'exemplo', t: now - 30 * H },
-    { titulo: 'EXEMPLO: Dollar weakens after cooler-than-expected CPI print', fonte: 'exemplo', t: now - 5 * 24 * H },
-    { titulo: 'EXEMPLO: Bitcoin spot ETF inflows hit weekly record', fonte: 'exemplo', t: now - 20 * 24 * H },
-    { titulo: 'EXEMPLO: Nvidia beats estimates with record revenue from AI chips', fonte: 'exemplo', t: now - 90 * 24 * H },
-    { titulo: 'EXEMPLO: ECB cuts rates as eurozone growth slows', fonte: 'exemplo', t: now - 200 * 24 * H },
+        {
+          titulo: 'EXEMPLO: Fed signals rate cuts could come later than expected as inflation stays sticky',
+          fonte: 'exemplo',
+          t: now - 2 * H,
+        },
+        { titulo: 'EXEMPLO: Gold climbs as geopolitical tension lifts safe-haven demand', fonte: 'exemplo', t: now - 30 * H },
+        { titulo: 'EXEMPLO: Dollar weakens after cooler-than-expected CPI print', fonte: 'exemplo', t: now - 5 * 24 * H },
+        { titulo: 'EXEMPLO: Bitcoin spot ETF inflows hit weekly record', fonte: 'exemplo', t: now - 20 * 24 * H },
+        { titulo: 'EXEMPLO: Nvidia beats estimates with record revenue from AI chips', fonte: 'exemplo', t: now - 90 * 24 * H },
+        { titulo: 'EXEMPLO: ECB cuts rates as eurozone growth slows', fonte: 'exemplo', t: now - 200 * 24 * H },
       ];
-  return lista.map((n) => ({ ...n, resumo: 'Item ilustrativo: a fonte de notícias não respondeu. Configure as chaves de notícia ou verifique o acesso à internet do servidor.', url: null, imagem: null, via: 'exemplo', exemplo: true, symbol }));
+  return lista.map((n) => ({
+    ...n,
+    resumo:
+      'Item ilustrativo: a fonte de notícias não respondeu. Configure as chaves de notícia ou verifique o acesso à internet do servidor.',
+    url: null,
+    imagem: null,
+    via: 'exemplo',
+    exemplo: true,
+    symbol,
+  }));
 }
 
 export async function getNews(symbol, horizon) {
@@ -220,7 +338,10 @@ export async function getNews(symbol, horizon) {
   // remove duplicadas por título
   const seen = new Set();
   items = items.filter((n) => n.titulo && !seen.has(n.titulo.toLowerCase()) && seen.add(n.titulo.toLowerCase()));
-  const scored = items.map((n) => scoreNews(n, symbol)).sort((a, b) => b.impacto - a.impacto || b.t - a.t).slice(0, 12);
+  const scored = items
+    .map((n) => scoreNews(n, symbol))
+    .sort((a, b) => b.impacto - a.impacto || b.t - a.t)
+    .slice(0, 12);
   if (!exemplo) await attachImages(scored);
   for (const n of scored) n.imagem = safeImageUrl(n.imagem) || null;
   const data = { symbol, horizon, nome: h.nome, itens: scored, exemplo, erros, atualizado: Date.now() };
@@ -232,9 +353,11 @@ export async function getNews(symbol, horizon) {
 // Links do Google Notícias são redirecionamentos do próprio Google: não adianta buscar a capa deles.
 async function attachImages(items, max = 6) {
   const faltando = items.filter((n) => !n.imagem && n.url && !/^https?:\/\/news\.google\.com\//.test(n.url)).slice(0, max);
-  await Promise.all(faltando.map(async (n) => {
-    n.imagem = await fetchOgImage(n.url);
-  }));
+  await Promise.all(
+    faltando.map(async (n) => {
+      n.imagem = await fetchOgImage(n.url);
+    }),
+  );
 }
 
 export async function getAllNews(symbol) {

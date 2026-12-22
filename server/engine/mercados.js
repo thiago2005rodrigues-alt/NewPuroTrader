@@ -32,7 +32,15 @@ export function liquidity(classe, status) {
 const NOMES = { asia: 'Ásia', londres: 'Londres', novayork: 'Nova York', b3futuros: 'B3 WIN/WDO', b3acoes: 'B3 ações' };
 
 const GLOBAIS = ['asia', 'londres', 'novayork'];
-const RELEVANTES = { fx: GLOBAIS, index: ['novayork'], usacao: ['novayork'], crypto: GLOBAIS, b3futuro: ['b3futuros'], b3acao: ['b3acoes'], b3indice: ['b3acoes'] };
+const RELEVANTES = {
+  fx: GLOBAIS,
+  index: ['novayork'],
+  usacao: ['novayork'],
+  crypto: GLOBAIS,
+  b3futuro: ['b3futuros'],
+  b3acao: ['b3acoes'],
+  b3indice: ['b3acoes'],
+};
 
 const cache = { at: 0, data: null };
 export function marketsNow(date = new Date(), { useCache = true } = {}) {
@@ -48,7 +56,9 @@ export function marketsNow(date = new Date(), { useCache = true } = {}) {
       feriado: st.feriado || null,
     };
   }
-  const ativos = Object.entries(PLATFORMS).flatMap(([pid, p]) => p.ativos.map((s) => ({ plataforma: pid, symbol: s, nome: ASSETS[s].curto, classe: ASSETS[s].classe, ...porClasse[ASSETS[s].classe] })));
+  const ativos = Object.entries(PLATFORMS).flatMap(([pid, p]) =>
+    p.ativos.map((s) => ({ plataforma: pid, symbol: s, nome: ASSETS[s].curto, classe: ASSETS[s].classe, ...porClasse[ASSETS[s].classe] })),
+  );
   const abertos = ativos.filter((a) => a.aberto);
   const max = Math.max(0, ...abertos.map((a) => a.liquidez));
   for (const a of ativos) a.destaque = a.aberto && a.liquidez === max && max > 0;

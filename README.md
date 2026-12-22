@@ -26,19 +26,20 @@ O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
 - **Conta demo:** local, sincronizada com o servidor quando há login. Saldo inicial de US$ 10.000, ou R$ 50.000 na B3.
   - Tipos de ordem: a mercado, limite e stop. O lote sai do risco % pela especificação do contrato.
   - Gestão: zero a zero, parcial e fechamento por stop ou alvo pela máxima e mínima das velas (inclusive as que passaram com a aba fechada).
-  - Custos configuráveis; métricas, curva de capital e CSV. A lógica fica em `public/js/demo.js`.
+  - Custos configuráveis; métricas, curva de capital e CSV. A lógica fica em `public/js/conta/demo.js`.
 - **Projeções:** cada operação congela o plano e o gráfico desenha entrada, stop, alvo e as zonas de risco e retorno em qualquer tempo gráfico, com o resultado em moeda e em R. O cenário favorecido aparece tracejado.
-- **Bot** (`public/js/bot.js`):
+- **Bot** (`public/js/conta/bot.js`):
   - opera só na conta demo, com força do sinal mínima, alvo mínimo em vezes o risco, horário, máximo de posições, pausa após perdas, perda diária máxima e opção de exigir regra ativa;
   - registra o porquê de cada decisão;
   - nunca envia ordem real.
-- **Cérebro** (`public/js/cerebro.js`):
+- **Cérebro** (`public/js/conta/cerebro.js`):
   - estatística do próprio histórico por ativo, tempo gráfico, sessão, viés, padrão e regra;
   - rastreia o cenário favorecido como projeção virtual;
   - só sugere com amostra mínima e nunca aplica nada sozinho.
 - Os desfechos alimentam a estatística das regras em `/admin#/estudos`. Dado simulado não abre, não fecha e não conta resultado.
 
 ## Mesa de operação (tela inicial, `#/mesa`)
+- **Botão direito** no gráfico (comprar, vender ou criar alerta naquele preço, linha, imagem), no ativo, nas linhas de posição e histórico, nos blocos do Painel e no resto da tela. No celular, toque longo.
 - **Três colunas redimensionáveis** (arraste ou setas no separador, fica salvo): lista de ativos com preço, variação, aberto/fechado, favoritos e busca; gráfico grande; boleta e painel do bot. Embaixo do gráfico, uma gaveta recolhível com Posições, Ordens pendentes, Histórico, Diário, Log do bot e Pareceres. Abaixo de 1100 px vira uma coluna, com Comprar e Vender fixos no rodapé.
 - **Boleta ligada ao gráfico:**
   - Comprar e Vender, tipo a mercado, limite ou stop, e lote pelo risco % com a especificação da plataforma.
@@ -92,10 +93,10 @@ Em `/admin#/estudos`, o botão **Rodar backtest** escolhe um ativo e um tempo gr
 - Os eventos de alto impacto aparecem no gráfico como linhas verticais, também no futuro, à direita da última vela. Entram no semáforo do painel do bot, que manda esperar a 30 minutos de um evento, e no parecer da IA.
 
 ## Clareza, voz e análise própria
-- **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/explica.js`.
+- **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/comum/explica.js`.
 - **Números sem mistério:** "Força do sinal: Fraca, Moderada ou Forte" (com a barra e o número pequeno), "Risco baixo, médio ou alto" pela distância do stop em ATR e pelo risco:retorno, e o risco:retorno escrito como "para cada R$ 1 arriscado, alvo de R$ 2,10". Cenários com alvo menor que 1,5 vez o risco aparecem como **fracos**, em cinza, atrás de "Ver mais".
 - **Resumo falado** a cada vela fechada que muda a leitura e a cada abertura ou fechamento de sessão: horário e sessão, viés e força, gatilho, risco, stop e invalidação. Exemplo: "Londres abriu. Ouro com viés de compra moderado. Entrada só com fechamento acima de 4.120; risco médio, stop em 4.108."
-- **O Escritório** (`/escritorio`): um edifício 3D isométrico onde cada robô é um agente com a própria conta demo. Um andar por função (Sala do Head no topo, Mesa de Operações, Research com o debate, Risco e Controle, Lounge e a Recepção no térreo, que liga e desliga cada mercado e cada andar), nos mercados MT5, B3, Cripto (Binance) e Nasdaq, telão com o resultado do dia, mural com a curva, painel de cada agente e personalização. Cada trader tem cérebro (aprende por contexto na demo), um debate altista x baixista antes de cada ideia e um painel de graduação para a conta real. Com o workflow **Escritório 24h** do GitHub Actions os robôs trabalham a cada ~5 min mesmo com o site fechado. Contas MT5 suas entram pelo EA de relatório (somente leitura). Guia: [docs/ESCRITORIO.md](docs/ESCRITORIO.md).
+- **O Escritório** (`/escritorio`): o nosso prédio em 3D, onde cada pessoa da equipe é um bot com a própria conta demo. Você vê o prédio inteiro, escolhe o andar para entrar e abre o **computador** de cada um: gráfico, histórico de operações e o porquê de cada uma. Botão direito abre as opções. Um andar por função (Sala do Head no topo, Mesa de Operações, Research com o debate, Risco e Controle, Lounge e a Recepção no térreo, que liga e desliga cada mercado e cada andar), nos mercados MT5, B3, Cripto (Binance) e Nasdaq, telão com o resultado do dia, resultado do dia com a curva, ficha de cada pessoa e personalização. Cada trader tem cérebro (aprende por contexto na demo), um debate altista x baixista antes de cada ideia e um painel de graduação para a conta real. Com o workflow **Escritório 24h** do GitHub Actions a equipe trabalha a cada ~5 min mesmo com o site fechado. Contas MT5 suas entram pelo EA de relatório (somente leitura). Guia: [docs/ESCRITORIO.md](docs/ESCRITORIO.md).
 - **Voz ElevenLabs** (opcional) nos resumos, pela rota `POST /api/tts`, com cache e limite diário no admin. Sem chave ou com erro, usa a voz do navegador. Variáveis `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` (veja [docs/SETUP_ACESSO.md](docs/SETUP_ACESSO.md)).
 - **Minha análise** (tecla A): marque entrada, stop e alvo no gráfico (linhas arrastáveis, compra ou venda) e clique em **Pedir parecer da IA**. `POST /api/parecer` responde **Boa, Arriscada ou Ruim** com motivos ✓ e ✗: zonas a favor ou contra, estrutura, risco:retorno, stop em ATR, sessão e liquidez, horários de dados e notícias de alto impacto, regras de estudo ativas e conflito com o cenário favorecido. Com `ANTHROPIC_API_KEY`, o Claude só redige o texto final; o veredito é sempre das regras. **Testar na conta demo** abre a posição com esses níveis. O desfecho de cada parecer entra no Cérebro.
 - **Primeiro carregamento:** o casco e os esqueletos aparecem antes dos dados; configuração e snapshot saem em paralelo; conta demo, bot, cérebro, diário, carrossel e parecer só carregam quando a tela ou o bloco abre; o gráfico redesenha uma vez por quadro.
@@ -152,7 +153,7 @@ Requisito: Node 22 ou mais novo. Não há dependências para instalar.
 cp .env.example .env      # preencha as chaves (veja abaixo)
 npm start                 # http://localhost:8080
 npm run demo              # força dados simulados, para testar sem chaves
-npm test                  # 198 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
+npm test                  # 237 testes (motor, plataformas, brapi, notícias, preferências, acesso, estudos, demo, ferramentas, clareza, parecer, voz e API)
 ```
 
 ## Acessibilidade (WCAG 2.2 AA)
@@ -217,41 +218,44 @@ BTC, ETH e SOL usam a Binance, sem chave. A B3 tenta a brapi.dev, depois o Yahoo
 
 ## Estrutura
 
+Onde fica cada coisa e em que ordem tudo acontece (abrir o site, chegar um preço, enviar uma ordem): **[docs/MAPA_DO_CODIGO.md](docs/MAPA_DO_CODIGO.md)**.
+
 ```
 api/index.js            função única da Vercel
 vercel.json             configuração da Vercel
 server/
-  platforms.js          plataformas, ativos e contratos (MT5, B3, Cripto, Nasdaq)
   index.js              servidor local (SSE ao vivo + estáticos)
-  routes.js             rotas da API (locais e Vercel)
-  snapshot.js           análise sem estado (Vercel)
   config.js             ativos, timeframes, chaves (.env)
-  feeds/providers.js    Binance, Twelve Data, simulador
-  feeds/b3.js           brapi.dev → Yahoo Finance (B3), ajuste de WIN/WDO
-  feeds/hub.js          um canal ao vivo por ativo+timeframe
-  engine/analysis.js    estrutura, SNR, velas, rompimentos, cenários, narração
-  engine/sessions.js    sessões e horários (horário de verão automático)
-  engine/risk.js        lote por risco
-  engine/mercados.js    aberto/fechado, contagem regressiva e liquidez por ativo
-  news/providers.js     Google Notícias, Finnhub, Alpha Vantage, GDELT por horizonte
-  news/ogimage.js       imagem de capa das notícias com proteção contra SSRF
-  news/impact.js        pontuação de impacto e direção por ativo
-  llm.js                chat e texto do parecer (Claude ou regras)
-  tts.js                voz ElevenLabs com cache e limite diário
-  engine/parecer.js     parecer sobre a análise do usuário
-public/                 site (HTML, CSS, JS puro, gráfico em canvas, voz, carrosséis)
-  js/prefs.js           layout do Painel, rotas, link direto e favoritos (testável sem navegador)
-  js/tools.js           Operar agora, ferramentas do gráfico, alertas e Diário
-  js/journal.js         notas, tags e relatório semanal do Diário
-  js/explica.js         textos simples: força do sinal, risco, R:R, balões ⓘ e resumo falado
-  js/info.js            botões ⓘ e balões
-  js/parecer.js         Minha análise e o card do parecer
+  platforms.js          plataformas, ativos e contratos (MT5, B3, Cripto, Nasdaq)
+  rotas/                rotas da API (locais e Vercel)
+  acesso/               login, senhas, sessão e configuração do admin
+  feeds/                preços: Binance, Twelve Data, B3 (brapi.dev → Yahoo) e simulador
+  engine/               leitura do gráfico, sessões, risco, mercados abertos e parecer
+  snapshot.js           análise sem estado (Vercel)
+  replay.js             um dia passado, vela a vela
+  news/                 notícias, impacto, imagens de capa e calendário econômico
+  ia/                   chat (Claude ou regras) e voz ElevenLabs
+  estudos/              biblioteca de regras e backtest
+  escritorio/           contas MT5 e estado do turno 24 h
+  personalidades/       radar de falas que mexem com o mercado
+  store/                onde os dados ficam: Supabase ou arquivo JSON
+public/                 site (HTML, CSS, JS puro, gráfico em canvas)
+  js/site/              casco do site: abertura, menu, dados ao vivo, chat, notícias, voz
+  js/mesa/              tela Mesa: lista, boleta, painel do bot, gaveta, replay
+  js/conta/             conta demo, bot, cérebro, metas, diário e relatório
+  js/grafico/           velas e "Minha análise"
+  js/ferramentas/       favoritos, desenho, alertas e atalhos
+  js/escritorio/        o Escritório 3D
+  js/admin/             painel do admin
+  js/comum/             funções e textos usados por todos
   sw.js                 service worker (só o casco do site)
-test/                   testes do motor
-.kiro/agents/           10 agentes
-.kiro/skills/           23 skills
+scripts/                turno 24 h do Escritório
+test/                   testes do motor, da API e das ligações entre módulos
+test-e2e/               testes no navegador
+docs/                   mapa do código, acesso, estudos e Escritório
+.kiro/agents/           agentes do Kiro
+.kiro/skills/           skills do Kiro
 .kiro/steering/         memória de mercado
-docs/ANALISE_DOS_PRINTS.md   leitura dos 3 gráficos enviados
 SUPER_PROMPT.md         prompt mestre + mapa de agentes e skills
 biblioteca/             coloque aqui seus e-books (base de conhecimento dos agentes)
 ```

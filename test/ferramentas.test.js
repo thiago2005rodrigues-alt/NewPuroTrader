@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { minutesToChange, liquidity, marketsNow } from '../server/engine/mercados.js';
 import { marketStatus } from '../server/engine/sessions.js';
-import { parseDeepLink, deepLink, normalizeFavs, toggleFav, humanMinutes, FAVORITOS_PADRAO, parseRoute } from '../public/js/prefs.js';
-import { isoWeek, weeklyReport, setNote, parseTags } from '../public/js/journal.js';
+import { parseDeepLink, deepLink, normalizeFavs, toggleFav, humanMinutes, FAVORITOS_PADRAO, parseRoute } from '../public/js/comum/prefs.js';
+import { isoWeek, weeklyReport, setNote, parseTags } from '../public/js/conta/diario.js';
 import { platformList } from '../server/platforms.js';
 
 // ---------- mercados ----------

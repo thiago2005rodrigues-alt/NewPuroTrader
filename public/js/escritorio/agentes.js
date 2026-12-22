@@ -1,9 +1,9 @@
-// Escritório do newpurotrader: cada agente é um robô com a própria conta demo, um ativo, um tempo gráfico e um estilo.
+// Escritório do newpurotrader: cada trader é um bot com a própria conta demo, um ativo, um tempo gráfico e um estilo.
 // Lógica pura (sem DOM): roda no navegador e nos testes do Node.
 // Nada aqui envia ordem a corretora. Contas MT5 reais só aparecem quando o próprio MT5 do usuário manda o relatório
 // (EA NewPuroTrader_Relatorio, somente leitura).
-import { createAccount, sizeByRisk, openPosition, placeOrder, processCandles, processLive, openResult } from '../demo.js';
-import { decide, normalizeBot } from '../bot.js';
+import { normalizeBot, decide } from '../conta/bot.js';
+import { createAccount, processCandles, processLive, sizeByRisk, openPosition, placeOrder, openResult } from '../conta/demo.js';
 
 export const BANCADAS = {
   scalpers: { nome: 'Scalpers', desc: 'Operações curtas em M1 e M5, alvo perto e stop curto.', cor: '#9b7bff' },
@@ -13,38 +13,86 @@ export const BANCADAS = {
 
 // Estilos: ajustes do bot por bancada (o motor de leitura é o mesmo do site; muda o filtro e o risco)
 export const ESTILOS = {
-  scalpers: { pontuacaoMin: 25, rrMin: 1.2, riscoPct: 0.5, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 4, perdaDiariaMaxPct: 2 },
-  daytraders: { pontuacaoMin: 35, rrMin: 1.5, riscoPct: 1, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 3, perdaDiariaMaxPct: 3 },
-  holders: { pontuacaoMin: 45, rrMin: 2, riscoPct: 1, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 3, perdaDiariaMaxPct: 3 },
+  scalpers: {
+    pontuacaoMin: 25,
+    rrMin: 1.2,
+    riscoPct: 0.5,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 4,
+    perdaDiariaMaxPct: 2,
+  },
+  daytraders: {
+    pontuacaoMin: 35,
+    rrMin: 1.5,
+    riscoPct: 1,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 3,
+    perdaDiariaMaxPct: 3,
+  },
+  holders: {
+    pontuacaoMin: 45,
+    rrMin: 2,
+    riscoPct: 1,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 3,
+    perdaDiariaMaxPct: 3,
+  },
 };
 
 // Andares = plataformas. Cada andar tem a própria moeda, então os totais nunca misturam dólar com real.
 export const AGENTES_PADRAO = {
   mt5: [
-    { numero: 7, nome: 'Scalper Ouro', bancada: 'scalpers', symbol: 'XAU/USD', tf: 'M5', cor: '#9b7bff' },
-    { numero: 12, nome: 'Scalper Euro', bancada: 'scalpers', symbol: 'EUR/USD', tf: 'M5', cor: '#c084fc' },
-    { numero: 21, nome: 'Day Ouro', bancada: 'daytraders', symbol: 'XAU/USD', tf: 'M15', cor: '#38bfd1' },
-    { numero: 33, nome: 'Day Nasdaq', bancada: 'daytraders', symbol: 'NDX', tf: 'H1', cor: '#0ea5e9' },
-    { numero: 77, nome: 'Hold Ouro', bancada: 'holders', symbol: 'XAU/USD', tf: 'H4', cor: '#2563eb' },
+    { numero: 7, nome: 'Vitor', bancada: 'scalpers', symbol: 'XAU/USD', tf: 'M5', cor: '#9b7bff' },
+    { numero: 12, nome: 'Alice', bancada: 'scalpers', symbol: 'EUR/USD', tf: 'M5', cor: '#c084fc' },
+    { numero: 21, nome: 'Otávio', bancada: 'daytraders', symbol: 'XAU/USD', tf: 'M15', cor: '#38bfd1' },
+    { numero: 33, nome: 'Nina', bancada: 'daytraders', symbol: 'NDX', tf: 'H1', cor: '#0ea5e9' },
+    { numero: 77, nome: 'Hugo', bancada: 'holders', symbol: 'XAU/USD', tf: 'H4', cor: '#2563eb' },
   ],
   b3: [
-    { numero: 8, nome: 'Scalper WIN', bancada: 'scalpers', symbol: 'WIN', tf: 'M5', cor: '#9b7bff' },
-    { numero: 14, nome: 'Scalper WDO', bancada: 'scalpers', symbol: 'WDO', tf: 'M5', cor: '#c084fc' },
-    { numero: 40, nome: 'Day Petrobras', bancada: 'daytraders', symbol: 'PETR4', tf: 'H1', cor: '#38bfd1' },
-    { numero: 55, nome: 'Hold BOVA11', bancada: 'holders', symbol: 'BOVA11', tf: 'D1', cor: '#2563eb' },
+    { numero: 8, nome: 'Caio', bancada: 'scalpers', symbol: 'WIN', tf: 'M5', cor: '#9b7bff' },
+    { numero: 14, nome: 'Lívia', bancada: 'scalpers', symbol: 'WDO', tf: 'M5', cor: '#c084fc' },
+    { numero: 40, nome: 'Pedro', bancada: 'daytraders', symbol: 'PETR4', tf: 'H1', cor: '#38bfd1' },
+    { numero: 55, nome: 'Helena', bancada: 'holders', symbol: 'BOVA11', tf: 'D1', cor: '#2563eb' },
   ],
   cripto: [
-    { numero: 61, nome: 'Scalper BTC', bancada: 'scalpers', symbol: 'BTC/USD', tf: 'M5', cor: '#9b7bff' },
-    { numero: 62, nome: 'Scalper ETH', bancada: 'scalpers', symbol: 'ETH/USD', tf: 'M5', cor: '#c084fc' },
-    { numero: 70, nome: 'Day Solana', bancada: 'daytraders', symbol: 'SOL/USD', tf: 'M15', cor: '#38bfd1' },
-    { numero: 99, nome: 'Hold BTC', bancada: 'holders', symbol: 'BTC/USD', tf: 'H4', cor: '#2563eb' },
+    { numero: 61, nome: 'Davi', bancada: 'scalpers', symbol: 'BTC/USD', tf: 'M5', cor: '#9b7bff' },
+    { numero: 62, nome: 'Yara', bancada: 'scalpers', symbol: 'ETH/USD', tf: 'M5', cor: '#c084fc' },
+    { numero: 70, nome: 'Samuel', bancada: 'daytraders', symbol: 'SOL/USD', tf: 'M15', cor: '#38bfd1' },
+    { numero: 99, nome: 'Breno', bancada: 'holders', symbol: 'BTC/USD', tf: 'H4', cor: '#2563eb' },
   ],
   nasdaq: [
-    { numero: 44, nome: 'Day QQQ', bancada: 'daytraders', symbol: 'QQQ', tf: 'H1', cor: '#38bfd1' },
-    { numero: 46, nome: 'Day Nvidia', bancada: 'daytraders', symbol: 'NVDA', tf: 'H1', cor: '#0ea5e9' },
-    { numero: 48, nome: 'Hold Apple', bancada: 'holders', symbol: 'AAPL', tf: 'H4', cor: '#2563eb' },
+    { numero: 44, nome: 'Clara', bancada: 'daytraders', symbol: 'QQQ', tf: 'H1', cor: '#38bfd1' },
+    { numero: 46, nome: 'Igor', bancada: 'daytraders', symbol: 'NVDA', tf: 'H1', cor: '#0ea5e9' },
+    { numero: 48, nome: 'Marta', bancada: 'holders', symbol: 'AAPL', tf: 'H4', cor: '#2563eb' },
   ],
 };
+
+// Antes os traders tinham nome de função; quem já tem o escritório salvo recebe o nome novo (nome escolhido por você não muda)
+const NOME_DE_GENTE = {
+  'Scalper Ouro': 'Vitor',
+  'Scalper Euro': 'Alice',
+  'Day Ouro': 'Otávio',
+  'Day Nasdaq': 'Nina',
+  'Hold Ouro': 'Hugo',
+  'Scalper WIN': 'Caio',
+  'Scalper WDO': 'Lívia',
+  'Day Petrobras': 'Pedro',
+  'Hold BOVA11': 'Helena',
+  'Scalper BTC': 'Davi',
+  'Scalper ETH': 'Yara',
+  'Day Solana': 'Samuel',
+  'Hold BTC': 'Breno',
+  'Day QQQ': 'Clara',
+  'Day Nvidia': 'Igor',
+  'Hold Apple': 'Marta',
+};
+export const nomeDeGente = (nome) => NOME_DE_GENTE[nome] || nome;
 
 export const MAX_AGENTES = 12;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -95,7 +143,12 @@ export function stepAgente(ag, snap, ctx) {
   for (const e of processCandles(acc, ag.symbol, closed)) eventos.push(e);
   if (live) for (const e of processLive(acc, ag.symbol, live)) eventos.push(e);
   for (const e of eventos) {
-    if (e.tipo === 'fechada') logar(ag, now, `${e.desfecho === 'alvo atingido' ? 'Alvo atingido' : e.desfecho === 'stop atingido' ? 'Stop atingido' : 'Posição encerrada'} em ${ag.symbol}: ${e.resultado >= 0 ? '+' : ''}${e.resultado.toFixed(2)}.`);
+    if (e.tipo === 'fechada')
+      logar(
+        ag,
+        now,
+        `${e.desfecho === 'alvo atingido' ? 'Alvo atingido' : e.desfecho === 'stop atingido' ? 'Stop atingido' : 'Posição encerrada'} em ${ag.symbol}: ${e.resultado >= 0 ? '+' : ''}${e.resultado.toFixed(2)}.`,
+      );
     if (e.tipo === 'executada') logar(ag, now, `Ordem executada em ${ag.symbol}.`);
     if (e.tipo === 'expirada') logar(ag, now, 'Ordem pendente expirou sem executar.');
   }
@@ -105,7 +158,15 @@ export function stepAgente(ag, snap, ctx) {
   const lastT = closed.at(-1)?.t;
   if (lastT == null || ag.ultimaVelaDecidida === lastT) return eventos; // decide uma vez por vela fechada
   ag.ultimaVelaDecidida = lastT;
-  const d = decide({ analysis: snap.analysis, conta: acc, cfg: ag.cfg, symbol: ag.symbol, agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto: ctx.mercadoAberto !== false });
+  const d = decide({
+    analysis: snap.analysis,
+    conta: acc,
+    cfg: ag.cfg,
+    symbol: ag.symbol,
+    agora: ctx.agora,
+    hojeInicioMs: ctx.hojeInicioMs,
+    mercadoAberto: ctx.mercadoAberto !== false,
+  });
   ag.ultimaDecisao = { t: now, entrou: d.entrar, motivo: d.motivo };
   if (!d.entrar) return eventos;
   const c = d.cenario;
@@ -115,8 +176,36 @@ export function stepAgente(ag, snap, ctx) {
     const dir = c.lado === 'compra' ? 1 : -1;
     const projecao = { entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, vies: snap.analysis.confluencia?.vies, cenario: c.titulo };
     const tSec = Math.floor(now / 1000);
-    if ((preco - c.entrada) * dir <= 0) openPosition(acc, { symbol: ag.symbol, lado: c.lado, lotes, preco, stop: c.stop, alvo: c.alvo, t: tSec, contrato: ctx.contrato, origem: 'agente', projecao, tf: ag.tf });
-    else placeOrder(acc, { symbol: ag.symbol, lado: c.lado, tipo: 'limite', preco: c.entrada, lotes, stop: c.stop, alvo: c.alvo, t: lastT, contrato: ctx.contrato, origem: 'agente', projecao, tf: ag.tf, validadeVelas: 12 });
+    if ((preco - c.entrada) * dir <= 0)
+      openPosition(acc, {
+        symbol: ag.symbol,
+        lado: c.lado,
+        lotes,
+        preco,
+        stop: c.stop,
+        alvo: c.alvo,
+        t: tSec,
+        contrato: ctx.contrato,
+        origem: 'agente',
+        projecao,
+        tf: ag.tf,
+      });
+    else
+      placeOrder(acc, {
+        symbol: ag.symbol,
+        lado: c.lado,
+        tipo: 'limite',
+        preco: c.entrada,
+        lotes,
+        stop: c.stop,
+        alvo: c.alvo,
+        t: lastT,
+        contrato: ctx.contrato,
+        origem: 'agente',
+        projecao,
+        tf: ag.tf,
+        validadeVelas: 12,
+      });
     logar(ag, now, `${c.lado === 'compra' ? 'Compra' : 'Venda'} em ${ag.symbol}: ${d.motivo}`);
     eventos.push({ tipo: 'entrada', lado: c.lado });
   } catch (e) {
@@ -260,6 +349,7 @@ export function agenteMt5(conta, idx = 0) {
 export function serializarAndar(agentes) {
   return JSON.stringify({ versao: 1, agentes: agentes.filter((a) => a.fonte !== 'mt5') });
 }
+
 export function carregarAndar(raw, plataforma, moeda) {
   try {
     const d = JSON.parse(raw);
@@ -276,11 +366,13 @@ export function inicioDiaBrasilia(nowMs = Date.now()) {
   const d = new Date(brt);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3;
 }
+
 export function inicioSemanaBrasilia(nowMs = Date.now()) {
   const dia = inicioDiaBrasilia(nowMs);
   const dow = new Date(dia - 3 * 3600e3).getUTCDay(); // 0 = domingo
   return dia - ((dow + 6) % 7) * 86400e3; // segunda-feira
 }
+
 export function horaBrasilia(nowMs = Date.now()) {
   const d = new Date(nowMs - 3 * 3600e3);
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;

@@ -19,7 +19,10 @@ export function isPrivateAddress(ip) {
   if (v === 4) {
     const [a, b] = ip.split('.').map(Number);
     return (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
       (a === 100 && b >= 64 && b <= 127) || // CGNAT
       (a === 169 && b === 254) || // link-local / metadados de nuvem
       (a === 172 && b >= 16 && b <= 31) ||
@@ -112,7 +115,13 @@ function pinnedGet(u, request) {
   });
 }
 
-const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const decode = (s) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
 
 // Extrai og:image / twitter:image do <head>, resolvendo URL relativa.
 export function extractOgImage(html, baseUrl) {

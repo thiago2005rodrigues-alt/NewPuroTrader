@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { b3, brapiHistory, brapiGet, futuresSettlement, futureCandidates, redact, _resetB3State, _brapiActive, brapiErrorMessage, isConcurrencyLimit, minIntervalSec } from '../server/feeds/b3.js';
 import { buildSnapshot } from '../server/snapshot.js';
 import { mapBrapiNews, getNews, _resetBrapiNews } from '../server/news/providers.js';
-import { handleApi } from '../server/routes.js';
+import { handleApi } from '../server/rotas/index.js';
 import { fetchOgImage, pinnedLookup, _clearOgCache } from '../server/news/ogimage.js';
 import { marketStatus, B3_HOLIDAYS, b3Holiday } from '../server/engine/sessions.js';
 

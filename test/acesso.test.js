@@ -7,12 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   hashPassword, verifyPassword, createSessionToken, readSessionToken, validateSignup, rateCheck, rateFail, _resetRate, RATE, CSP, parseCookies,
-} from '../server/security.js';
+} from '../server/acesso/security.js';
 import { jsonStore } from '../server/store/json.js';
 import { supabaseStore } from '../server/store/supabase.js';
 import { setStore } from '../server/store/index.js';
-import { pickVideo, _clearUserCache } from '../server/auth.js';
-import { _clearConfigCache, normalizeDashboard, normalizeMotores } from '../server/adminconfig.js';
+import { pickVideo, _clearUserCache } from '../server/acesso/auth.js';
+import { _clearConfigCache, normalizeDashboard, normalizeMotores } from '../server/acesso/adminconfig.js';
 
 process.env.SIMULATED = '1';
 const { default: handler } = await import('../api/index.js');

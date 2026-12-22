@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { montarRelatorio, semanasDisponiveis } from '../public/js/relatorio.js';
+import { montarRelatorio, semanasDisponiveis } from '../public/js/conta/relatorio.js';
 
 const T0 = Date.parse('2026-12-14T13:00:00Z') / 1000; // semana 2026-W51
 const tr = (i, extra = {}) => ({ id: `h${i}`, symbol: i % 2 ? 'XAU/USD' : 'EUR/USD', lado: 'compra', moeda: 'USD', aberta: T0 + i * 3600, fechada: T0 + i * 3600 + 900, entrada: 100, entradaPlano: 100, stopInicial: 99, lotesIniciais: 1, valorPonto: 100, resultado: i % 3 ? 100 : -50, r: i % 3 ? 1 : -0.5, projecao: { riscoPct: 1, bot: { seguiu: i % 2 ? 'seguiu' : 'contrariou' } }, ...extra });
