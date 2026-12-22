@@ -96,5 +96,10 @@ export function ligarMenu(el, montar) {
 }
 
 document.addEventListener('pointerdown', (e) => menu && !menu.contains(e.target) && fecharMenu({ foco: false }), true);
-window.addEventListener('blur', () => fecharMenu({ foco: false }));
-window.addEventListener('resize', () => fecharMenu({ foco: false }));
+// só fecha se a largura mudar (girar o celular): a barra do navegador some e volta sozinha e muda a altura
+let largura = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === largura) return;
+  largura = window.innerWidth;
+  fecharMenu({ foco: false });
+});

@@ -75,7 +75,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
   const riscoTx = canvasTex(1024, 512);
   const chavesTx = canvasTex(1024, 640);
   const segurancaTx = canvasTex(768, 384);
-  const tvs = Array.from({ length: 5 }, () => ({ ...canvasTex(640, 360), op: null })); // uma operação por TV (tela/teloes.js)
+  const tvs = Array.from({ length: 5 }, () => ({ ...canvasTex(640, 360), op: null, chave: '' })); // uma operação por TV (tela/teloes.js)
   const placas = new Map();
   function placaTex(p) {
     if (!placas.has(p.id)) {
@@ -784,10 +784,15 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
   let mesaParada = false;
   let chaves = { itens: [], tudo: true, modo24h: false, real: false };
   const desenharTelao = (d) => pintarTelao(telao, d);
-  const pintarTvs = () => tvs.forEach((t) => pintarOperacao(t, t.op, Math.floor(pulso * 1.5) % 2 === 0));
+  // só repinta a TV que mudou: subir textura a cada quadro pesa em computador sem placa de vídeo
   function desenharOperacoes(ops) {
-    tvs.forEach((t, i) => (t.op = ops[i] || null));
-    pintarTvs();
+    tvs.forEach((t, i) => {
+      const op = ops[i] || null;
+      const chave = JSON.stringify(op);
+      if (t.chave === chave) return;
+      Object.assign(t, { op, chave });
+      pintarOperacao(t, op);
+    });
   }
   const desenharTv = (t) => pintarTv(tv, t);
   const desenharDebate = (d) => pintarDebate(debateTx, d);
@@ -1168,11 +1173,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       portas.pd.position.x = EV.x + 0.48 + portas.aberta * 0.8;
       portas.luz.material.emissiveIntensity = 0.3 + portas.aberta * 1.4;
     }
-    // o ponto vermelho do "ao vivo" pisca
-    if (!reduzirMovimento && pisoAtual !== PREDIO && Math.floor((pulso + dt) * 1.5) !== Math.floor(pulso * 1.5)) {
-      pulso += dt;
-      pintarTvs();
-    } else pulso += dt;
+    pulso += dt;
     if (alarme) alarme.material.emissiveIntensity = mesaParada ? 0.6 + Math.abs(Math.sin(pulso * 4)) * 2.4 : 0.2;
     if (!reduzirMovimento) {
       tvT += dt * 1000;

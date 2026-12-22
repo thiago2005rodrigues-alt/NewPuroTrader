@@ -409,6 +409,11 @@ test('botão direito no site: ordem no preço clicado, alerta, teclado e menu do
   await p.click('#chart', { button: 'right', position: meio });
   await p.waitForSelector('.ctx-menu');
   assert.deepEqual(await violacoes(p), []);
+  // perder o foco ou a barra do celular recolher (só a altura muda) não fecha o menu
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await p.setViewportSize({ width: 1440, height: 860 });
+  assert.equal(await p.locator('.ctx-menu').count(), 1);
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.click('.ctx-menu button:has-text("Comprar em")');
   assert.match(await p.$eval('#boletaForm', (f) => f.tipo.value), /limite|stop/);
   assert.ok((await p.$eval('#boletaForm', (f) => Number(f.preco.value))) > 0);

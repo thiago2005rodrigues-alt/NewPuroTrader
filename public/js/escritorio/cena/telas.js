@@ -274,7 +274,7 @@ export function pintarSeguranca({ ctx, cv, tex }, chaves) {
 
 // TV de uma operação: quem está operando, compra ou venda, resultado ao vivo e o gráfico com entrada, stop e alvo.
 // op vazio = TV desligada, só com a marca.
-export function pintarOperacao({ ctx: c, cv, tex }, op, aceso = true) {
+export function pintarOperacao({ ctx: c, cv, tex }, op) {
   const [w, h] = [cv.width, cv.height];
   c.fillStyle = '#04181d';
   c.fillRect(0, 0, w, h);
@@ -341,11 +341,9 @@ export function pintarOperacao({ ctx: c, cv, tex }, op, aceso = true) {
     c.font = '700 22px Archivo, system-ui, sans-serif';
     const lw = c.measureText(selo).width;
     c.fillStyle = op.tipo === 'ordem' ? '#e2ad4f' : '#f0727a';
-    c.globalAlpha = aceso ? 1 : 0.25;
     c.beginPath();
     c.arc(w - lw - 46, 41, 8, 0, Math.PI * 2);
     c.fill();
-    c.globalAlpha = 1;
     escrever(selo, w - lw - 28, 49, 22, op.tipo === 'ordem' ? '#e2ad4f' : '#ffb3b8', 700, lw + 4);
   }
   escrever(op.titulo, 28, 120, 58, corLado);
