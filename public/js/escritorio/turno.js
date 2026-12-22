@@ -5,7 +5,7 @@ import { processCandles, processLive } from '../demo.js';
 import { andarPadrao, statsAndar } from './agentes.js';
 import {
   FUNCOES, equipePadrao, descansando, recompensa, aplicarRecompensa, coachRodada, montarIdeia, avaliarRisco, rotear,
-  executar, avancarSombra, humorNovo, debate, contextoDe, aprender, filtroCerebro, cerebroNovo,
+  executar, avancarSombra, humorNovo, debate, contextoDe, aprender, filtroCerebro, cerebroNovo, lerNoticias, proximoEventoMacro,
 } from './equipe.js';
 
 export function novoEstado(plataformas) {
@@ -96,6 +96,27 @@ export function turnoAndar(e, plat, ctx) {
     const live = snap.candles.at(-1);
     const mercadoAberto = snap.status?.mercado?.aberto !== false;
     const radar = ctx.radar?.[symbol] || {};
+    // repórter e economista: o que saiu de forte e o que vem pela frente
+    const rep = trabalha('noticias');
+    const eco = trabalha('macro');
+    const fortes = rep ? lerNoticias(ctx.noticias?.[symbol] || [], { now }) : [];
+    const eventoCal = eco ? proximoEventoMacro(ctx.calendario?.[symbol] || [], { now }) : null;
+    const vistos = ((e.ultimo[plat] = e.ultimo[plat] || {}).vistos = e.ultimo[plat].vistos || []);
+    for (const n of fortes.slice(0, 3)) {
+      const k = `n:${symbol}:${String(n.titulo).slice(0, 60)}`;
+      if (vistos.includes(k)) continue;
+      vistos.push(k);
+      logar(rep, now, `${symbol}: notícia de impacto ${n.impacto} (${n.direcao || 'neutra'}): "${String(n.titulo).slice(0, 90)}".`);
+      ev.push({ tipo: 'noticia', symbol, titulo: n.titulo, impacto: n.impacto, direcao: n.direcao });
+    }
+    if (eventoCal && eventoCal.min <= 120) {
+      const k = `c:${symbol}:${eventoCal.titulo}:${eventoCal.t}`;
+      if (!vistos.includes(k)) {
+        vistos.push(k);
+        logar(eco, now, `${symbol}: ${eventoCal.titulo} (${eventoCal.pais}, alto impacto) em ${eventoCal.min} min. Sem entrada nova nos 30 min antes.`);
+      }
+    }
+    if (vistos.length > 200) vistos.splice(0, vistos.length - 200);
 
     // sombras: o veto salvou ou custou?
     for (const sb of e.sombras[plat].filter((x) => x.symbol === symbol && !x.desfecho)) {
@@ -165,7 +186,7 @@ export function turnoAndar(e, plat, ctx) {
       }
       const cfgOrig = ag.cfg;
       if (cer.bonus) ag.cfg = { ...cfgOrig, pontuacaoMin: Math.max(0, cfgOrig.pontuacaoMin - cer.bonus) };
-      const { ideia, motivo } = montarIdeia({ trader: ag, snap, ctx: { agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto }, personalidades: radar.alertas || [], now });
+      const { ideia, motivo } = montarIdeia({ trader: ag, snap, ctx: { agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto }, personalidades: radar.alertas || [], now, noticias: fortes, eventoCal });
       ag.cfg = cfgOrig;
       if (!ideia) {
         ag.ultimaDecisao = { t: now, entrou: false, motivo };
@@ -268,7 +289,7 @@ function rotinas(e, plat, ctx, { membro, trabalha, traders, opts }) {
   // quem não tem o que fazer registra que está de plantão (ninguém fica parado sem dizer o porquê)
   for (const f of ['noticias', 'macro']) {
     const m = trabalha(f);
-    if (m && now - (m.ultimaAcao?.t || 0) > 15 * 60e3) logar(m, now, f === 'macro' ? 'Plantão: acompanhando sessões e calendário.' : 'Plantão: lendo as notícias dos ativos do andar.');
+    if (m && now - (m.ultimaAcao?.t || 0) > 30 * 60e3) logar(m, now, f === 'macro' ? 'Plantão: calendário lido, nenhum evento de alto impacto nas próximas 2 horas.' : 'Plantão: notícias lidas, nada de alto impacto nas últimas 6 horas.');
   }
 }
 

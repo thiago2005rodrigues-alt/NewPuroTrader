@@ -82,7 +82,35 @@ async function main() {
         }
       }
     }
-    const ctx = { snaps, radar, contratoDe: contratoDe(p.id), now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true };
+    // notícias (15 min) e calendário (1 h) por ativo: o repórter e o economista trabalham com isso
+    e.noticiasCache = e.noticiasCache || {};
+    e.calCache = e.calCache || {};
+    const noticias = {};
+    const calendario = {};
+    for (const symbol of new Set(e.andares[p.id].map((a) => a.symbol))) {
+      const n = e.noticiasCache[symbol];
+      if (!n || now - n.em > 15 * 60e3) {
+        try {
+          const r = await api(`/api/news?symbol=${encodeURIComponent(symbol)}&h=aovivo`);
+          // guarda só o que interessa ao repórter (alto impacto, últimas 6 h): o estado fica pequeno
+          e.noticiasCache[symbol] = { em: now, itens: r.exemplo ? [] : (r.itens || []).filter((x) => x.impacto >= 70 && now - x.t < 6 * 3600e3).slice(0, 8).map(({ titulo, impacto, direcao, t, fonte }) => ({ titulo, impacto, direcao, t, fonte })) };
+        } catch (err) {
+          log(p.id, symbol, 'notícias falharam:', err.message);
+        }
+      }
+      noticias[symbol] = e.noticiasCache[symbol]?.itens || [];
+      const c = e.calCache[symbol];
+      if (!c || now - c.em > 60 * 60e3) {
+        try {
+          const r = await api(`/api/calendario?symbol=${encodeURIComponent(symbol)}`);
+          e.calCache[symbol] = { em: now, eventos: (r.eventos || []).filter((x) => x.impacto === 'alto').slice(0, 10).map(({ t, titulo, pais, impacto }) => ({ t, titulo, pais, impacto })) };
+        } catch (err) {
+          log(p.id, symbol, 'calendário falhou:', err.message);
+        }
+      }
+      calendario[symbol] = e.calCache[symbol]?.eventos || [];
+    }
+    const ctx = { snaps, radar, noticias, calendario, contratoDe: contratoDe(p.id), now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true };
     // autonomia, "desligar tudo" e os andares valem para todos os mercados; o resto só para o mercado da decisão
     const global = (d) => d.tipo === 'autonomia' || (d.tipo === 'ligar' && d.alvo !== 'mercado');
     const minhas = decisoes.filter((d) => d.plat === p.id || global(d));

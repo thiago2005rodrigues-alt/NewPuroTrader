@@ -193,14 +193,30 @@ export function coachRodada(todos, now) {
 }
 
 // ---------- o comitê: técnico + macro + personalidades → estrategista → risco → compliance → head ----------
-export function montarIdeia({ trader, snap, ctx, personalidades = [], now }) {
+// Repórter: separa as notícias de alto impacto das últimas horas (nunca as de exemplo)
+export function lerNoticias(itens = [], { now = Date.now(), horas = 6, impactoMin = 70 } = {}) {
+  return itens.filter((n) => !n.exemplo && n.impacto >= impactoMin && now - n.t <= horas * 3600e3 && n.t <= now + 60e3).sort((a, b) => b.impacto - a.impacto || b.t - a.t);
+}
+
+// Economista: o próximo evento de alto impacto do calendário do ativo
+export function proximoEventoMacro(eventos = [], { now = Date.now(), janelaMin = 30 } = {}) {
+  const e = eventos.filter((x) => x.impacto === 'alto' && x.t >= now - 10 * 60e3).sort((a, b) => a.t - b.t)[0];
+  if (!e) return null;
+  const min = Math.round((e.t - now) / 60e3);
+  return { ...e, min, perto: min <= janelaMin };
+}
+
+export function montarIdeia({ trader, snap, ctx, personalidades = [], now, noticias = [], eventoCal = null }) {
   const d = decide({ analysis: snap.analysis, conta: trader.conta, cfg: trader.cfg, symbol: trader.symbol, agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto: ctx.mercadoAberto !== false });
   if (!d.entrar) return { ideia: null, motivo: d.motivo };
   const c = d.cenario;
   const forca = Math.abs(snap.analysis.confluencia.score);
   const tese = [`Técnico: ${c.titulo}, força ${forca}${c.gatilho ? `. Gatilho: ${c.gatilho}` : ''}`];
-  const ev = snap.status?.mercado?.eventos || [];
-  tese.push(ev.length ? `Macro: ${ev[0]}` : `Macro: ${snap.status?.mercado?.observacao || 'sem evento forte agora'}`);
+  const ev = [...(eventoCal?.perto ? [`Calendário: ${eventoCal.titulo} (${eventoCal.pais}) ${eventoCal.min > 0 ? `em ${eventoCal.min} min` : 'agora'}`] : []), ...(snap.status?.mercado?.eventos || [])];
+  tese.push(ev.length ? `Macro: ${ev[0]}` : `Macro: ${snap.status?.mercado?.observacao || 'sem evento forte agora'}${eventoCal ? `. Próximo evento forte: ${eventoCal.titulo} em ${eventoCal.min} min` : ''}`);
+  const top = noticias[0] || null;
+  const noticiaContra = Boolean(top && top.impacto >= 80 && ((top.direcao === 'alta' && c.lado === 'venda') || (top.direcao === 'baixa' && c.lado === 'compra')));
+  if (top) tese.push(`Notícias: "${String(top.titulo).slice(0, 80)}" (impacto ${top.impacto}, ${top.direcao || 'neutra'})${noticiaContra ? ' CONTRA a operação' : ''}`);
   const pAprov = personalidades.filter((p) => p.symbol === trader.symbol && p.decisao?.decisao === 'aprovado' && p.direcao);
   const favor = pAprov.filter((p) => (p.direcao === 'alta') === (c.lado === 'compra'));
   const contra = pAprov.filter((p) => (p.direcao === 'alta') !== (c.lado === 'compra'));
@@ -226,6 +242,7 @@ export function montarIdeia({ trader, snap, ctx, personalidades = [], now }) {
       favor: favor.map((p) => p.pessoa),
       contra: contra.map((p) => p.pessoa),
       eventoMacro: ev[0] || null,
+      noticiaContra,
       status: 'proposta',
       pareceres: [],
       velaT: snap.candles.at(-2)?.t ?? null,
@@ -247,11 +264,12 @@ export function avaliarRisco(ideia, { traders, maxPosicoesAndar = 4, perdaDiaAnd
 // Compliance + autonomia: decide se a ideia vai direto, sobe para o Head ou é bloqueada
 export function rotear(ideia, { autonomia = '90', mercadoAberto = true, headPresente = true }) {
   if (!mercadoAberto) return { destino: 'bloqueada', motivo: 'Mercado fechado para este ativo.' };
-  if (ideia.eventoMacro && /CPI|NFP|PPI|payroll|dados dos EUA|Janela/i.test(ideia.eventoMacro)) return { destino: 'bloqueada', motivo: `Janela de dado forte: ${ideia.eventoMacro}` };
+  if (ideia.eventoMacro && /CPI|NFP|PPI|payroll|dados dos EUA|Janela|^Calendário:/i.test(ideia.eventoMacro)) return { destino: 'bloqueada', motivo: `Janela de dado forte: ${ideia.eventoMacro}` };
   if (autonomia === 'manual') return { destino: 'head', motivo: 'Autonomia manual: aguardando o Head.' };
   if (autonomia === 'total') return { destino: 'executar', motivo: 'Autonomia total na demo.' };
   const motivos = [];
   if (ideia.contra.length) motivos.push('há fala de personalidade aprovada CONTRA a operação');
+  if (ideia.noticiaContra) motivos.push('há notícia de alto impacto CONTRA a operação');
   if (ideia.forca < 50) motivos.push(`força ${ideia.forca} abaixo de 50`);
   if (motivos.length && headPresente) return { destino: 'head', motivo: `Sobe para o Head: ${motivos.join(' e ')}.` };
   if (motivos.length) return { destino: 'bloqueada', motivo: `Sem o Head para decidir: ${motivos.join(' e ')}.` };

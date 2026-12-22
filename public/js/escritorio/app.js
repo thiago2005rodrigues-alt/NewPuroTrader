@@ -166,6 +166,24 @@ async function atualizarRadar(symbol) {
   }
 }
 
+// ---------- notícias e calendário para a Rita e a Mara (10 e 30 min por ativo) ----------
+S.noticias = {};
+S.calendario = {};
+S.noticiasEm = {};
+async function atualizarNoticias(symbol) {
+  const now = Date.now();
+  if (now - (S.noticiasEm[`n|${symbol}`] || 0) >= 10 * 60e3) {
+    S.noticiasEm[`n|${symbol}`] = now;
+    const r = await api(`/api/news?symbol=${encodeURIComponent(symbol)}&h=aovivo`).catch(() => null);
+    if (r?.ok && !r.data.exemplo) S.noticias[symbol] = r.data.itens || [];
+  }
+  if (now - (S.noticiasEm[`c|${symbol}`] || 0) >= 30 * 60e3) {
+    S.noticiasEm[`c|${symbol}`] = now;
+    const r = await api(`/api/calendario?symbol=${encodeURIComponent(symbol)}`).catch(() => null);
+    if (r?.ok) S.calendario[symbol] = r.data.eventos || [];
+  }
+}
+
 function logEq(ag, t, texto) {
   ag.log = ag.log || [];
   ag.log.push({ t, texto });
@@ -210,6 +228,7 @@ function mostrarEventos(ev) {
       toast(`Nova ideia esperando você: ${e.lado} ${e.symbol}.`);
     } else if (e.tipo === 'entrada') S.som.efeito('entrada');
     else if (e.tipo === 'aprendizado') toast(`Cérebro: ${e.texto}`);
+    else if (e.tipo === 'noticia' && e.impacto >= 80) toast(`Rita: notícia forte de ${e.symbol} (${e.direcao || 'neutra'}).`);
   }
 }
 
@@ -220,11 +239,14 @@ async function ciclo() {
     render();
     return;
   }
-  for (const sym of new Set((S.andares[S.plat] || []).map((a) => a.symbol))) atualizarRadar(sym);
+  for (const sym of new Set((S.andares[S.plat] || []).map((a) => a.symbol))) {
+    atualizarRadar(sym);
+    atualizarNoticias(sym);
+  }
   await buscarSnaps();
   const snaps = new Map([...S.snaps].map(([k, v]) => [k, v.snap]));
   S.simulado = [...snaps.values()].some((x) => x.status?.simulado);
-  const ev = turnoAndar(S, S.plat, { snaps, radar: S.radar, contratoDe: (sym) => ativo(sym)?.contrato, now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true });
+  const ev = turnoAndar(S, S.plat, { snaps, radar: S.radar, noticias: S.noticias, calendario: S.calendario, contratoDe: (sym) => ativo(sym)?.contrato, now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true });
   mostrarEventos(ev);
   store.setItem('npt-esc-atualizado', String(Date.now()));
   salvar();

@@ -204,3 +204,31 @@ test('edifício: cada função mora num andar; quem descansa ou foi desligado de
   assert.equal(pisoDo({ status: 'operando', bancada: 'risco' }), 'risco');
   assert.equal(pisoDo({ status: 'descanso', bancada: 'risco' }), 'lounge');
 });
+
+test('repórter e economista: notícia forte contra a operação sobe para o Head; evento do calendário perto bloqueia', () => {
+  const now = (t0 + 900) * 1000;
+  const noticias = { 'XAU/USD': [
+    { titulo: 'Exemplo', impacto: 95, direcao: 'baixa', t: now - 60e3, exemplo: true },
+    { titulo: 'Fed sinaliza juros altos por mais tempo', impacto: 85, direcao: 'baixa', t: now - 20 * 60e3 },
+    { titulo: 'Notícia velha', impacto: 90, direcao: 'baixa', t: now - 9 * 3600e3 },
+  ] };
+  assert.deepEqual(E.lerNoticias(noticias['XAU/USD'], { now }).map((n) => n.titulo), ['Fed sinaliza juros altos por mais tempo'], 'sem exemplo e sem notícia velha');
+  const e = T.novoEstado(plataformas);
+  so(e, 'mt5', 21);
+  const ev = T.turnoAndar(e, 'mt5', { ...ctxDe(new Map([['XAU/USD|M5', snap()]]), now), noticias });
+  assert.ok(ev.some((x) => x.tipo === 'noticia'));
+  const ideia = e.ideias.mt5.at(-1);
+  assert.equal(ideia.noticiaContra, true);
+  assert.equal(ideia.status, 'pendente', 'com 90% de autonomia, notícia forte contra sobe para o Head');
+  assert.ok(ideia.tese.some((x) => /Notícias:.*CONTRA/.test(x)));
+  assert.ok(e.equipe.mt5.find((m) => m.funcao === 'noticias').log.some((l) => /impacto 85/.test(l.texto)));
+  // calendário: CPI em 20 min bloqueia a entrada
+  const e2 = T.novoEstado(plataformas);
+  so(e2, 'mt5', 21);
+  const calendario = { 'XAU/USD': [{ t: now + 20 * 60e3, titulo: 'CPI m/m', pais: 'USD', impacto: 'alto' }] };
+  T.turnoAndar(e2, 'mt5', { ...ctxDe(new Map([['XAU/USD|M5', snap()]]), now), calendario });
+  const i2 = e2.ideias.mt5.at(-1);
+  assert.equal(i2.status, 'bloqueada');
+  assert.match(i2.motivoFinal, /Calendário: CPI/);
+  assert.ok(e2.equipe.mt5.find((m) => m.funcao === 'macro').log.some((l) => /CPI m\/m/.test(l.texto)));
+});

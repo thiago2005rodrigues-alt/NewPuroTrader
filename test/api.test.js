@@ -130,3 +130,13 @@ test('tts sem ElevenLabs configurada responde 503 com fallback para a voz do nav
   const h = await (await fetch(`${base}/api/health`)).json();
   assert.equal(typeof h.vozPremium, 'boolean');
 });
+
+test('notícias e calendário respondem para todo ativo de todo mercado (ativo novo não fica sem notícia)', async () => {
+  const c = await (await fetch(`${base}/api/config`)).json();
+  for (const p of c.plataformas) for (const a of p.ativos) {
+    const r = await fetch(`${base}/api/news?symbol=${encodeURIComponent(a.symbol)}&h=aovivo`);
+    assert.equal(r.status, 200, `notícias de ${p.id}/${a.symbol}`);
+    const k = await fetch(`${base}/api/calendario?symbol=${encodeURIComponent(a.symbol)}`);
+    assert.equal(k.status, 200, `calendário de ${p.id}/${a.symbol}`);
+  }
+});
