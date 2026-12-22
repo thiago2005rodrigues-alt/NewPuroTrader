@@ -23,6 +23,17 @@ export function renderAlerts() {
     );
 }
 
+export function criarAlerta(v) {
+  const preco = app.state.snap?.candles?.at(-1)?.c;
+  if (!(v > 0) || preco == null) return;
+  const list = guardado.alerts[app.state.symbol] || [];
+  list.push({ preco: v, direcao: v >= preco ? 'acima' : 'abaixo', criado: Date.now() });
+  guardado.alerts[app.state.symbol] = list.slice(-10);
+  save('alertas', guardado.alerts);
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  renderAlerts();
+}
+
 // som curto sem arquivo (Web Audio)
 function beep() {
   try {

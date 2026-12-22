@@ -2,7 +2,7 @@
 // Entra o estado + os snapshots dos ativos; sai o estado atualizado + uma lista de eventos para mostrar.
 // Regra de ouro: dado SIMULADO nunca vira operação nem aprendizado.
 import { processCandles, processLive } from '../conta/demo.js';
-import { andarPadrao, statsAndar } from './agentes.js';
+import { andarPadrao, nomeDeGente, statsAndar } from './agentes.js';
 import {
   FUNCOES,
   equipePadrao,
@@ -22,6 +22,7 @@ import {
   avaliarRisco,
   rotear,
   executar,
+  enxugarPorques,
   coachRodada,
 } from './equipe.js';
 
@@ -33,7 +34,7 @@ export function novoEstado(plataformas) {
     ideias: {},
     sombras: {},
     sugestoes: {},
-    autonomia: '90',
+    autonomia: 'total', // teste demo guiado pelos bots: eles decidem, sempre com risco e compliance
     ultimo: {},
     desligado: false,
     mercadoOff: {},
@@ -50,6 +51,7 @@ export function prepararAndar(e, plat, moeda) {
   const faltam = equipePadrao(plat).filter((m) => !eq.some((x) => x.funcao === m.funcao));
   e.equipe[plat] = [...eq, ...faltam];
   for (const a of e.andares[plat]) {
+    a.nome = nomeDeGente(a.nome);
     a.humor = a.humor || humorNovo();
     a.cerebro = a.cerebro || cerebroNovo();
   }
@@ -178,6 +180,7 @@ export function turnoAndar(e, plat, ctx) {
         const contexto = f.projecao?.contexto;
         if (contexto) {
           const { licao, ajuste } = aprender(ag, { contexto, r: f.r, resultado: f.resultado, motivo: f.motivo });
+          f.projecao.licao = licao; // aparece no computador, junto da operação
           logar(ag, now, `Lição: ${licao}`);
           if (ajuste) {
             logar(ag, now, `Cérebro: ${ajuste}.`);
@@ -236,6 +239,8 @@ export function turnoAndar(e, plat, ctx) {
           moeda: ag.conta.moeda,
         });
       }
+
+      if (fech.length) enxugarPorques(ag.conta);
 
       // recepção: desligado não abre nada novo (o que está aberto continua com stop e alvo acima)
       if (e.desligado || e.mercadoOff?.[plat]) {

@@ -1,7 +1,7 @@
 // Ferramentas de desenho, tela cheia, PNG, preços da vela no cursor e "Minha análise".
 import { $ } from '../comum/util.js';
-import { renderAlerts } from './alertas.js';
-import { app, guardado, save } from './estado.js';
+import { criarAlerta } from './alertas.js';
+import { app } from './estado.js';
 
 // ---------- ferramentas do gráfico ----------
 export let parecerMod = null;
@@ -49,17 +49,9 @@ export function setupChartTools() {
   });
   $('alertForm').onsubmit = (e) => {
     e.preventDefault();
-    const v = Number($('alertPrice').value);
-    const preco = app.state.snap?.candles?.at(-1)?.c;
-    if (!(v > 0) || preco == null) return;
-    const list = guardado.alerts[app.state.symbol] || [];
-    list.push({ preco: v, direcao: v >= preco ? 'acima' : 'abaixo', criado: Date.now() });
-    guardado.alerts[app.state.symbol] = list.slice(-10);
-    save('alertas', guardado.alerts);
+    criarAlerta(Number($('alertPrice').value));
     $('alertPrice').value = '';
     alertPop(false);
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-    renderAlerts();
   };
   $('fsBtn').onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', () => {

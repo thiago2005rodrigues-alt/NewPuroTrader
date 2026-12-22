@@ -79,7 +79,7 @@ test('graduação: robô novo não está apto; precisa cumprir TODOS os critéri
 });
 
 test('turno: com 90% de autonomia, ideia forte e sem conflito é executada na demo com stop e contexto do cérebro', () => {
-  const e = T.novoEstado(plataformas);
+  const e = T.novoEstado(plataformas); e.autonomia = '90';
   const ag = so(e, 'mt5', 21);
   ag.cfg = { ...ag.cfg, pontuacaoMin: 25, rrMin: 1.2, riscoPct: 0.5 };
   const ev = T.turnoAndar(e, 'mt5', ctxDe(new Map([['XAU/USD|M5', snap()]])));
@@ -213,7 +213,7 @@ test('repórter e economista: notícia forte contra a operação sobe para o Hea
     { titulo: 'Notícia velha', impacto: 90, direcao: 'baixa', t: now - 9 * 3600e3 },
   ] };
   assert.deepEqual(E.lerNoticias(noticias['XAU/USD'], { now }).map((n) => n.titulo), ['Fed sinaliza juros altos por mais tempo'], 'sem exemplo e sem notícia velha');
-  const e = T.novoEstado(plataformas);
+  const e = T.novoEstado(plataformas); e.autonomia = '90';
   so(e, 'mt5', 21);
   const ev = T.turnoAndar(e, 'mt5', { ...ctxDe(new Map([['XAU/USD|M5', snap()]]), now), noticias });
   assert.ok(ev.some((x) => x.tipo === 'noticia'));
@@ -231,4 +231,35 @@ test('repórter e economista: notícia forte contra a operação sobe para o Hea
   assert.equal(i2.status, 'bloqueada');
   assert.match(i2.motivoFinal, /Calendário: CPI/);
   assert.ok(e2.equipe.mt5.find((m) => m.funcao === 'macro').log.some((l) => /CPI m\/m/.test(l.texto)));
+});
+
+test('teste demo guiado pelos bots: por padrão eles decidem, e cada operação guarda o porquê até depois de fechada', () => {
+  const e = T.novoEstado(plataformas);
+  assert.equal(e.autonomia, 'total');
+  const ag = so(e, 'mt5', 21);
+  ag.cfg = { ...ag.cfg, pontuacaoMin: 25, rrMin: 1.2, riscoPct: 0.5 };
+  T.turnoAndar(e, 'mt5', ctxDe(new Map([['XAU/USD|M5', snap()]])));
+  const pos = ag.conta.posicoes[0];
+  const p = pos.projecao.porque;
+  assert.ok(p.tese.some((x) => /^Técnico:/.test(x)) && !p.tese.some((x) => /^Debate:/.test(x)), 'o debate fica no campo dele');
+  assert.ok(p.pareceres.some((x) => /^Risco/.test(x)) && p.altista.conviccao + p.baixista.conviccao > 0);
+  e.ideias.mt5.length = 0; // a lista do comitê é cortada; o porquê não pode sumir junto
+  assert.deepEqual(JSON.parse(JSON.stringify(ag.conta)).posicoes[0].projecao.porque, JSON.parse(JSON.stringify(p)));
+});
+
+test('porquê: só as 30 operações mais recentes levam o texto completo, para o estado do turno não crescer sem parar', () => {
+  const conta = { historico: Array.from({ length: 45 }, (_, i) => ({ id: i, projecao: { cenario: 'x', porque: { tese: ['t'] } } })) };
+  E.enxugarPorques(conta);
+  assert.equal(conta.historico.filter((h) => h.projecao.porque).length, 30);
+  assert.ok(conta.historico[44].projecao.porque && !conta.historico[14].projecao.porque && conta.historico[0].projecao.cenario);
+});
+
+test('escritório salvo com nome de função recebe nome de gente; nome escolhido por você não muda', () => {
+  const e = T.novoEstado(plataformas);
+  const [a, b] = e.andares.mt5;
+  a.nome = 'Scalper Ouro';
+  b.nome = 'Meu trader';
+  T.prepararAndar(e, 'mt5', 'USD');
+  assert.equal(a.nome, 'Vitor');
+  assert.equal(b.nome, 'Meu trader');
 });

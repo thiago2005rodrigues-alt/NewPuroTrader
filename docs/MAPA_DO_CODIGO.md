@@ -24,6 +24,9 @@ Leia assim: primeiro **onde fica cada coisa**, depois **a ordem em que tudo acon
 | Login, senha e permissões | `server/acesso/` e `public/js/site/acesso.js` |
 | Uma rota da API | `server/rotas/index.js` (lista) e `server/rotas/mercado.js` |
 | Ativos, plataformas e contratos | `server/platforms.js` |
+| Botão direito (menu) | `public/js/comum/menu-contexto.js` (o menu), `public/js/site/menus.js` (o que aparece no site) e `public/js/escritorio/tela/menus.js` (no Escritório) |
+| Computador do funcionário e o porquê das operações | `public/js/escritorio/tela/computador.js` (tela) e `porqueDa` em `public/js/escritorio/equipe.js` (o que é guardado) |
+| O prédio visto de fora e as pessoas | `public/js/escritorio/cena/exterior.js` e `criarPessoa` em `public/js/escritorio/cena/pecas.js` |
 | Cores e aparência | `public/css/style.css` (índice no começo do arquivo) |
 
 ## 2. Pastas do site (`public/js/`)

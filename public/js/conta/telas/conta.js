@@ -34,11 +34,16 @@ function curvaSvg(acc) {
 export function renderConta() {
   const el = $('contaView');
   if (!el) return;
+  const abertos = [...el.querySelectorAll('details')].map((d) => d.open); // a tela é refeita a cada preço: o que você abriu fica aberto
   const st = app.state;
   const acc = conta();
   const m = metrics(acc);
   const contrato = contratoDe(st.symbol);
   const desligada = !moduloLigado('conta');
+  const avisos = [
+    desligada && 'A conta demo está desligada: ligue no botão acima para operar. O que já está aberto continua com stop e alvo.',
+    st.snap?.status?.simulado && 'A cotação deste ativo está simulada, e com ela a conta demo não abre nem fecha operações.',
+  ].filter(Boolean);
   const linhaPos = (p) => {
     const px = precoAtual(p.symbol);
     const r = px != null ? openResult(p, px) : null;
@@ -46,20 +51,39 @@ export function renderConta() {
       <td><div class="acts"><button class="mini" data-act="be" ${px == null ? 'disabled' : ''}>Zero a zero</button><button class="mini" data-act="parcial" ${px == null ? 'disabled' : ''}>Parcial 50%</button><button class="mini danger" data-act="fechar" ${px == null ? 'disabled title="Abra este ativo para fechar a preço de mercado"' : ''}>Fechar</button></div></td></tr>`;
   };
   el.innerHTML = `
-    ${desligada ? '<p class="warn-box">A conta demo está desligada. Ligue no botão acima para operar. Posições já abertas continuam sendo conferidas pelo stop e pelo alvo.</p>' : ''}
-    ${st.snap?.status?.simulado ? '<p class="warn-box">Os dados deste ativo estão simulados: a conta demo não abre nem fecha operações com dado simulado.</p>' : ''}
+    ${avisos.length ? `<p class="warn-box">${avisos.join(' ')}</p>` : ''}
     <dl class="cards">
       <div class="kpi"><dt>Saldo</dt><dd>${money(acc.saldo, acc.moeda)}</dd></div>
-      <div class="kpi"><dt>Resultado total</dt><dd class="${m.resultado >= 0 ? 'up' : 'down'}">${money(m.resultado, acc.moeda)}</dd></div>
+      <div class="kpi"><dt>Resultado total</dt><dd class="${m.resultado > 0 ? 'up' : m.resultado < 0 ? 'down' : ''}">${money(m.resultado, acc.moeda)}</dd></div>
       <div class="kpi"><dt>Acerto</dt><dd>${pct(m.acerto)}</dd></div>
+      <div class="kpi"><dt>Operações</dt><dd>${m.operacoes}</dd></div>
+    </dl>
+    <details class="mais"><summary>Mais números</summary><dl class="cards">
       <div class="kpi"><dt>Expectativa por operação</dt><dd>${m.expectativa == null ? '—' : money(m.expectativa, acc.moeda)}<small class="muted"> ${m.expectativaR == null ? '' : `${String(m.expectativaR).replace('.', ',')} R`}</small></dd></div>
       <div class="kpi"><dt>Fator de lucro</dt><dd>${m.fatorLucro == null ? '—' : m.fatorLucro === Infinity ? '∞' : String(m.fatorLucro).replace('.', ',')}</dd></div>
       <div class="kpi"><dt>Maior rebaixamento</dt><dd>${String(m.maiorRebaixamento).replace('.', ',')}%</dd></div>
       <div class="kpi"><dt>Sequências</dt><dd class="small">${m.maiorSequenciaGanhos} ganhos · ${m.maiorSequenciaPerdas} perdas</dd></div>
-      <div class="kpi"><dt>Operações</dt><dd>${m.operacoes}</dd></div>
-    </dl>
+    </dl></details>
     ${m.operacoes > 0 && m.operacoes < 30 ? `<p class="muted small">Com ${m.operacoes} operações a amostra ainda é pequena: os números podem mudar muito.</p>` : ''}
 
+    <div class="ph wide"><h2>Curva de capital</h2>${curvaSvg(acc)}</div>
+    <div class="ph wide"><h2>Posições abertas (${acc.posicoes.length})</h2>${acc.posicoes.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Ativo</th><th>Lado</th><th class="num">Qtd.</th><th class="num">Entrada</th><th class="num">Stop</th><th class="num">Alvo</th><th class="num">Resultado</th><th>Ações</th></tr></thead><tbody id="posBody">${acc.posicoes.map(linhaPos).join('')}</tbody></table></div>` : '<p class="empty">Nenhuma posição aberta. Use "Operar este cenário" na Leitura ou o formulário abaixo.</p>'}</div>
+    <div class="ph wide"><h2>Ordens pendentes (${acc.ordens.length})</h2>${acc.ordens.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Ativo</th><th>Tipo</th><th>Lado</th><th class="num">Preço</th><th class="num">Qtd.</th><th class="num">Stop</th><th class="num">Alvo</th><th></th></tr></thead><tbody>${acc.ordens.map((o) => `<tr data-id="${o.id}"><td>${esc(o.symbol)}</td><td>${esc(o.tipo)}${o.validadeVelas ? ` <small class="muted">(${o.validadeVelas - o.velas} velas)</small>` : ''}</td><td>${LADO[o.lado]}</td><td class="num">${fmtPx(o.symbol, o.preco)}</td><td class="num">${qty(o.lotes)}</td><td class="num">${fmtPx(o.symbol, o.stop)}</td><td class="num">${o.alvo != null ? fmtPx(o.symbol, o.alvo) : '—'}</td><td><button class="mini" data-act="cancelar">Cancelar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nenhuma ordem pendente.</p>'}</div>
+    <div class="ph wide"><h2>Histórico (${acc.historico.length})</h2>${
+      acc.historico.length
+        ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Fechada</th><th>Ativo</th><th>Lado</th><th>Desfecho</th><th class="num">Resultado</th><th class="num">R</th><th>Origem</th><th></th></tr></thead><tbody>${[
+            ...acc.historico,
+          ]
+            .reverse()
+            .slice(0, 100)
+            .map(
+              (h) =>
+                `<tr data-id="${h.id}"><td>${quando(h.fechada)}</td><td>${esc(h.symbol)}</td><td>${LADO[h.lado]}</td><td>${esc(h.desfecho)}</td><td class="num ${h.resultado >= 0 ? 'up' : 'down'}">${money(h.resultado, acc.moeda)}</td><td class="num">${h.r == null ? '—' : String(h.r).replace('.', ',')}</td><td>${esc(h.origem)}</td><td><button class="mini" data-act="ver">Ver no gráfico</button></td></tr>`,
+            )
+            .join('')}</tbody></table></div>`
+        : '<p class="empty">Nenhuma operação fechada ainda.</p>'
+    }</div>
+    <details class="mais"><summary>Operar por formulário, custos e exportação</summary>
     <div class="ph-grid" style="margin-top:16px">
       <form id="ticket" class="ph" novalidate>
         <h2>Nova operação em ${esc(st.symbol)}</h2>
@@ -86,24 +110,9 @@ export function renderConta() {
         <div class="row" style="margin-top:10px"><button type="button" id="csvBtn" class="mini">Exportar histórico (CSV)</button><button type="button" id="resetConta" class="mini danger">Zerar conta</button></div>
       </form>
     </div>
+    </details>`;
 
-    <div class="ph wide"><h2>Curva de capital</h2>${curvaSvg(acc)}</div>
-    <div class="ph wide"><h2>Posições abertas (${acc.posicoes.length})</h2>${acc.posicoes.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Ativo</th><th>Lado</th><th class="num">Qtd.</th><th class="num">Entrada</th><th class="num">Stop</th><th class="num">Alvo</th><th class="num">Resultado</th><th>Ações</th></tr></thead><tbody id="posBody">${acc.posicoes.map(linhaPos).join('')}</tbody></table></div>` : '<p class="empty">Nenhuma posição aberta. Use "Operar este cenário" na Leitura ou o formulário acima.</p>'}</div>
-    <div class="ph wide"><h2>Ordens pendentes (${acc.ordens.length})</h2>${acc.ordens.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Ativo</th><th>Tipo</th><th>Lado</th><th class="num">Preço</th><th class="num">Qtd.</th><th class="num">Stop</th><th class="num">Alvo</th><th></th></tr></thead><tbody>${acc.ordens.map((o) => `<tr data-id="${o.id}"><td>${esc(o.symbol)}</td><td>${esc(o.tipo)}${o.validadeVelas ? ` <small class="muted">(${o.validadeVelas - o.velas} velas)</small>` : ''}</td><td>${LADO[o.lado]}</td><td class="num">${fmtPx(o.symbol, o.preco)}</td><td class="num">${qty(o.lotes)}</td><td class="num">${fmtPx(o.symbol, o.stop)}</td><td class="num">${o.alvo != null ? fmtPx(o.symbol, o.alvo) : '—'}</td><td><button class="mini" data-act="cancelar">Cancelar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nenhuma ordem pendente.</p>'}</div>
-    <div class="ph wide"><h2>Histórico (${acc.historico.length})</h2>${
-      acc.historico.length
-        ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela (role para os lados se precisar)"><table class="tbl"><thead><tr><th>Fechada</th><th>Ativo</th><th>Lado</th><th>Desfecho</th><th class="num">Resultado</th><th class="num">R</th><th>Origem</th><th></th></tr></thead><tbody>${[
-            ...acc.historico,
-          ]
-            .reverse()
-            .slice(0, 100)
-            .map(
-              (h) =>
-                `<tr data-id="${h.id}"><td>${quando(h.fechada)}</td><td>${esc(h.symbol)}</td><td>${LADO[h.lado]}</td><td>${esc(h.desfecho)}</td><td class="num ${h.resultado >= 0 ? 'up' : 'down'}">${money(h.resultado, acc.moeda)}</td><td class="num">${h.r == null ? '—' : String(h.r).replace('.', ',')}</td><td>${esc(h.origem)}</td><td><button class="mini" data-act="ver">Ver no gráfico</button></td></tr>`,
-            )
-            .join('')}</tbody></table></div>`
-        : '<p class="empty">Nenhuma operação fechada ainda.</p>'
-    }</div>`;
+  el.querySelectorAll('details').forEach((d, i) => (d.open = Boolean(abertos[i])));
 
   // ações
   el.querySelectorAll('#posBody [data-act]').forEach(

@@ -1,4 +1,4 @@
-// Escritório do newpurotrader: cada agente é um robô com a própria conta demo, um ativo, um tempo gráfico e um estilo.
+// Escritório do newpurotrader: cada trader é um bot com a própria conta demo, um ativo, um tempo gráfico e um estilo.
 // Lógica pura (sem DOM): roda no navegador e nos testes do Node.
 // Nada aqui envia ordem a corretora. Contas MT5 reais só aparecem quando o próprio MT5 do usuário manda o relatório
 // (EA NewPuroTrader_Relatorio, somente leitura).
@@ -48,30 +48,51 @@ export const ESTILOS = {
 // Andares = plataformas. Cada andar tem a própria moeda, então os totais nunca misturam dólar com real.
 export const AGENTES_PADRAO = {
   mt5: [
-    { numero: 7, nome: 'Scalper Ouro', bancada: 'scalpers', symbol: 'XAU/USD', tf: 'M5', cor: '#9b7bff' },
-    { numero: 12, nome: 'Scalper Euro', bancada: 'scalpers', symbol: 'EUR/USD', tf: 'M5', cor: '#c084fc' },
-    { numero: 21, nome: 'Day Ouro', bancada: 'daytraders', symbol: 'XAU/USD', tf: 'M15', cor: '#38bfd1' },
-    { numero: 33, nome: 'Day Nasdaq', bancada: 'daytraders', symbol: 'NDX', tf: 'H1', cor: '#0ea5e9' },
-    { numero: 77, nome: 'Hold Ouro', bancada: 'holders', symbol: 'XAU/USD', tf: 'H4', cor: '#2563eb' },
+    { numero: 7, nome: 'Vitor', bancada: 'scalpers', symbol: 'XAU/USD', tf: 'M5', cor: '#9b7bff' },
+    { numero: 12, nome: 'Alice', bancada: 'scalpers', symbol: 'EUR/USD', tf: 'M5', cor: '#c084fc' },
+    { numero: 21, nome: 'Otávio', bancada: 'daytraders', symbol: 'XAU/USD', tf: 'M15', cor: '#38bfd1' },
+    { numero: 33, nome: 'Nina', bancada: 'daytraders', symbol: 'NDX', tf: 'H1', cor: '#0ea5e9' },
+    { numero: 77, nome: 'Hugo', bancada: 'holders', symbol: 'XAU/USD', tf: 'H4', cor: '#2563eb' },
   ],
   b3: [
-    { numero: 8, nome: 'Scalper WIN', bancada: 'scalpers', symbol: 'WIN', tf: 'M5', cor: '#9b7bff' },
-    { numero: 14, nome: 'Scalper WDO', bancada: 'scalpers', symbol: 'WDO', tf: 'M5', cor: '#c084fc' },
-    { numero: 40, nome: 'Day Petrobras', bancada: 'daytraders', symbol: 'PETR4', tf: 'H1', cor: '#38bfd1' },
-    { numero: 55, nome: 'Hold BOVA11', bancada: 'holders', symbol: 'BOVA11', tf: 'D1', cor: '#2563eb' },
+    { numero: 8, nome: 'Caio', bancada: 'scalpers', symbol: 'WIN', tf: 'M5', cor: '#9b7bff' },
+    { numero: 14, nome: 'Lívia', bancada: 'scalpers', symbol: 'WDO', tf: 'M5', cor: '#c084fc' },
+    { numero: 40, nome: 'Pedro', bancada: 'daytraders', symbol: 'PETR4', tf: 'H1', cor: '#38bfd1' },
+    { numero: 55, nome: 'Helena', bancada: 'holders', symbol: 'BOVA11', tf: 'D1', cor: '#2563eb' },
   ],
   cripto: [
-    { numero: 61, nome: 'Scalper BTC', bancada: 'scalpers', symbol: 'BTC/USD', tf: 'M5', cor: '#9b7bff' },
-    { numero: 62, nome: 'Scalper ETH', bancada: 'scalpers', symbol: 'ETH/USD', tf: 'M5', cor: '#c084fc' },
-    { numero: 70, nome: 'Day Solana', bancada: 'daytraders', symbol: 'SOL/USD', tf: 'M15', cor: '#38bfd1' },
-    { numero: 99, nome: 'Hold BTC', bancada: 'holders', symbol: 'BTC/USD', tf: 'H4', cor: '#2563eb' },
+    { numero: 61, nome: 'Davi', bancada: 'scalpers', symbol: 'BTC/USD', tf: 'M5', cor: '#9b7bff' },
+    { numero: 62, nome: 'Yara', bancada: 'scalpers', symbol: 'ETH/USD', tf: 'M5', cor: '#c084fc' },
+    { numero: 70, nome: 'Samuel', bancada: 'daytraders', symbol: 'SOL/USD', tf: 'M15', cor: '#38bfd1' },
+    { numero: 99, nome: 'Breno', bancada: 'holders', symbol: 'BTC/USD', tf: 'H4', cor: '#2563eb' },
   ],
   nasdaq: [
-    { numero: 44, nome: 'Day QQQ', bancada: 'daytraders', symbol: 'QQQ', tf: 'H1', cor: '#38bfd1' },
-    { numero: 46, nome: 'Day Nvidia', bancada: 'daytraders', symbol: 'NVDA', tf: 'H1', cor: '#0ea5e9' },
-    { numero: 48, nome: 'Hold Apple', bancada: 'holders', symbol: 'AAPL', tf: 'H4', cor: '#2563eb' },
+    { numero: 44, nome: 'Clara', bancada: 'daytraders', symbol: 'QQQ', tf: 'H1', cor: '#38bfd1' },
+    { numero: 46, nome: 'Igor', bancada: 'daytraders', symbol: 'NVDA', tf: 'H1', cor: '#0ea5e9' },
+    { numero: 48, nome: 'Marta', bancada: 'holders', symbol: 'AAPL', tf: 'H4', cor: '#2563eb' },
   ],
 };
+
+// Antes os traders tinham nome de função; quem já tem o escritório salvo recebe o nome novo (nome escolhido por você não muda)
+const NOME_DE_GENTE = {
+  'Scalper Ouro': 'Vitor',
+  'Scalper Euro': 'Alice',
+  'Day Ouro': 'Otávio',
+  'Day Nasdaq': 'Nina',
+  'Hold Ouro': 'Hugo',
+  'Scalper WIN': 'Caio',
+  'Scalper WDO': 'Lívia',
+  'Day Petrobras': 'Pedro',
+  'Hold BOVA11': 'Helena',
+  'Scalper BTC': 'Davi',
+  'Scalper ETH': 'Yara',
+  'Day Solana': 'Samuel',
+  'Hold BTC': 'Breno',
+  'Day QQQ': 'Clara',
+  'Day Nvidia': 'Igor',
+  'Hold Apple': 'Marta',
+};
+export const nomeDeGente = (nome) => NOME_DE_GENTE[nome] || nome;
 
 export const MAX_AGENTES = 12;
 const r2 = (x) => Math.round(x * 100) / 100;

@@ -1,4 +1,4 @@
-// Painel lateral de um agente ou membro da equipe.
+// Ficha de um trader ou membro da equipe: curta, com os detalhes em blocos recolhidos.
 import { $, esc } from '../../comum/util.js';
 import { statsAgente, BANCADAS } from '../agentes.js';
 import { humorNovo, descansando, minutosDescanso, FUNCOES, AREAS, SKILLS, cerebroNovo, graduacao } from '../equipe.js';
@@ -43,14 +43,13 @@ function renderPainelEquipe(m) {
     ? `Última ação (${hhmm(m.ultimaAcao.t)}): ${m.ultimaAcao.texto}`
     : 'Aguardando o próximo ciclo do comitê.';
   $('pSobre').textContent =
-    'A equipe não opera conta própria: ela analisa, aprova, veta, confere e sugere. Quem executa são os traders, sempre na conta demo. Recompensa: descanso quando o trabalho dela vira resultado dentro do plano.';
+    'Esta função não opera conta própria: ela analisa, aprova, veta, confere e sugere. Quem executa são os traders, sempre na conta demo. Recompensa: descanso quando o trabalho dela vira resultado dentro do plano.';
   $('pLog').innerHTML =
     (m.log || [])
       .slice(-10)
       .reverse()
       .map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}</li>`)
       .join('') || '<li>Nenhuma ação ainda.</li>';
-  $('pAtual').textContent = `Atualizado · ${hhmm(Date.now())}`;
 }
 
 export function renderPainel() {
@@ -129,7 +128,6 @@ export function renderPainel() {
       .reverse()
       .map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}</li>`)
       .join('') || '<li>Nenhum movimento ainda.</li>';
-  $('pAtual').textContent = `Atualizado · ${hhmm(Date.now())}`;
   // formulário (só preenche quando não está sendo editado)
   const f = $('pForm');
   if (a.fonte !== 'mt5' && !f.contains(document.activeElement)) {
@@ -148,12 +146,13 @@ export function renderPainel() {
   }
 }
 
-export function abrirPainel(id) {
+export function abrirPainel(id, { personalizar = false } = {}) {
   estado.aberto = id;
   $('painel').hidden = false;
+  $('pPersonalizar').open = personalizar;
   renderPainel();
   render();
-  $('painel').focus();
+  (personalizar ? $('pForm').nome : $('painel')).focus();
   estado.cena?.focar(id);
 }
 
@@ -163,5 +162,6 @@ export function fecharPainel() {
   $('painel').hidden = true;
   estado.cena?.resetar();
   render();
-  document.querySelector(`[data-ag="${CSS.escape(id || '')}"]`)?.focus();
+  const item = document.querySelector(`[data-ag="${CSS.escape(id || '')}"]`);
+  (item?.offsetParent ? item : $('btnMais')).focus();
 }

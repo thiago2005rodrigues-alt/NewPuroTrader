@@ -1,4 +1,4 @@
-// Desenha a tela do Escritório a cada ciclo: totais, lista de agentes e telões da cena 3D.
+// Desenha a tela do Escritório a cada ciclo: totais, lista da equipe e telões da cena 3D.
 import { $, esc } from '../../comum/util.js';
 import { statsAndar, MAX_AGENTES, inicioDiaBrasilia } from '../agentes.js';
 import { FUNCOES, minutosDescanso, descansando, AREAS } from '../equipe.js';
@@ -14,6 +14,7 @@ import {
   ideiasDoAndar,
   platCfg,
 } from '../estado.js';
+import { renderComputador } from './computador.js';
 import { renderMural } from './mural.js';
 import { renderPainel } from './painel.js';
 import { renderPredio, renderRecepcao, areaLigada } from './predio.js';
@@ -29,7 +30,7 @@ function labelEquipe(m, now) {
     v: 0,
     valor: min ? `☕ ${min} min` : '',
     cls: 'rest',
-    aria: `${m.nome}, ${f.cargo}, ${min ? `descansando ${min} minutos` : 'trabalhando'}. Abrir detalhes.`,
+    aria: `${m.nome}, ${f.cargo}, ${min ? `descansando ${min} minutos` : 'trabalhando'}. Abrir o computador.`,
   };
 }
 
@@ -42,16 +43,16 @@ function labelDe(a, s) {
       v: 0,
       valor: `☕ ${minutosDescanso(a, now)} min`,
       cls: 'rest',
-      aria: `${a.nome} descansando. Abrir detalhes.`,
+      aria: `${a.nome} descansando. Abrir o computador.`,
     };
-  const valor = estado.modo === 'abertos' ? s.aberto : estado.modo === 'ambos' ? s.fechadoHoje + s.aberto : s.fechadoHoje;
+  const valor = s.fechadoHoje + s.aberto;
   const mostra = s.status === 'operando' || valor !== 0;
   return {
     numero: a.numero,
     nome: `${a.nome}`,
     v: valor,
     valor: mostra ? fmtMoeda(valor, s.moeda, true) : '',
-    aria: `${a.numero}, ${a.nome}, ${s.status === 'operando' ? 'em operação' : 'em descanso'}, hoje ${fmtMoeda(s.fechadoHoje, s.moeda)}. Abrir detalhes.`,
+    aria: `${a.numero}, ${a.nome}, ${s.status === 'operando' ? 'em operação' : 'em descanso'}, hoje ${fmtMoeda(s.fechadoHoje, s.moeda)}. Abrir o computador.`,
   };
 }
 
@@ -62,19 +63,17 @@ export function render() {
   const eq = equipeDoAndar();
   const st = statsAndar(ags, opts());
   const moeda = moedaDe();
-  const total = estado.modo === 'abertos' ? st.aberto : estado.modo === 'ambos' ? st.fechadoHoje + st.aberto : st.fechadoHoje;
-  $('resumoTitulo').textContent =
-    estado.modo === 'abertos' ? 'Em aberto agora' : estado.modo === 'ambos' ? 'Fechados + em aberto' : 'Fechados hoje';
-  $('totalValor').textContent = fmtMoeda(total, moeda);
-  $('totalValor').parentElement.classList.toggle('neg', total < 0);
-  const eqTrab = eq.filter((m) => !descansando(m, now)).length;
+  const total = st.fechadoHoje + st.aberto;
   const fora = [...ags, ...eq].filter((a) => descansando(a, now)).length;
-  $('statusTexto').textContent = `${st.operando} operando · ${eqTrab} na equipe trabalhando · ${fora} no descanso`;
-  $('hojeValor').textContent = fmtMoeda(st.fechadoHoje, moeda);
-  $('hojeValor').classList.toggle('down', st.fechadoHoje < 0);
-  $('atualizado').textContent =
-    `Atualizado · ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date())}`;
-  $('operandoTxt').textContent = `${st.operando} / ${ags.length} traders · ${eq.length} na equipe`;
+  $('hojeValor').textContent = fmtMoeda(total, moeda, true);
+  $('hojeValor').className = `num ${total < 0 ? 'down' : total > 0 ? 'up' : ''}`;
+  $('statusTexto').textContent = [
+    `${st.operando} operando`,
+    fora && `${fora} no descanso`,
+    estado.autonomia === 'total' ? 'bots decidem' : 'você aprova',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const pend = pendentesHead();
   $('headBadge').hidden = !pend;
   $('headBadge').textContent = String(pend);
@@ -82,21 +81,20 @@ export function render() {
   $('radarBadge').hidden = !alertas;
   $('radarBadge').textContent = String(alertas);
   estado.cena?.setHeadPendentes(pend);
-  const avisos = [];
-  avisos.push(
-    'Contas demo dos robôs: cotações reais, dinheiro simulado. Os robôs trabalham enquanto o escritório está aberto; ao voltar, eles conferem stop e alvo nas velas que passaram.',
-  );
-  if (estado.simulado)
-    avisos.unshift(
-      'Atenção: alguma fonte de preço caiu. Nesses ativos os robôs ficam parados: o escritório não opera nem aprende com dado simulado.',
-    );
-  $('aviso').textContent = avisos[0];
-  const tu = $('modoTurno');
-  tu.classList.toggle('local', !estado.modo24h);
-  tu.innerHTML = estado.modo24h
-    ? `<b>● Turno 24 h ligado</b>: os robôs trabalham no servidor mesmo com o site fechado. Último turno há ${estado.estado24h?.idadeMin ?? 0} min.`
-    : `<b>● Modo local</b>: os robôs trabalham enquanto esta página está aberta.${estado.estado24h?.motivo ? ` ${esc(estado.estado24h.motivo)}` : ''}`;
-  $('aviso').classList.toggle('warn', estado.simulado);
+  // só o que muda o que você pode esperar da equipe; o resto está em "Sobre os dados"
+  const aviso = estado.desligado
+    ? 'Escritório desligado na recepção.'
+    : estado.mercadoOff[estado.plat]
+      ? 'Este mercado está desligado na recepção.'
+      : estado.simulado
+        ? 'Sem cotação real em algum ativo: quem opera nele espera.'
+        : '';
+  $('aviso').textContent = aviso;
+  $('aviso').hidden = !aviso;
+  $('modoTurno').classList.toggle('local', !estado.modo24h);
+  $('modoTurno').innerHTML = estado.modo24h
+    ? `<b>● Turno 24 h ligado</b>: a equipe trabalha no servidor mesmo com o site fechado. Último turno há ${estado.estado24h?.idadeMin ?? 0} min.`
+    : `<b>● Modo local</b>: a equipe trabalha enquanto esta página está aberta; ao voltar, confere stop e alvo nas velas que passaram.${estado.estado24h?.motivo ? ` ${esc(estado.estado24h.motivo)}` : ''}`;
 
   // lista acessível
   const itemTrader = (a) => {
@@ -199,7 +197,7 @@ export function render() {
         ['Em aberto', fmtMoeda(st.aberto, moeda, true), st.aberto >= 0 ? '#3ccf91' : '#f0727a'],
         ['Lançamentos hoje', String(st.lancamentosHoje)],
         ['Semana', fmtMoeda(st.semana, moeda, true), st.semana >= 0 ? '#3ccf91' : '#f0727a'],
-        ['Agentes', `${st.operando} / ${ags.length} posicionados`],
+        ['Traders', `${st.operando} / ${ags.length} posicionados`],
         ['Operações no total', String(acerto)],
       ],
     });
@@ -212,5 +210,6 @@ export function render() {
     );
   }
   if (estado.aberto) renderPainel();
+  if (estado.computador) renderComputador();
   if (!$('mural').hidden) renderMural(st);
 }

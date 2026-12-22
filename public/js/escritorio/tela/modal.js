@@ -12,5 +12,5 @@ export function abrirModal(id) {
 
 export function fecharModal(id) {
   $(id).hidden = true;
-  $(id === 'caixa' ? 'btnHead' : 'btnRadar').focus();
+  $(id === 'caixa' ? 'btnHead' : 'btnMais').focus();
 }

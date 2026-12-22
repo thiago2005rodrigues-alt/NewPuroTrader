@@ -6,6 +6,9 @@ import { app, mesa, contaEmUso } from './estado.js';
 // ---------- painel do bot ----------
 const SEMAFORO_ICON = { sim: '●', esperar: '●', nao: '●' };
 
+const abertos = new Set(); // detalhes que você abriu continuam abertos quando a análise muda
+const aberto = (k) => (abertos.has(k) ? 'open' : '');
+
 export function renderBotPanel() {
   if (!app || !$('botPanelBody')) return;
   const s = app.state.snap;
@@ -41,10 +44,13 @@ export function renderBotPanel() {
       <div><dt>Força do sinal</dt><dd><span class="forca" data-n="${forca.nivel}">${forca.nivel}</span> <small class="num muted">${forca.n}</small></dd></div>
       <div><dt>Risco do favorecido</dt><dd>${risco ? `<span class="risk-tag" data-r="${risco.nivel}">${risco.nivel}</span>` : '—'}</dd></div>
     </dl>
+    <details data-bp="plano" ${aberto('plano')}><summary>Plano e motivos</summary>
     ${fav ? `<div class="bp-scn"><b>${esc(fav.titulo)}</b><p>${esc(fav.gatilho)}</p><p class="muted">${esc(fav.invalidacao || '')}</p><p class="num small">Entrada ${app.fmtPrice(app.state.symbol, fav.entrada)} · stop ${app.fmtPrice(app.state.symbol, fav.stop)} · alvo ${app.fmtPrice(app.state.symbol, fav.alvo)}</p></div>` : '<p class="muted small">Sem cenário favorecido com entrada agora.</p>'}
     <h3>Regras de estudo</h3>
     ${regras.length || obs.length ? `<ul class="bp-list">${regras.map((f) => `<li><b class="${f.peso > 0 ? 'up' : 'down'}">${f.peso > 0 ? '+' : '−'}${Math.abs(f.peso)}</b> ${esc(f.texto)} <a href="/admin#/estudos?q=${encodeURIComponent(f.regra)}" target="_blank" rel="noopener">ver a fonte</a></li>`).join('')}${obs.map((o) => `<li><span class="muted">em teste:</span> ${esc(o.texto)} <a href="/admin#/estudos?q=${encodeURIComponent(o.regra)}" target="_blank" rel="noopener">ver a fonte</a></li>`).join('')}</ul>` : '<p class="muted small">Nenhuma regra disparou nesta vela.</p>'}
-    <h3>Alto impacto <small class="muted">${cal?.fonte ? `calendário ${esc(cal.fonte)}` : 'horários fixos'}</small></h3>
+    </details>
+    <details data-bp="eventos" ${aberto('eventos')}><summary>Eventos de alto impacto${eventos.length ? ` <small class="num">${eventos.length}</small>` : ''}</summary>
+    <p class="muted small">Fonte: ${cal?.fonte ? `calendário ${esc(cal.fonte)}` : 'horários fixos'}</p>
     ${
       eventos.length || alto.length
         ? `<ul class="bp-list">${eventos
@@ -56,10 +62,14 @@ export function renderBotPanel() {
             .join('')}${alto.map((n) => `<li>Notícia: ${esc(n.titulo.slice(0, 80))}</li>`).join('')}</ul>`
         : `<p class="muted small">Nada de alto impacto nas próximas ${cal?.fonte ? '24' : '6'} horas.</p>`
     }${cal?.erro ? `<p class="muted small">${esc(cal.erro)}</p>` : ''}
+    </details>
     <div class="bp-auto">
-      <button type="button" class="switch" id="botSwitchMesa" aria-pressed="${botOn}"><span class="knob" aria-hidden="true"></span><span class="sw-label">Bot automático: ${botOn ? 'ligado' : 'desligado'}</span></button><span class="small muted"> só na conta demo</span>
-      <p class="small muted">${bot ? `Última decisão (${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: BRT }).format(new Date(bot.t))}): ${esc(bot.texto)}` : 'Ainda sem decisões. O bot só age com a página aberta.'}</p>
+      <button type="button" class="switch" id="botSwitchMesa" aria-pressed="${botOn}"><span class="knob" aria-hidden="true"></span><span class="sw-label">Bot automático: ${botOn ? 'ligado' : 'desligado'}</span></button>
+      <p class="small muted">${bot ? `Última decisão (${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: BRT }).format(new Date(bot.t))}): ${esc(bot.texto)}` : 'Só na conta demo, com a página aberta. Ainda sem decisões.'}</p>
     </div>`;
+  $('botPanelBody')
+    .querySelectorAll('details')
+    .forEach((d) => (d.ontoggle = () => abertos[d.open ? 'add' : 'delete'](d.dataset.bp)));
   $('botSwitchMesa').onclick = () => {
     const novo = !app.moduleOn('bot');
     app.setModule('bot', novo);

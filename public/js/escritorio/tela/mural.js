@@ -9,6 +9,8 @@ export function renderMural(st = statsAndar(tradersDoAndar(), opts())) {
   $('muralTitulo').textContent = `${platCfg().nome} · fechados hoje`;
   $('mRealizado').textContent = fmtMoeda(st.fechadoHoje, m);
   $('mRealizado').classList.toggle('down', st.fechadoHoje < 0);
+  $('mDetalhe').textContent =
+    `Fechado: ${fmtMoeda(st.fechadoHoje, m, true)} · em aberto agora: ${fmtMoeda(st.aberto, m, true)} · semana: ${fmtMoeda(st.semana, m, true)}`;
   $('mLanc').textContent = `${st.lancamentosHoje} lançamentos`;
   grafico($('mGrafico'), estado.abaM === 'drawdown' ? st.ddSerie : st.curva, { modo: estado.abaM, moeda: m });
   $('mMaior').textContent = fmtMoeda(st.maior, m);

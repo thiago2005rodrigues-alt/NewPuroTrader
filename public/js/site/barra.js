@@ -34,6 +34,8 @@ export function setupProfile() {
     abrir(menu.hidden);
   };
   document.addEventListener('pointerdown', (e) => !menu.hidden && !e.target.closest('.profile') && abrir(false));
+  // abrir uma janela ou tela fecha o menu; ligar e desligar deixa ele aberto para ver o resultado
+  menu.addEventListener('click', (e) => e.target.closest('a, #openNowBtn, #shortcutsBtn, #powerBtn') && abrir(false));
   menu.addEventListener('keydown', (e) => e.key === 'Escape' && (abrir(false), b.focus()));
 }
 

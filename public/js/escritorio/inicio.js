@@ -8,7 +8,9 @@ import { carregar, carregarMt5 } from './guardar.js';
 import { carregarServidor, ciclo } from './motor.js';
 import { renderAndares } from './tela/andares.js';
 import { renderCaixa } from './tela/caixa.js';
+import { abrirComputador } from './tela/computador.js';
 import { render } from './tela/index.js';
+import { menuDaCena } from './tela/menus.js';
 import { abrirModal } from './tela/modal.js';
 import { abrirMural } from './tela/mural.js';
 import { abrirPainel } from './tela/painel.js';
@@ -31,8 +33,10 @@ async function iniciarCena() {
           const m = equipeDoAndar().find((x) => x.funcao === 'risco');
           if (m) abrirPainel(m.id);
         } else if (p.tipo === 'recepcao') irParaPiso('recepcao');
-        else if (p.tipo === 'agente') abrirPainel(p.id);
+        else if (p.tipo === 'andar') irParaPiso(p.id);
+        else if (p.tipo === 'agente' || p.tipo === 'computador') abrirComputador(p.id);
       },
+      onMenu: menuDaCena,
     });
   } catch {
     $('semWebgl').hidden = false;

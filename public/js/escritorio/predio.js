@@ -1,5 +1,7 @@
 // O edifício do escritório: um andar por função (usado pela cena 3D e pela página, sem carregar o Three.js).
 // De cima para baixo: a sua sala, a mesa de operações, o research, o risco, o lounge e a recepção no térreo.
+export const PREDIO = 'predio'; // o prédio inteiro na tela, antes de escolher um andar
+
 export const PISOS = [
   {
     id: 'cobertura',

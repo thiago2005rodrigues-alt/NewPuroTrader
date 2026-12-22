@@ -179,7 +179,6 @@ export function renderPrevia() {
   const pode = !pv.erro && (modReplay?.ativo() ? !app.state.snap?.status?.simulado : conta && !app.state.snap?.status?.simulado);
   for (const id of ['btnComprar', 'btnVender', 'dockComprar', 'dockVender']) $(id).setAttribute('aria-disabled', String(!pode));
   $('dockInfo').textContent = pv.erro ? (conta ? pv.erro : 'Ligue a conta demo') : `${pv.lotesTxt} ${pv.unidade} · risco ${pv.riscoTxt}`;
-  $('boletaTitulo').textContent = `${LADO[mesa.lado]} ${app.state.symbol || ''}`;
 }
 
 export function pedirConfirmacao(lado) {
@@ -234,6 +233,24 @@ function enviar() {
   } catch (e) {
     app.toast(e.message, 'down');
   }
+}
+
+/** Preenche a boleta com uma ordem no preço clicado no gráfico; stop e alvo saem do ATR. Quem envia é você. */
+export function operarNoPreco(lado, preco) {
+  const px = precoAgora();
+  if (px == null) return app.toast('Espere o gráfico carregar.', 'info');
+  const d = lado === 'compra' ? 1 : -1;
+  const atr = app.state.snap.analysis?.atr || px * 0.002;
+  mesa.lado = lado;
+  mesa.tipo = (preco - px) * d < 0 ? 'limite' : 'stop';
+  $('boletaForm').tipo.value = mesa.tipo;
+  $('bPrecoWrap').hidden = false;
+  mesa.boleta = { entrada: preco, stop: Number((preco - d * atr).toFixed(dec())), alvo: Number((preco + d * atr * 2).toFixed(dec())) };
+  mesa.parecer = null;
+  mesa.desenhar = true;
+  preencher();
+  app.chart.setPlano(planoBoleta());
+  app.toast(`Boleta pronta: ${lado} em ${app.fmtPrice(app.state.symbol, preco)}. Confira e envie.`, 'info');
 }
 
 export const comprar = () => pedirConfirmacao('compra');

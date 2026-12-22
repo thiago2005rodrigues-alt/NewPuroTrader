@@ -18,6 +18,7 @@
   <link rel="modulepreload" href="/js/comum/baloes.js" />
   <link rel="modulepreload" href="/js/comum/explica.js" />
   <link rel="modulepreload" href="/js/comum/prefs.js" />
+  <link rel="modulepreload" href="/js/comum/menu-contexto.js" />
   <link rel="modulepreload" href="/js/comum/util.js" />
   <link rel="modulepreload" href="/js/ferramentas/alertas.js" />
   <link rel="modulepreload" href="/js/ferramentas/atalhos.js" />
@@ -42,6 +43,7 @@
   <link rel="modulepreload" href="/js/site/info-blocos.js" />
   <link rel="modulepreload" href="/js/site/inicio.js" />
   <link rel="modulepreload" href="/js/site/leitura.js" />
+  <link rel="modulepreload" href="/js/site/menus.js" />
   <link rel="modulepreload" href="/js/site/modulos.js" />
   <link rel="modulepreload" href="/js/site/navegacao.js" />
   <link rel="modulepreload" href="/js/site/noticias.js" />
@@ -120,7 +122,7 @@
     </a>
 
     <div class="plat">
-      <label for="platformSel">Plataforma</label>
+      <label for="platformSel" class="sr-only">Plataforma</label>
       <select id="platformSel"><option value="mt5">MetaTrader 5</option><option value="b3">B3</option><option value="cripto">Cripto</option><option value="nasdaq">Nasdaq</option></select>
     </div>
 
@@ -128,21 +130,23 @@
     <a id="barAsset" class="bar-asset" href="#/mesa" aria-label="Ativo atual na Mesa"><b id="barSym" translate="no">—</b><span id="barPx" class="num">—</span><span id="barChg" class="num"></span></a>
 
     <div class="bar-right">
-      <button id="voiceBtn" class="voice" type="button" aria-pressed="false">
+      <button id="paletteBtn" class="icon-ghost" type="button" aria-label="Comandos (Ctrl+K)" title="Comandos (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></button>
+      <div class="profile">
+        <button id="profileBtn" class="icon-ghost profile-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu"><span id="profileInit" aria-hidden="true">⋯</span><span class="sr-only" id="profileName">Perfil</span></button>
+        <div id="profileMenu" class="profile-menu" hidden>
+          <p id="profileText" class="small"></p>
+          <button id="voiceBtn" class="pm-item voice" type="button" aria-pressed="false">
         <svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
         <svg class="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         <span id="voiceLabel">Narração desligada</span>
       </button>
-      <button id="paletteBtn" class="icon-ghost" type="button" aria-label="Comandos (Ctrl+K)" title="Comandos (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></button>
-      <button id="powerBtn" class="power" type="button" aria-pressed="true">
+          <button id="openNowBtn" type="button" aria-haspopup="dialog">Mercados abertos agora</button>
+          <button id="shortcutsBtn" type="button" aria-haspopup="dialog">Atalhos de teclado</button>
+          <a href="#/personalizar">Ajustes e tema</a>
+          <button id="powerBtn" class="pm-item power" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
         <span id="powerLabel">Dashboard ligado</span>
       </button>
-      <div class="profile">
-        <button id="profileBtn" class="icon-ghost profile-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu"><span id="profileInit" aria-hidden="true">·</span><span class="sr-only" id="profileName">Perfil</span></button>
-        <div id="profileMenu" class="profile-menu" hidden>
-          <p id="profileText" class="small"></p>
-          <a href="#/personalizar">Ajustes e tema</a>
           <button id="logoutBtn2" class="btn btn-ghost" type="button" hidden>Sair</button>
         </div>
       </div>
@@ -152,40 +156,47 @@
   <div class="frame">
     <nav id="sidenav" class="sidenav" aria-label="Telas">
       <ul>
-        <li><a href="#/mesa" data-route="mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 12l3-3 3 2 4-4"/><path d="M8 20h8M12 16v4"/></svg><span>Mesa</span></a></li>
-        <li><a href="/escritorio" class="nav-escritorio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M7 11h2M15 11h2"/></svg><span>Escritório</span></a></li>
-        <li><a href="#/painel" data-route="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span>Painel</span></a></li>
-        <li><a href="#/mercado" data-route="mercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M17 3v18"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="6" rx="1"/></svg><span>Mercado</span></a></li>
-        <li><a href="#/noticias" data-route="noticias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span>Notícias</span></a></li>
-        <li><a href="#/projecoes" data-route="projecoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5" /></svg><span>Projeções</span></a></li>
-        <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta</span></a></li>
-        <li><a href="#/bot" data-route="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Bot</span></a></li>
-        <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro</span></a></li>
-        <li><a href="#/diario" data-route="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h7M9 12h7"/></svg><span>Diário</span></a></li>
+        <li class="nav-grupo"><span id="nav-operar" class="nav-tit">Operar</span><ul aria-labelledby="nav-operar">
+          <li><a href="#/mesa" data-route="mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 12l3-3 3 2 4-4"/><path d="M8 20h8M12 16v4"/></svg><span>Mesa</span></a></li>
+          <li><a href="/escritorio" class="nav-escritorio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M7 11h2M15 11h2"/></svg><span>Escritório</span></a></li>
+          <li><a href="#/painel" data-route="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span>Painel</span></a></li>
+        </ul></li>
+        <li class="nav-grupo"><span id="nav-estudar" class="nav-tit">Estudar</span><ul aria-labelledby="nav-estudar">
+          <li><a href="#/mercado" data-route="mercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M17 3v18"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="6" rx="1"/></svg><span>Mercado</span></a></li>
+          <li><a href="#/noticias" data-route="noticias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span>Notícias</span></a></li>
+          <li><a href="#/projecoes" data-route="projecoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5" /></svg><span>Projeções</span></a></li>
+        </ul></li>
+        <li class="nav-grupo"><span id="nav-resultado" class="nav-tit">Resultado</span><ul aria-labelledby="nav-resultado">
+          <li><a href="#/conta" data-route="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg><span>Conta</span></a></li>
+          <li><a href="#/diario" data-route="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h7M9 12h7"/></svg><span>Diário</span></a></li>
+        </ul></li>
+        <li class="nav-grupo"><span id="nav-automatico" class="nav-tit">Automático</span><ul aria-labelledby="nav-automatico">
+          <li><a href="#/bot" data-route="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Bot</span></a></li>
+          <li><a href="#/cerebro" data-route="cerebro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg><span>Cérebro</span></a></li>
+        </ul></li>
         <li><a href="#/personalizar" data-route="personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Ajustes</span></a></li>
       </ul>
       <div id="navUser" class="nav-user" hidden>
         <span>Conectado como <b id="navUserName"></b></span>
         <button id="logoutBtn" class="btn btn-ghost" type="button">Sair</button>
       </div>
-      <p class="nav-note">Leitura e simulação. Nenhuma ordem é enviada a corretoras.</p>
+      <p class="nav-note">Só simulação: nenhuma ordem vai para corretora.</p>
     </nav>
     <div id="scrim" class="scrim" hidden></div>
 
     <main id="main" tabindex="-1">
-      <!-- seletor de ativo e tempo gráfico (Painel, Mercado, Notícias, Projeções) -->
-      <div class="quickbar" aria-label="Operar agora">
-        <span class="qb-label">Operar agora</span>
+      <!-- seletor de ativo e tempo gráfico e favoritos (Painel, Mercado, Notícias, Projeções) -->
+      <div class="topo-ativo">
+      <div class="toolbar">
+        <nav id="assets" class="assets" aria-label="Ativos"></nav>
+      </div>
+      <div class="quickbar" aria-label="Favoritos">
         <div id="favBar" class="favs" role="group" aria-label="Favoritos (atalhos 1 a 9)"></div>
         <button id="favToggle" class="chip-btn" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
           <span>Favoritar</span>
         </button>
-        <button id="openNowBtn" class="chip-btn" type="button" aria-haspopup="dialog">Mercado aberto agora</button>
-        <button id="shortcutsBtn" class="chip-btn" type="button" aria-haspopup="dialog" aria-label="Atalhos de teclado (tecla ?)">?</button>
       </div>
-      <div class="toolbar">
-        <nav id="assets" class="assets" aria-label="Ativos"></nav>
       </div>
 
       <section id="offScreen" class="off-screen" hidden aria-labelledby="offTitle">
@@ -295,7 +306,7 @@
 
       <section class="view" data-view="conta" aria-labelledby="t-conta" hidden>
         <header class="vhead">
-          <div><h1 id="t-conta">Conta demo</h1><p class="go-mesa">Para operar olhando o gráfico e o bot, use a <a href="#/mesa">Mesa</a>.</p><p>Conta simulada para treinar os cenários com dinheiro de mentira. Usa as regras de contrato da plataforma escolhida. Nada é enviado a corretoras.</p></div>
+          <div><h1 id="t-conta">Conta demo</h1><p>Dinheiro de mentira, regras de contrato de verdade. Para operar olhando o gráfico, use a <a href="#/mesa">Mesa</a>.</p></div>
           <button class="switch" type="button" data-module="conta" aria-pressed="false"><span class="knob" aria-hidden="true"></span><span class="sw-label">Conta demo desligada</span></button>
         </header>
         <div id="contaView"></div>
@@ -320,7 +331,7 @@
       <section class="view" data-view="diario" aria-labelledby="t-diario" hidden>
         <header class="vhead">
           <div><h1 id="t-diario">Diário de operações</h1><p>Anote o que pensou em cada operação da conta demo e marque com etiquetas (ex.: pressa, plano seguido, notícia). O relatório da semana junta tudo.</p></div>
-          <a class="btn btn-sm" href="#/relatorio">Relatório semanal para imprimir</a>
+          <a class="btn btn-sm" href="#/relatorio">Relatório para imprimir</a>
         </header>
         <div id="metasView"></div>
         <div id="diarioView"></div>

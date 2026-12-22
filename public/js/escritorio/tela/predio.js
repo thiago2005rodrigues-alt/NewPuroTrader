@@ -1,10 +1,10 @@
-// Edifício: elevador entre os andares e recepção (chaves de cada mercado e área).
+// O prédio: elevador entre os andares, recepção (chaves de cada mercado e área) e a lista da equipe.
 import { api } from '../../comum/api.js';
 import { $, esc } from '../../comum/util.js';
 import { AREAS, graduacao } from '../equipe.js';
-import { equipeDoAndar, estado, store, salvarRecepcao, platCfg, hhmm } from '../estado.js';
+import { equipeDoAndar, estado, salvarRecepcao, platCfg, hhmm } from '../estado.js';
 import { salvar } from '../guardar.js';
-import { PISOS, pisoDo } from '../predio.js';
+import { PISOS, PREDIO, pisoDo } from '../predio.js';
 import { render } from './index.js';
 import { setHtml, toast } from './util.js';
 
@@ -17,38 +17,54 @@ export const areaLigada = (ar) =>
 export function renderPredio(pessoas, pend) {
   const cont = Object.fromEntries(PISOS.map((p) => [p.id, 0]));
   for (const a of pessoas) cont[pisoDo(a)]++;
+  const placas = {};
+  const botao = (id, num, titulo, cor, ct, cls, aria) =>
+    `<li><button type="button" data-piso="${id}" style="--piso:${cor}" aria-current="${estado.piso === id}" aria-label="${esc(aria)}"><span class="nm">${num}</span><span class="tt">${esc(titulo)}</span>${ct ? `<span class="ct ${cls}">${esc(ct)}</span>` : ''}</button></li>`;
   setHtml(
     $('predioLista'),
-    PISOS.map((p) => {
-      let ct = p.id === 'recepcao' ? '' : `${cont[p.id]}`;
-      let cls = '';
-      if (p.id === 'cobertura' && pend) {
-        ct = `${pend} esperando`;
-        cls = 'alerta';
-      }
-      if (p.id === 'recepcao' && (estado.desligado || Object.values(estado.mercadoOff).some(Boolean))) {
-        ct = estado.desligado ? 'desligado' : 'parcial';
-        cls = 'off';
-      }
-      return `<li><button type="button" data-piso="${p.id}" style="--piso:${p.cor}" aria-current="${estado.piso === p.id}" aria-label="${esc(`${p.nome}: ${p.titulo}. ${ct ? `${ct}. ` : ''}${p.desc}`)}"><span class="nm">${p.num}</span><span class="tt"><b>${esc(p.titulo)}</b><small>${esc(p.nome)}</small></span><span class="ct ${cls}">${esc(ct)}</span></button></li>`;
-    }).join(''),
+    botao(PREDIO, '▦', 'Prédio inteiro', '#a6e6ee', '', '', 'Ver o prédio inteiro') +
+      PISOS.map((p) => {
+        let ct = '';
+        let cls = '';
+        if (p.id === 'cobertura' && pend) {
+          ct = `${pend} esperando`;
+          cls = 'alerta';
+        }
+        if (p.id === 'recepcao' && (estado.desligado || Object.values(estado.mercadoOff).some(Boolean))) {
+          ct = estado.desligado ? 'desligado' : 'parcial';
+          cls = 'off';
+        }
+        placas[p.id] = { n: p.id === 'recepcao' ? null : cont[p.id], aviso: ct };
+        return botao(p.id, p.num, p.titulo, p.cor, ct, cls, `${p.nome}: ${p.titulo}. ${ct ? `${ct}. ` : ''}${p.desc}`);
+      }).join(''),
   );
+  estado.cena?.setPlacas(placas);
 }
 
 export function irParaPiso(id, { animar = true } = {}) {
-  if (!PISOS.some((p) => p.id === id)) return;
-  estado.piso = id;
-  store.setItem('npt-esc-piso', id);
-  if (estado.cena && animar) estado.cena.irPara(id);
-  aoTrocarPiso(id);
+  if (id !== PREDIO && !PISOS.some((p) => p.id === id)) return;
+  if (estado.cena && animar) estado.cena.irPara(id); // a cena avisa quando chegar (onPiso)
+  if (!estado.cena || !animar) aoTrocarPiso(id);
 }
 
 export function aoTrocarPiso(id) {
   estado.piso = id;
   $('recepcao').hidden = id !== 'recepcao';
-  document.querySelector('.esc-lista-wrap')?.toggleAttribute('hidden', id === 'recepcao');
+  $('btnPredio').hidden = id === PREDIO;
+  $('predio').hidden = id === PREDIO && Boolean(estado.cena); // com o prédio na tela, as placas dos andares já são o elevador
+  $('dica').textContent =
+    id === PREDIO
+      ? 'Clique num andar para entrar · botão direito abre as opções'
+      : 'Clique na mesa de alguém para abrir o computador · botão direito abre as opções';
+  if (id === 'recepcao') abrirEquipe(false);
   if (id === 'recepcao') renderRecepcao();
   render();
+}
+
+// a lista abre só quando é pedida: a cena fica limpa
+export function abrirEquipe(abrir = true) {
+  $('equipe').hidden = !abrir;
+  if (abrir) $('escLista').querySelector('button')?.focus();
 }
 
 function anotarRecepcao(texto) {
@@ -139,15 +155,15 @@ export function renderRecepcao() {
       .join('') +
       '<li><span class="st bloq">bloqueado</span><b>Conta real em corretora</b><small>Nenhum conector instalado. Só depois da graduação na demo e com a sua dupla confirmação.</small></li>',
   );
-  const robos = Object.values(estado.andares).flat();
-  const grad = robos.filter((a) => graduacao(a).apto).length;
+  const contas = Object.values(estado.andares).flat();
+  const grad = contas.filter((a) => graduacao(a).apto).length;
   const seg = [
-    ['Conta dos robôs', 'demo', true],
+    ['Contas da equipe', 'demo', true],
     ['Ordens em corretora real', 'nunca enviadas', true],
     ['Senhas e chaves', 'só na Vercel e no GitHub', true],
     ['Login do site', estado.authAtivo ? 'ativo' : 'aberto (sem login)', estado.authAtivo],
     ['Turno 24 h', estado.modo24h ? 'ligado' : 'só com a página aberta', estado.modo24h],
-    ['Graduados para o real', `${grad} de ${robos.length}`, grad > 0],
+    ['Graduados para o real', `${grad} de ${contas.length}`, grad > 0],
   ];
   setHtml($('recSeg'), seg.map(([k, v, ok]) => `<li><span>${esc(k)}</span><b class="${ok ? 'ok' : 'nao'}">${esc(v)}</b></li>`).join(''));
   const decis = Object.entries(estado.ideias).flatMap(([p, li]) =>

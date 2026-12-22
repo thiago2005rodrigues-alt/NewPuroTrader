@@ -1,6 +1,6 @@
 // Service worker do newpurotrader: guarda SÓ o casco do site (HTML, CSS, JS e ícones) para abrir sem rede.
 // Nunca intercepta /api/: cotações, notícias, conta e login sempre vêm da rede.
-const CACHE = 'npt-casco-v10';
+const CACHE = 'npt-casco-v11';
 const CASCO = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const CASCO = [
   '/js/comum/baloes.js',
   '/js/comum/explica.js',
   '/js/comum/prefs.js',
+  '/js/comum/menu-contexto.js',
   '/js/comum/util.js',
   '/js/conta/acompanhar.js',
   '/js/conta/boleta.js',
@@ -72,6 +73,7 @@ const CASCO = [
   '/js/site/info-blocos.js',
   '/js/site/inicio.js',
   '/js/site/leitura.js',
+  '/js/site/menus.js',
   '/js/site/modulos.js',
   '/js/site/navegacao.js',
   '/js/site/noticias.js',

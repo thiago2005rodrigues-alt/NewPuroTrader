@@ -52,7 +52,7 @@ export function setupPersonalize() {
   });
 }
 
-function commitLayout(layout, msg, refocus) {
+export function commitLayout(layout, msg, refocus) {
   state.layout = layout;
   saveLayout(store, layout);
   renderPersonalize();

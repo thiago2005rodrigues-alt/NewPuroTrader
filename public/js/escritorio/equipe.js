@@ -416,6 +416,24 @@ export function rotear(ideia, { autonomia = '90', mercadoAberto = true, headPres
   return { destino: 'executar', motivo: 'Dentro dos 90% que o escritório decide sozinho.' };
 }
 
+// O porquê da operação, guardado junto com ela: a lista de ideias do andar é cortada, o histórico da conta não.
+const COM_PORQUE = 30; // só as últimas levam o texto completo (o estado do turno 24 h não pode crescer sem parar)
+const lado2 = (d) => (d ? { conviccao: d.conviccao, args: d.args.slice(0, 2).map((x) => x.texto) } : null);
+export const porqueDa = (ideia) => ({
+  t: ideia.t,
+  titulo: ideia.titulo,
+  forca: ideia.forca,
+  rr: ideia.rr,
+  riscoPct: ideia.riscoPct,
+  tese: ideia.tese.filter((x) => !x.startsWith('Debate:')),
+  pareceres: [...ideia.pareceres],
+  altista: lado2(ideia.debate?.altista),
+  baixista: lado2(ideia.debate?.baixista),
+});
+export function enxugarPorques(conta) {
+  for (const h of conta.historico.slice(0, -COM_PORQUE)) if (h.projecao?.porque) delete h.projecao.porque;
+}
+
 // Trader executa a ideia na conta demo dele
 export function executar(trader, ideia, { contrato, preco, now }) {
   const acc = trader.conta;
@@ -429,6 +447,7 @@ export function executar(trader, ideia, { contrato, preco, now }) {
     vies: ideia.vies,
     cenario: ideia.titulo,
     ideia: ideia.id,
+    porque: porqueDa(ideia),
   };
   const tSec = Math.floor(now / 1000);
   const item =

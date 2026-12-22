@@ -64,7 +64,7 @@ export function renderMetas() {
             .join('')}</ol>`
         : ''
     }
-    <p class="muted small">Seguir o plano = stop desde a entrada, risco dentro da meta e stop nunca afastado depois de abrir. O ranking compara só as suas semanas (com pelo menos 3 operações) e nunca usa o lucro: arriscar mais ou operar mais não sobe a pontuação.</p>
+    <details class="mais"><summary>Como a disciplina é medida</summary><p class="muted small">Seguir o plano = stop desde a entrada, risco dentro da meta e stop nunca afastado depois de abrir. O ranking compara só as suas semanas (com pelo menos 3 operações) e nunca usa o lucro: arriscar mais ou operar mais não sobe a pontuação.</p></details>
   </div>`;
   $('metasForm').onsubmit = (e) => {
     e.preventDefault();

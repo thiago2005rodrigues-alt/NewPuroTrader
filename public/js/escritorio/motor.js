@@ -52,28 +52,25 @@ export function logEq(ag, t, texto) {
 }
 
 // ---------- motor: o comitê do andar (turno.js, o mesmo código do turno 24 h) ----------
-async function buscarSnaps() {
-  const now = Date.now();
-  const grupos = new Set((estado.andares[estado.plat] || []).map((a) => `${a.symbol}|${a.tf}`));
-  await Promise.all(
-    [...grupos].map(async (k) => {
-      const cache = estado.snaps.get(k);
-      const intervalo = Math.max(15000, cache?.snap?.pollMs || 30000);
-      if ((cache && now - cache.em < intervalo) || estado.buscando.has(k)) return;
-      estado.buscando.add(k);
-      try {
-        const [symbol, tf] = k.split('|');
-        const r = await api(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
-        if (!r.ok || r.data.erro) throw new Error(r.data.erro || `HTTP ${r.status}`);
-        estado.snaps.set(k, { snap: r.data, em: Date.now() });
-      } catch (e) {
-        estado.erro = e.message;
-      } finally {
-        estado.buscando.delete(k);
-      }
-    }),
-  );
+// k = "symbol|tf"; respeita o intervalo da fonte e não repete um pedido que já está a caminho
+export async function buscarSnap(k) {
+  const cache = estado.snaps.get(k);
+  const intervalo = Math.max(15000, cache?.snap?.pollMs || 30000);
+  if ((cache && Date.now() - cache.em < intervalo) || estado.buscando.has(k)) return;
+  estado.buscando.add(k);
+  try {
+    const [symbol, tf] = k.split('|');
+    const r = await api(`/api/snapshot?symbol=${encodeURIComponent(symbol)}&tf=${tf}`);
+    if (!r.ok || r.data.erro) throw new Error(r.data.erro || `HTTP ${r.status}`);
+    estado.snaps.set(k, { snap: r.data, em: Date.now() });
+  } catch (e) {
+    estado.erro = e.message;
+  } finally {
+    estado.buscando.delete(k);
+  }
 }
+
+const buscarSnaps = () => Promise.all([...new Set((estado.andares[estado.plat] || []).map((a) => `${a.symbol}|${a.tf}`))].map(buscarSnap));
 
 function mostrarEventos(ev) {
   for (const e of ev) {

@@ -12,7 +12,7 @@ import { renderBotPanel } from './painel-bot.js';
 import { setupReplay } from './replay-controles.js';
 
 // tudo o que o site usa da Mesa sai por este arquivo
-export { comprar, vender } from './boleta.js';
+export { comprar, operarNoPreco, vender } from './boleta.js';
 export { renderBotPanel } from './painel-bot.js';
 export { onReplay, sairReplay } from './replay-controles.js';
 
@@ -75,8 +75,8 @@ export function onEnter() {
   renderPrevia();
   renderGaveta();
   refreshCotacoes();
-  // em telas baixas a gaveta começa recolhida para o gráfico ter a altura toda
-  if (!mesa.gavetaTocada) abrirGaveta(mesa.cfg.gavetaAberta !== false && window.innerHeight >= 820);
+  // a gaveta começa recolhida para o gráfico ter a altura toda (dá para mudar em Ajustes)
+  if (!mesa.gavetaTocada) abrirGaveta(mesa.cfg.gavetaAberta && window.innerHeight >= 820);
   mesa.extras.forEach((x) => x.start());
 }
 

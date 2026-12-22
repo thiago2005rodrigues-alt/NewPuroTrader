@@ -1,5 +1,6 @@
 // Estado do Escritório (andares, equipe, ideias, chaves da recepção) e consultas rápidas a ele.
 import { inicioDiaBrasilia, inicioSemanaBrasilia } from './agentes.js';
+import { PREDIO } from './predio.js';
 import { criarSom } from './som.js';
 
 export const store = (() => {
@@ -19,8 +20,8 @@ export const estado = {
   mt5: [],
   snaps: new Map(), // "symbol|tf" -> { snap, em }
   buscando: new Set(),
-  modo: 'fechados',
-  aberto: null, // id do agente no painel
+  aberto: null, // id do funcionário na ficha
+  computador: null, // id do funcionário com o computador aberto
   abaP: 'resultado',
   abaM: 'resultado',
   cena: null,
@@ -36,10 +37,10 @@ export const estado = {
   noticias: {}, // symbol -> notícias ao vivo
   calendario: {}, // symbol -> eventos econômicos
   noticiasEm: {},
-  autonomia: store.getItem('npt-esc-autonomia') || '90',
+  autonomia: store.getItem('npt-esc-autonomia') || 'total',
   ultimo: {},
   modo24h: false,
-  piso: store.getItem('npt-esc-piso') || 'operacoes',
+  piso: PREDIO, // sempre começa no prédio inteiro: quem usa escolhe o andar
   desligado: false,
   mercadoOff: {},
   recLog: [],

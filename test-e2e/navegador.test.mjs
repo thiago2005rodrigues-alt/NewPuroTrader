@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,8 +30,8 @@ function subir(porta, env = {}) {
     throw new Error(`servidor ${porta} não subiu`);
   })();
 }
-const ABERTO = 8301;
-const LOGIN = 8302;
+const ABERTO = Number(process.env.E2E_PORTA || 8301); // outra porta permite rodar partes da suíte ao mesmo tempo
+const LOGIN = ABERTO + 1;
 let browser;
 before(async () => {
   await Promise.all([subir(ABERTO), subir(LOGIN, { SESSION_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres-123', ADMIN_PASSWORD: 'senha-admin-teste-123', ADMIN_USER: 'admin' })]);
@@ -261,7 +261,6 @@ test('desempenho: LCP < 2,5 s, CLS < 0,1 e INP < 200 ms na Mesa e no Painel (CPU
 });
 
 // ---------- acessibilidade WCAG 2.2 AA (axe-core) em todas as telas ----------
-const { readFileSync } = await import('node:fs');
 const AXE = readFileSync(process.env.AXE_PATH || require.resolve('axe-core/axe.min.js'), 'utf8');
 async function violacoes(p) {
   await p.addScriptTag({ content: AXE });
@@ -320,7 +319,8 @@ test('escritório: o edifício troca de andar, a recepção liga e desliga e nad
   for (const w of [1440, 390]) {
     const p = await nova(ABERTO, { w, h: w > 500 ? 900 : 844 });
     await p.goto(`http://localhost:${ABERTO}/escritorio`);
-    await p.waitForSelector('#predioLista [data-piso="recepcao"]', { timeout: 20000 });
+    // na entrada aparece o prédio inteiro: os andares são as placas (o elevador aparece dentro do andar)
+    await p.waitForSelector('.esc-tag-andar', { timeout: 20000 });
     await p.waitForTimeout(1500);
     for (const v of await violacoes(p)) falhas.push(`escritório@${w}: ${v}`);
     // clique direto no elemento: sem placa de vídeo a cena 3D deixa o navegador do CI lento para a checagem de estabilidade
@@ -339,4 +339,95 @@ test('escritório: o edifício troca de andar, a recepção liga e desliga e nad
     await p.context().close();
   }
   assert.deepEqual(falhas, []);
+});
+
+// operação feita pelo próprio motor do escritório, com o cenário do gráfico (o snapshot simulado é marcado como real em nova())
+const operarNoEscritorio = (p) =>
+  p.evaluate(async () => {
+    const e = window.__escritorio;
+    const { executarIdeia } = await import('/js/escritorio/turno.js');
+    const { closePosition } = await import('/js/conta/demo.js');
+    const { render } = await import('/js/escritorio/tela/index.js');
+    const a = e.andares.mt5[0];
+    const snap = e.snaps.get(`${a.symbol}|${a.tf}`).snap;
+    const px = snap.candles.at(-1).c;
+    const contrato = e.cfg.plataformas.find((x) => x.id === 'mt5').ativos.find((x) => x.symbol === a.symbol).contrato;
+    a.conta.posicoes.length = 0;
+    a.conta.ordens.length = 0;
+    for (const [n, fechar] of [[1, true], [2, false]]) {
+      const ideia = { id: `e2e${n}`, t: Date.now(), traderId: a.id, symbol: a.symbol, tf: a.tf, lado: 'compra', entrada: px, stop: px - 5, alvo: px + 10, rr: 2, forca: 60, titulo: 'Reteste do suporte', riscoPct: 0.5, vies: 'comprador', tese: ['Técnico: rejeição no suporte'], pareceres: ['Risco: exposição ok.'], status: 'proposta', velaT: snap.candles.at(-2).t, contexto: 'londres|comprador|forte', debate: { altista: { conviccao: 70, args: [{ texto: 'Tendência de alta' }] }, baixista: { conviccao: 30, args: [{ texto: 'RSI alto' }] } } };
+      executarIdeia(ideia, a, px, Date.now(), contrato);
+      if (fechar) closePosition(a.conta, a.conta.posicoes.at(-1).id, px + 10, Math.floor(Date.now() / 1000), 'alvo');
+    }
+    render();
+    return a.id;
+  });
+
+test('escritório: começa no prédio, o andar abre, e o computador do funcionário mostra o histórico com o porquê', async () => {
+  const falhas = [];
+  for (const w of [1440, 390]) {
+    const p = await nova(ABERTO, { real: true, w, h: w > 500 ? 900 : 844 });
+    await p.goto(`http://localhost:${ABERTO}/escritorio`);
+    await p.waitForFunction(() => window.__escritorio?.snaps.size > 1, null, { timeout: 20000 });
+    assert.equal(await p.evaluate(() => window.__escritorio.piso), 'predio');
+    assert.equal(await p.locator('.esc-tag-andar').count(), 6, 'uma placa por andar');
+    await p.$eval('.esc-tag-andar:nth-of-type(2)', (b) => b.click());
+    await p.waitForFunction(() => window.__escritorio.piso !== 'predio', null, { timeout: 15000 });
+    await p.$eval('#btnPredio', (b) => b.click());
+    await p.waitForFunction(() => window.__escritorio.piso === 'predio', null, { timeout: 15000 });
+
+    const id = await operarNoEscritorio(p);
+    // botão direito no funcionário → abrir o computador
+    await p.evaluate(async () => (await import('/js/escritorio/tela/predio.js')).abrirEquipe());
+    await p.$eval(`#escLista [data-ag="${id}"]`, (b) => b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 })));
+    await p.waitForSelector('.ctx-menu');
+    for (const v of await violacoes(p)) falhas.push(`menu@${w}: ${v}`);
+    assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Abrir o computador');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#computador[open] #pcCorpo details');
+    const texto = await p.textContent('#pcCorpo');
+    assert.match(texto, /Por que comprou.*rejeição no suporte/s);
+    assert.match(texto, /A favor 70%.*Contra 30%/s);
+    assert.match(texto, /Quem conferiu.*exposição ok/s);
+    assert.match(texto, /Como terminou.*Alvo atingido/s);
+    for (const v of await violacoes(p)) falhas.push(`computador@${w}: ${v}`);
+    await p.keyboard.press('Escape');
+    assert.equal(await p.evaluate(() => document.getElementById('computador').open), false);
+    assert.equal(await p.evaluate(() => window.__escritorio.piso), 'predio', 'Esc fecha só a janela');
+    assert.deepEqual(p.erros, []);
+    await p.context().close();
+  }
+  assert.deepEqual(falhas, []);
+});
+
+test('botão direito no site: ordem no preço clicado, alerta, teclado e menu do bloco', async () => {
+  const p = await nova(ABERTO, { real: true });
+  await p.goto(`http://localhost:${ABERTO}/#/mesa`);
+  await pronto(p);
+  await p.waitForFunction(() => /lote/.test(document.getElementById('boletaPrevia')?.textContent || ''));
+  const meio = { x: 200, y: 400 };
+  await p.click('#chart', { button: 'right', position: meio });
+  await p.waitForSelector('.ctx-menu');
+  assert.deepEqual(await violacoes(p), []);
+  await p.click('.ctx-menu button:has-text("Comprar em")');
+  assert.match(await p.$eval('#boletaForm', (f) => f.tipo.value), /limite|stop/);
+  assert.ok((await p.$eval('#boletaForm', (f) => Number(f.preco.value))) > 0);
+  assert.equal(await p.isVisible('#boletaConf'), false, 'o menu só preenche: quem envia é a pessoa');
+  await p.click('#chart', { button: 'right', position: meio });
+  await p.click('.ctx-menu button:has-text("Avisar quando")');
+  assert.equal(await p.locator('#alertList .al').count(), 1);
+  // teclado: setas andam, Esc fecha e o foco volta
+  await p.focus('#mesaLista .ml-item');
+  await p.$eval('#mesaLista .ml-item', (b) => b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  await p.keyboard.press('ArrowDown');
+  assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Ver notícias');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.ctx-menu').count(), 0);
+  assert.ok(await p.evaluate(() => document.activeElement.classList.contains('ml-item')));
+  await p.goto(`http://localhost:${ABERTO}/#/painel`);
+  await p.click('#painelGrid [data-block="termometro"] h2', { button: 'right' });
+  await p.click('.ctx-menu button:has-text("Esconder este bloco")');
+  assert.equal(await p.locator('#painelGrid [data-block="termometro"]').count(), 0);
+  assert.deepEqual(p.erros, []);
+  await p.context().close();
 });

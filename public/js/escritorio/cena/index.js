@@ -1,15 +1,17 @@
 // O edifício do Escritório em 3D (Three.js, câmera ortográfica isométrica), em blocos no visual do newpurotrader.
 // Um andar por função: a Sala do Head no topo, a mesa de operações, o research, o risco, o lounge e a recepção no térreo.
-// Robô trabalhando = sentado na bancada do andar dele; em descanso = pega o elevador até o lounge.
+// Primeiro aparece o prédio inteiro (exterior.js); quem usa escolhe um andar e entra nele.
+// Pessoa trabalhando = sentada na mesa dela, com o computador ligado; em descanso = pega o elevador até o lounge.
 import * as THREE from '../../../vendor/three.module.min.js';
-import { D, canvasTex, at, telaMonitor, box, COR, W, logoTex, criarRobo } from './pecas.js';
+import { D, canvasTex, at, telaMonitor, box, COR, W, logoTex, criarPessoa } from './pecas.js';
+import { ALTURA_ANDAR, alturaDo, montarExterior } from './exterior.js';
 import { pintarPlaca, pintarTelao, pintarFaixa, pintarTv, pintarDebate, pintarRisco, pintarChaves, pintarSeguranca } from './telas.js';
-import { PISOS, pisoDo } from '../predio.js';
+import { PISOS, PREDIO, pisoDo } from '../predio.js';
 
 const EV = { x: 9.4, z: -D / 2 + 1.1 }; // porta do elevador, no fundo à direita, em todos os andares
 const LADO = 12.4; // corredor da direita, livre em todos os andares: liga o elevador ao corredor central
 
-export function criarCena(container, { onSelect, onPiso, reduzirMovimento = false, pisoInicial = 'operacoes' } = {}) {
+export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMovimento = false, pisoInicial = PREDIO } = {}) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -27,71 +29,31 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 260);
-  const CENTRO = new THREE.Vector3(0.2, 0, -1.4);
-  const alvoCam = CENTRO.clone();
-  const CAM_DIR = new THREE.Vector3(1, 0.95, 1).normalize();
+  const CENTRO_ANDAR = new THREE.Vector3(0.2, 0, -1.4);
+  const CENTRO_PREDIO = new THREE.Vector3(0, (ALTURA_ANDAR * PISOS.length) / 2 - 0.4, 0);
+  const alvoCam = CENTRO_ANDAR.clone();
+  const CAM_ANDAR = new THREE.Vector3(1, 0.95, 1).normalize();
+  const CAM_PREDIO = new THREE.Vector3(1, 0.56, 1).normalize(); // mais baixa: dá para ver as pessoas pelo vidro
   let zoomBase = 1;
   let zoom = 1;
 
-  scene.add(new THREE.HemisphereLight(0xbfe9f0, 0x0a1418, 0.9));
-  const sol = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(new THREE.HemisphereLight(0xe6f6fa, 0x3a4a50, 1.5));
+  const sol = new THREE.DirectionalLight(0xfff4e2, 1.9);
   sol.position.set(14, 22, 10);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
-  Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 60 });
   sol.shadow.bias = -0.0005;
   scene.add(sol);
   const glow = new THREE.PointLight(0x38bfd1, 18, 14, 2);
   glow.position.set(-4, 4, -6);
   scene.add(glow);
-
-  // cidade lá fora: desce quando você sobe (a cobertura vê os telhados; o térreo vê a rua)
-  const cidade = new THREE.Group();
-  scene.add(cidade);
-  {
-    const janelas = canvasTex(64, 128);
-    const c = janelas.ctx;
-    c.fillStyle = '#0b1a20';
-    c.fillRect(0, 0, 64, 128);
-    for (let y = 6; y < 128; y += 12)
-      for (let x = 6; x < 64; x += 12) {
-        c.fillStyle = Math.random() < 0.35 ? 'rgba(252,211,77,.55)' : Math.random() < 0.5 ? 'rgba(56,191,209,.35)' : 'rgba(20,40,48,.9)';
-        c.fillRect(x, y, 6, 7);
-      }
-    janelas.tex.wrapS = janelas.tex.wrapT = THREE.RepeatWrapping;
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x9fb4ba,
-      map: janelas.tex,
-      emissive: 0xffffff,
-      emissiveMap: janelas.tex,
-      emissiveIntensity: 0.35,
-      roughness: 0.9,
-    });
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    const n = 70;
-    const inst = new THREE.InstancedMesh(geo, mat, n);
-    const m4 = new THREE.Matrix4();
-    let k = 0;
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    for (let i = 0; i < n; i++) {
-      const atras = i % 2 === 0;
-      const x = atras ? rnd(-46, 30) : rnd(-58, -17);
-      const z = atras ? rnd(-56, -14) : rnd(-44, 22);
-      const w = rnd(3, 7);
-      const h = rnd(10, 34);
-      m4.makeScale(w, h, rnd(3, 7)).setPosition(x, h / 2 - 22, z);
-      inst.setMatrixAt(k++, m4);
-    }
-    cidade.add(inst);
-    cidade.add(
-      at(
-        new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x07161b, roughness: 1 })),
-        -30,
-        -22.06,
-        -30,
-      ),
-    );
-    cidade.children.at(-1).rotation.x = -Math.PI / 2;
+  // no prédio inteiro a sombra cobre uma área bem maior que a de um andar
+  function ajustarSol(predioTodo) {
+    const m = predioTodo ? 34 : 18;
+    Object.assign(sol.shadow.camera, { left: -m, right: m, top: predioTodo ? 34 : 14, bottom: predioTodo ? -34 : -14, near: 1, far: 130 });
+    sol.position.set(14, 22, 10).multiplyScalar(predioTodo ? 2.4 : 1);
+    sol.shadow.camera.updateProjectionMatrix();
+    glow.visible = !predioTodo;
   }
 
   // ---------- texturas que sobrevivem à troca de andar ----------
@@ -123,7 +85,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     return t.tex;
   };
 
-  // ---------- mundo = andar + robôs (o elevador move os dois juntos) ----------
+  // ---------- mundo = andar (ou prédio inteiro) + pessoas; o elevador move os dois juntos ----------
   const mundo = new THREE.Group();
   scene.add(mundo);
   let predio = new THREE.Group();
@@ -136,7 +98,8 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
   let portas = null;
   let alavancas = [];
   let alarme = null;
-  let pisoAtual = PISOS.some((p) => p.id === pisoInicial) ? pisoInicial : 'operacoes';
+  let pisoAtual = PISOS.some((p) => p.id === pisoInicial) ? pisoInicial : PREDIO;
+  let fachadas = []; // no prédio inteiro: um item por andar, para acender o que está sob o mouse
 
   function limparPredio() {
     predio.traverse((o) => {
@@ -153,6 +116,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     portas = null;
     alavancas = [];
     alarme = null;
+    fachadas = [];
   }
 
   function planta(x, z, s = 1) {
@@ -185,7 +149,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
   function estrutura(p, { corPiso = COR.piso, paredeAlta = 3.4, vidroFundo = false } = {}) {
     predio.add(at(box(W + 0.6, 0.5, D + 0.6, 0x0c171b), 0, -0.25, 0));
     predio.add(at(box(W, 0.06, D, corPiso, { rough: 0.95 }), 0, 0.03, 0));
-    const grade = new THREE.GridHelper(W, 26, 0x2a4048, 0x203238);
+    const grade = new THREE.GridHelper(W, 26, 0x43575f, 0x43575f);
     grade.position.set(0, 0.075, 0);
     grade.scale.z = D / W;
     predio.add(grade);
@@ -244,7 +208,8 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     const grupo = new THREE.Group();
     grupo.position.set(cx, 0, cz);
     predio.add(grupo);
-    grupo.add(at(box(cols * 2.4 + 0.6, 0.02, 4.6, cor, { emissive: cor, ei: 0.06, rough: 1, cast: false }), 0, 0.09, 0));
+    const tapete = new THREE.Color(cor).lerp(new THREE.Color(COR.piso), 0.72);
+    grupo.add(at(box(cols * 2.4 + 0.6, 0.02, 4.6, tapete, { rough: 1, cast: false }), 0, 0.09, 0));
     const corTela = cor === 0x9b7bff ? '#c4b5fd' : cor === 0xf0727a ? '#f0727a' : cor === 0xe2ad4f ? '#fcd34d' : '#3ccf91';
     for (let fila = 0; fila < 2; fila++) {
       for (let col = 0; col < cols; col++) {
@@ -269,6 +234,10 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
           mesa.add(mon);
         }
         mesa.add(at(box(0.6, 0.03, 0.22, 0x1b2428), 0, 0.83, 0.18 * virado));
+        // clicar na mesa abre o computador de quem senta nela
+        mesa.userData.alvo = 'computador';
+        mesa.userData.lugar = `:${chave}:${assentos.length}`;
+        clicaveis.push(mesa);
         const cad = new THREE.Group();
         cad.add(
           at(box(0.55, 0.08, 0.55, COR.cadeira), 0, 0.48, 0),
@@ -302,7 +271,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
   // ---------- cada andar ----------
   const MONTA = {
     cobertura(p) {
-      estrutura(p, { corPiso: 0x1d2a2c, vidroFundo: true });
+      estrutura(p, { corPiso: 0x4a4436, vidroFundo: true });
       CORR = 1.6;
       const tm = tela(telao.tex, 10.5, 3.5, -3.2, 1.95, -D / 2 + 0.2, { alvo: 'mural' });
       tm.userData.alvo = 'mural';
@@ -591,14 +560,14 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
       spot(2.6, 5.6, 3, 'em pe');
     },
     recepcao(p) {
-      estrutura(p, { corPiso: 0x22323a });
+      estrutura(p, { corPiso: 0x52666e });
       CORR = 3.2;
       // balcão da recepção
       const bal = new THREE.Group();
       bal.add(at(box(5.6, 1.1, 0.9, 0x2b3a40), 0, 0.55, 0), at(box(5.8, 0.08, 1.1, 0xe2ecef, { rough: 0.3 }), 0, 1.13, 0));
       bal.add(at(box(5.6, 0.12, 0.04, 0x3ccf91, { emissive: 0x3ccf91, ei: 0.9 }), 0, 0.9, 0.47));
       predio.add(at(bal, -2.2, 0, -3.6));
-      const recep = criarRobo(new THREE.Color('#9fb0b5'));
+      const recep = criarPessoa(new THREE.Color('#3ccf91'));
       recep.position.set(-2.2, 0.07, -4.6);
       predio.add(recep);
       // catracas: daqui para cima, só quem trabalha
@@ -637,23 +606,41 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
 
   function montar(id) {
     limparPredio();
+    ajustarSol(id === PREDIO);
+    if (id === PREDIO) {
+      fachadas = montarExterior(predio, { logo: logoTex() });
+      clicaveis = fachadas.map((f) => f.alvo);
+      refazerTags();
+      mostrarPessoas();
+      return;
+    }
     const p = PISOS.find((x) => x.id === id);
     MONTA[id]({ ...p, corHex: new THREE.Color(p.cor).getHex() });
-    const idx = PISOS.findIndex((x) => x.id === id);
-    cidade.position.y = 21.5 - (PISOS.length - 1 - idx) * 4.2;
     glow.color.set(p.cor);
     refazerTags();
-    for (const r of robos.values()) r.g.visible = r.piso === pisoAtual;
+    mostrarPessoas();
     desenharChavesTela();
   }
 
-  // ---------- robôs ----------
-  const robos = new Map(); // id -> { g, piso, destino, caminho }
+  // ---------- pessoas ----------
+  // no prédio inteiro todo mundo aparece, cada um no próprio andar; dentro de um andar, só quem está nele
+  const noTela = (r) => r.piso === pisoAtual;
+
+  const mostrarPessoas = () => {
+    for (const r of pessoas.values()) r.g.visible = noTela(r);
+    for (const f of fachadas)
+      f.ocupar(
+        f.id === 'recepcao'
+          ? [{ id: 'recepcao', cor: 0x3ccf91 }]
+          : [...pessoas].filter(([, r]) => r.piso === f.id).map(([id, r]) => ({ id, cor: r.cor })),
+      );
+  };
+  const pessoas = new Map(); // id -> { g, piso, destino, caminho }
   const ocupados = new Set();
   const lugarLivre = (lista, pref) =>
     pref != null && lista.includes(pref) && !ocupados.has(pref) ? pref : lista.find((k) => !ocupados.has(k));
 
-  // os lugares de cada andar não dependem do andar que está na tela (os robôs trabalham em todos)
+  // os lugares de cada andar não dependem do andar que está na tela (as pessoas trabalham em todos)
   const LUGARES = {};
   function lugaresDe(pisoId) {
     if (LUGARES[pisoId]) return LUGARES[pisoId];
@@ -693,7 +680,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     }
     const Lg = lugaresDe('lounge');
     const chaves = Lg.SPOTS.map((_, i) => `lounge:s:${i}`);
-    const k = lugarLivre(chaves, r.spot) || chaves[robos.size % chaves.length];
+    const k = lugarLivre(chaves, r.spot) || chaves[pessoas.size % chaves.length];
     const s = Lg.SPOTS[+k.split(':')[2]];
     return { piso: 'lounge', chave: k, ...s };
   }
@@ -711,21 +698,22 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     const vistos = new Set();
     for (const a of lista) {
       vistos.add(a.id);
-      let r = robos.get(a.id);
+      let r = pessoas.get(a.id);
       const novo = !r;
       if (!r) {
-        const g = criarRobo(new THREE.Color(a.cor));
+        const g = criarPessoa(new THREE.Color(a.cor), a.id);
         g.traverse((o) => (o.userData.agenteId = a.id));
         mundo.add(g);
         r = { id: a.id, g, caminho: [], fase: Math.random() * 6, piso: null };
-        robos.set(a.id, r);
+        pessoas.set(a.id, r);
       }
-      r.g.userData.corpoMat.color.set(a.cor);
-      r.g.userData.visor.emissive.set(a.real ? 0xe2ad4f : a.desligado ? 0x56676d : 0x38bfd1);
+      r.g.userData.camisa.color.set(a.cor);
+      r.g.userData.cracha.emissive.set(a.real ? 0xe2ad4f : a.desligado ? 0x56676d : 0x38bfd1);
       const mudou = r.status !== a.status || r.bancada !== a.bancada;
       r.status = a.status;
       r.bancada = a.bancada;
       r.label = a.label;
+      r.cor = a.cor;
       if (mudou || !r.destino) {
         if (r.destino?.chave) ocupados.delete(r.destino.chave);
         r.destino = destinoDe(r);
@@ -748,21 +736,21 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
             { x: EV.x, z: EV.z, elevador: true },
           ];
         }
-        r.g.visible = r.piso === pisoAtual;
       }
     }
-    for (const [id, r] of robos) {
+    for (const [id, r] of pessoas) {
       if (vistos.has(id)) continue;
       if (r.destino?.chave) ocupados.delete(r.destino.chave);
       mundo.remove(r.g);
-      robos.delete(id);
+      pessoas.delete(id);
     }
+    mostrarPessoas();
   }
 
   // quantos estão em cada andar (para o painel do elevador)
   function contagem() {
     const c = Object.fromEntries(PISOS.map((p) => [p.id, 0]));
-    for (const r of robos.values()) c[r.destino?.piso || r.piso || 'operacoes']++;
+    for (const r of pessoas.values()) c[r.destino?.piso || r.piso || 'operacoes']++;
     return c;
   }
 
@@ -796,7 +784,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     const h = container.clientHeight || 600;
     renderer.setSize(w, h, false);
     const aspecto = w / h;
-    zoomBase = aspecto > 1.4 ? 11.2 : aspecto > 1 ? 13.4 : 17;
+    zoomBase = pisoAtual === PREDIO ? Math.max(20, 18.5 / aspecto) : aspecto > 1.4 ? 11.2 : aspecto > 1 ? 13.4 : 17;
     const meia = zoomBase / zoom;
     camera.left = -meia * aspecto;
     camera.right = meia * aspecto;
@@ -806,7 +794,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     posCam();
   }
   function posCam() {
-    camera.position.copy(alvoCam).addScaledVector(CAM_DIR, 80);
+    camera.position.copy(alvoCam).addScaledVector(pisoAtual === PREDIO ? CAM_PREDIO : CAM_ANDAR, 80);
     camera.lookAt(alvoCam);
   }
   const ro = new ResizeObserver(ajustar);
@@ -840,6 +828,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
         .copy(arraste.alvo)
         .addScaledVector(direita, -dx * esc)
         .addScaledVector(frente, -dy * esc * 1.4);
+      if (pisoAtual === PREDIO) alvoCam.y = CENTRO_PREDIO.y;
       alvoCam.x = Math.max(-10, Math.min(10, alvoCam.x));
       alvoCam.z = Math.max(-7, Math.min(7, alvoCam.z));
       posCam();
@@ -851,22 +840,46 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
   const ray = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
   let hoverId = null;
+  // quem senta na mesa (mesmo que agora esteja no lounge); senão, quem está nela neste momento
+  function donoDaMesa(lugar) {
+    const lista = [...pessoas.values()];
+    return (lista.find((r) => r.destino?.chave?.endsWith(lugar)) || lista.find((r) => r.assento?.endsWith(lugar)))?.id || null;
+  }
   function pick(e) {
     const rc = el.getBoundingClientRect();
     mouse.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const alvos = [...[...robos.values()].filter((x) => x.g.visible).map((x) => x.g), ...clicaveis];
+    const alvos = [...[...pessoas.values()].filter((x) => x.g.visible).map((x) => x.g), ...clicaveis];
     const hit = ray.intersectObjects(alvos, true)[0];
     if (!hit) return null;
     let o = hit.object;
     while (o && !o.userData.agenteId && !o.userData.alvo) o = o.parent;
-    return o?.userData.agenteId ? { tipo: 'agente', id: o.userData.agenteId } : o?.userData.alvo ? { tipo: o.userData.alvo } : null;
+    if (!o) return null;
+    if (o.userData.agenteId)
+      return pisoAtual === PREDIO
+        ? { tipo: 'andar', id: pessoas.get(o.userData.agenteId).piso }
+        : { tipo: 'agente', id: o.userData.agenteId };
+    if (o.userData.alvo === 'andar') return { tipo: 'andar', id: o.userData.piso };
+    if (o.userData.alvo === 'computador') {
+      const dono = donoDaMesa(o.userData.lugar);
+      return dono ? { tipo: 'computador', id: dono } : null;
+    }
+    return { tipo: o.userData.alvo };
   }
   function hover(e) {
     const p = pick(e);
     el.style.cursor = p ? 'pointer' : arraste?.moveu ? 'grabbing' : 'grab';
-    hoverId = p?.tipo === 'agente' ? p.id : null;
+    hoverId = p?.tipo === 'agente' || p?.tipo === 'computador' ? p.id : null;
+    acender(p?.tipo === 'andar' ? p.id : null);
   }
+  function acender(id) {
+    for (const f of fachadas) f.acender(f.id === id);
+    for (const t of tagsPredio) t.d.classList.toggle('ativo', t.id === id);
+  }
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (!arraste?.moveu) onMenu?.(pick(e), e);
+  });
   el.addEventListener('click', (e) => {
     if (arraste?.moveu) return;
     const p = pick(e);
@@ -882,8 +895,11 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
   camada.appendChild(tagHead);
   const posHead = new THREE.Vector3(-3.4, 0.12, -3.6);
   let tagsBanc = [];
+  let tagsPredio = []; // uma placa por andar, com o prédio inteiro na tela
+  let placasAndar = {}; // id -> { n, aviso }
   function refazerTags() {
-    for (const t of tagsBanc) t.d.remove();
+    for (const t of [...tagsBanc, ...tagsPredio]) t.d.remove();
+    tagsPredio = pisoAtual === PREDIO ? PISOS.map(placaDoAndar) : [];
     tagsBanc = tagsBancDef.map((t) => {
       const d = document.createElement('span');
       d.className = `esc-tag-banc banc-${t.classe}`;
@@ -891,6 +907,35 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
       camada.appendChild(d);
       return { d, pos: t.pos };
     });
+  }
+  function placaDoAndar(p) {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'esc-tag-andar';
+    d.style.setProperty('--piso', p.cor);
+    d.addEventListener('click', () => onSelect?.({ tipo: 'andar', id: p.id }));
+    d.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      onMenu?.({ tipo: 'andar', id: p.id }, e);
+    });
+    d.addEventListener('pointerenter', () => acender(p.id));
+    d.addEventListener('pointerleave', () => acender(null));
+    d.addEventListener('focus', () => acender(p.id));
+    camada.appendChild(d);
+    const t = { d, id: p.id, p, pos: new THREE.Vector3(W / 2, alturaDo(p.id) + ALTURA_ANDAR / 2, -D / 2) };
+    escreverPlaca(t);
+    return t;
+  }
+  function escreverPlaca(t) {
+    const x = placasAndar[t.id] || {};
+    t.d.innerHTML = `<span class="num">${t.p.num}</span><span class="tt"><b>${t.p.titulo}</b><small>${x.aviso || (x.n == null ? '' : x.n === 1 ? '1 pessoa' : `${x.n} pessoas`)}</small></span>`;
+    t.d.classList.toggle('alerta', Boolean(x.aviso));
+    t.d.setAttribute('aria-label', `Entrar: ${t.p.titulo}, ${t.p.nome}. ${x.aviso || (x.n != null ? `${x.n} pessoas.` : '')}`);
+  }
+  function setPlacas(p) {
+    if (JSON.stringify(p) === JSON.stringify(placasAndar)) return;
+    placasAndar = p;
+    tagsPredio.forEach(escreverPlaca);
   }
   const tagsAg = new Map();
   let headPendentes = 0;
@@ -905,39 +950,50 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     d.style.display = vis ? '' : 'none';
     if (vis) d.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
   }
+  // as placas ficam à direita do prédio, na altura do andar (e nunca saem da tela)
+  function projetarPlaca(t) {
+    v3.copy(t.pos).project(camera);
+    const px = Math.min(((v3.x + 1) / 2) * el.clientWidth + 14, el.clientWidth - t.d.offsetWidth - 10);
+    t.d.style.transform = `translate(${px}px, ${((1 - v3.y) / 2) * el.clientHeight}px) translate(0, -50%)`;
+  }
   function atualizarRotulos() {
     for (const t of tagsBanc) projetar(t.pos, t.d);
+    for (const t of tagsPredio) projetarPlaca(t);
     if (pisoAtual === 'cobertura') {
       projetar(posHead, tagHead);
       tagHead.textContent = headPendentes ? `Head da Mesa · você · ${headPendentes} esperando` : 'Head da Mesa · você';
     } else tagHead.style.display = 'none';
-    for (const [id, r] of robos) {
+    for (const [id, r] of pessoas) {
       let d = tagsAg.get(id);
       if (!d) {
         d = document.createElement('button');
         d.type = 'button';
         d.className = 'esc-tag-ag';
         d.addEventListener('click', () => onSelect?.({ tipo: 'agente', id }));
+        d.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          onMenu?.({ tipo: 'agente', id }, e);
+        });
         camada.appendChild(d);
         tagsAg.set(id, d);
       }
       const l = r.label || {};
-      const html = `<span class="n">${l.numero ?? ''}</span>${l.nome ? `<span class="nm">${l.nome}</span>` : ''}${l.valor ? `<b class="${l.cls || (l.v >= 0 ? 'up' : 'down')}">${l.valor}</b>` : ''}`;
+      const html = `${l.nome ? `<span class="nm">${l.nome}</span>` : ''}${l.valor ? `<b class="${l.cls || (l.v >= 0 ? 'up' : 'down')}">${l.valor}</b>` : ''}`;
       if (d.dataset.html !== html) {
         d.innerHTML = html;
         d.dataset.html = html;
         d.setAttribute('aria-label', l.aria || l.nome || 'Agente');
       }
       d.classList.toggle('ativo', hoverId === id || r.status === 'operando');
-      if (!r.g.visible) {
+      if (!r.g.visible || pisoAtual === PREDIO) {
         d.style.display = 'none';
         continue;
       }
-      v3.copy(r.g.position).setY(2.05);
+      v3.copy(r.g.position).setY(2.3);
       projetar(v3, d);
     }
     for (const [id, d] of tagsAg)
-      if (!robos.has(id)) {
+      if (!pessoas.has(id)) {
         d.remove();
         tagsAg.delete(id);
       }
@@ -945,14 +1001,25 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
 
   // ---------- elevador entre andares ----------
   let viagem = null; // { para, fase: 'saindo'|'chegando', t, dir }
+  function trocar(id) {
+    pisoAtual = id;
+    montar(id);
+    alvoCam.copy(centro());
+    zoom = 1;
+    ajustar();
+    onPiso?.(id);
+  }
+  const centro = () => (pisoAtual === PREDIO ? CENTRO_PREDIO : CENTRO_ANDAR);
   function irPara(id) {
-    if (!PISOS.some((p) => p.id === id) || (id === pisoAtual && !viagem)) return;
+    if ((id !== PREDIO && !PISOS.some((p) => p.id === id)) || (id === pisoAtual && !viagem)) return;
     const de = PISOS.findIndex((p) => p.id === pisoAtual);
     const para = PISOS.findIndex((p) => p.id === id);
     if (reduzirMovimento) {
-      pisoAtual = id;
-      montar(id);
-      onPiso?.(id);
+      trocar(id);
+      return;
+    }
+    if (id === PREDIO || pisoAtual === PREDIO) {
+      viagem = { para: id, fase: 'entrando', t: 0, de: { alvo: alvoCam.clone(), zoom } };
       return;
     }
     viagem = { para: id, fase: 'saindo', t: 0, dir: para < de ? -1 : 1 }; // subir: o andar atual desce da tela
@@ -974,12 +1041,21 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
       viagem.t += dt / 0.38;
       const e = Math.min(1, viagem.t);
       const ease = e * e * (3 - 2 * e);
-      if (viagem.fase === 'saindo') {
+      if (viagem.fase === 'entrando') {
+        // entrar: a câmera chega perto do andar escolhido; sair: ela se afasta até caber o prédio
+        const entrando = viagem.para !== PREDIO;
+        if (entrando) alvoCam.lerpVectors(viagem.de.alvo, v3.set(0, alturaDo(viagem.para) + 1, 0), ease);
+        zoom = viagem.de.zoom * (entrando ? 1 + ease * 0.9 : 1 - ease * 0.45);
+        ajustar();
+        if (e >= 1) {
+          const { para } = viagem;
+          viagem = null;
+          trocar(para);
+        }
+      } else if (viagem.fase === 'saindo') {
         mundo.position.y = viagem.dir * 9 * ease;
         if (e >= 1) {
-          pisoAtual = viagem.para;
-          montar(pisoAtual);
-          onPiso?.(pisoAtual);
+          trocar(viagem.para);
           Object.assign(viagem, { fase: 'chegando', t: 0 });
           mundo.position.y = -viagem.dir * 9;
         }
@@ -992,7 +1068,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
       }
     }
     let perto = false;
-    for (const r of robos.values()) {
+    for (const r of pessoas.values()) {
       const u = r.g.userData;
       r.fase += dt * 8;
       const alvo = r.caminho[0];
@@ -1012,7 +1088,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
               { x: LADO, z: corr },
               ...caminhoAte({ g: { position: { x: LADO } } }, r.destino, corr).slice(1),
             ];
-            r.g.visible = r.piso === pisoAtual;
+            mostrarPessoas();
           }
         } else {
           const v = Math.min(dist, dt * 2.4);
@@ -1032,7 +1108,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
         const sentado = d.acao === 'digitando' || d.acao === 'sentado';
         u.pernaE.rotation.x = sentado ? -1.45 : 0;
         u.pernaD.rotation.x = sentado ? -1.45 : 0;
-        r.g.position.y = sentado ? -0.08 : 0.07;
+        r.g.position.y = sentado ? -0.06 : 0.07;
         if (d.acao === 'digitando' && !reduzirMovimento) {
           u.bracoE.rotation.x = -1.25 + Math.sin(r.fase * 2.2) * 0.12;
           u.bracoD.rotation.x = -1.25 + Math.cos(r.fase * 2.6) * 0.12;
@@ -1050,7 +1126,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
         }
       }
       if (r.g.visible && Math.hypot(r.g.position.x - EV.x, r.g.position.z - EV.z) < 1.6) perto = true;
-      u.visor.emissiveIntensity = hoverId === r.id ? 2.6 : 1.4;
+      u.cracha.emissiveIntensity = hoverId === r.id ? 2.6 : 1.4;
     }
     if (portas) {
       portas.aberta += ((perto ? 1 : 0) - portas.aberta) * Math.min(1, dt * 5);
@@ -1070,6 +1146,7 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     renderer.render(scene, camera);
   }
   montar(pisoAtual);
+  alvoCam.copy(centro());
   ajustar();
   desenharTv(0);
   desenharDebate(null);
@@ -1084,19 +1161,21 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
     desenharDebate,
     desenharRisco,
     setChaves,
+    setPlacas,
     irPara,
     piso: () => pisoAtual,
     contagem,
     zoomMais: () => setZoom(zoom * 1.2),
     zoomMenos: () => setZoom(zoom / 1.2),
     resetar: () => {
-      alvoCam.copy(CENTRO);
+      alvoCam.copy(centro());
       setZoom(1);
     },
     focar(id) {
-      const r = robos.get(id);
+      const r = pessoas.get(id);
       if (!r) return;
       const ir = r.destino?.piso || r.piso;
+      if (pisoAtual === PREDIO) return; // com o prédio inteiro na tela, a câmera fica onde está
       if (ir && ir !== pisoAtual) irPara(ir);
       const d = r.destino || r.g.position;
       alvoCam.set(d.x, 0, d.z);
@@ -1112,6 +1191,6 @@ export function criarCena(container, { onSelect, onPiso, reduzirMovimento = fals
       renderer.dispose();
       container.innerHTML = '';
     },
-    _debug: { scene, robos, faixaTexto: () => faixaTexto, mundo, ocupados },
+    _debug: { scene, pessoas, faixaTexto: () => faixaTexto, mundo, ocupados },
   };
 }

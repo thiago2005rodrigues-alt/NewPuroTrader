@@ -36,7 +36,7 @@ export const mesa = {
 };
 
 // ---------- preferências da Mesa (também editadas em Personalizar) ----------
-export const MESA_PADRAO = { lista: true, bot: true, gavetaAberta: true, graficos: 1, riscoPct: 1, confirmar: true };
+export const MESA_PADRAO = { lista: true, bot: true, gavetaAberta: false, graficos: 1, riscoPct: 1, confirmar: true };
 
 export function loadMesaCfg() {
   try {

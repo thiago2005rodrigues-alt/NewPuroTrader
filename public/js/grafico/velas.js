@@ -60,6 +60,7 @@ export class CandleChart {
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     canvas.addEventListener('mousedown', (e) => {
+      if (e.button) return; // o botão direito abre o menu, não arrasta
       const ph = this.projHit(pos(e).y);
       if (ph) {
         dragProj = ph;
@@ -589,8 +590,9 @@ export class CandleChart {
         const ty = Math.max(12, Math.min(this.H - 30, y(p.entrada) - 8));
         ctx.font = this.font;
         const w = ctx.measureText(p.rotulo).width + 10;
+        const rx = Math.max(4, Math.min(x0 + 4, this.plotW - w - 4)); // nunca corta na borda do gráfico
         ctx.fillStyle = 'rgba(5,20,26,.85)';
-        ctx.fillRect(x0 + 4, ty - 8, w, 16);
+        ctx.fillRect(rx, ty - 8, w, 16);
         ctx.fillStyle =
           p.pnl != null
             ? p.pnl >= 0
@@ -603,7 +605,7 @@ export class CandleChart {
                 : p.estado === 'alvo'
                   ? '#3ccf91'
                   : '#e2ecef';
-        ctx.fillText(p.rotulo, x0 + 9, ty);
+        ctx.fillText(p.rotulo, rx + 5, ty);
       }
     }
   }

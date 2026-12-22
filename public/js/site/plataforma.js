@@ -24,7 +24,7 @@ export function applyPlatformUi() {
   $('assets').innerHTML = p.ativos
     .map(
       (a) =>
-        `<button type="button" data-sym="${esc(a.symbol)}" aria-pressed="false"><b translate="no">${esc(a.symbol)}</b><span>${esc(a.curto)}</span></button>`,
+        `<button type="button" data-sym="${esc(a.symbol)}" aria-pressed="false" title="${esc(a.nome)}"><b translate="no">${esc(a.symbol)}</b><span>${esc(a.curto)}</span></button>`,
     )
     .join('');
   document.querySelectorAll('.cur').forEach((el) => (el.textContent = curSymbol(p.moeda)));

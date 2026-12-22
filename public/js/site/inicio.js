@@ -14,6 +14,7 @@ import { renderVoiceBtn, addMsg, onChat } from './chat.js';
 import { applyPublicConfig } from './config-admin.js';
 import { state, store, narrator, chart } from './estado.js';
 import { setupInfo } from './info-blocos.js';
+import { setupMenus } from './menus.js';
 import { setupModules, ensureTrading, definirContextoConta, moduloLigado, maybeTrading, ensureMesa } from './modulos.js';
 import { setupNav, route, placeBlocks } from './navegacao.js';
 import { renderCarPause, renderCarousels } from './noticias.js';
@@ -98,6 +99,7 @@ async function init(pre) {
   setupTema();
   setupPaleta();
   setupProfile();
+  setupMenus();
   window.addEventListener('hashchange', () => route(true));
   route(false);
   setPower(state.power, { initial: true });
@@ -133,8 +135,8 @@ async function start(me, pre) {
   // o casco (barra, menu e esqueletos) aparece antes de a configuração chegar
   document.body.classList.remove('gate');
   const nomePerfil = me.authAtivo && (me.usuario || me.admin) ? me.usuario?.nome || 'admin' : null;
-  $('profileInit').textContent = nomePerfil ? nomePerfil[0].toUpperCase() : '·';
-  $('profileName').textContent = nomePerfil ? `Perfil de ${nomePerfil}` : 'Perfil (modo aberto)';
+  $('profileInit').textContent = nomePerfil ? nomePerfil[0].toUpperCase() : '⋯';
+  $('profileName').textContent = nomePerfil ? `Perfil de ${nomePerfil}` : 'Opções';
   $('profileText').textContent = nomePerfil ? `Conectado como ${nomePerfil}.` : 'Modo aberto: sem login, os dados ficam neste navegador.';
   if (nomePerfil) {
     $('navUser').hidden = false;
