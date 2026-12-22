@@ -9,7 +9,21 @@ Um edifício em 3D isométrico onde cada **pessoa da equipe é um bot** que oper
 2. **O computador de cada um.** Clique na pessoa ou na mesa dela: abre o gráfico que ela está olhando, o que está pensando agora e o histórico de operações. Cada operação abre com o **porquê**: a análise, o debate (a favor e contra), quem conferiu, como terminou e o que foi aprendido. As abas "Ficou de fora" e "O que aprendeu" mostram as ideias barradas e as lições. O texto completo fica nas 30 operações mais recentes de cada trader.
 3. **Botão direito** (toque longo no celular, Shift+F10 no teclado): na pessoa abre computador, ficha, ligar/desligar, personalizar; no andar, entrar ou desligar a área; no resto da tela, o mesmo menu do botão **Mais** (resultado do dia, Caixa do Head, radar, lista da equipe, contratar, música e foto).
 
+4. **TVs das salas.** Cada TV mostra uma operação ao vivo: quem está operando, compra ou venda, o resultado e o gráfico com entrada, stop e alvo. A mais nova aparece primeiro; TV livre mostra quem está analisando; com mais de cinco operações elas revezam a cada 10 segundos. Clique na TV para abrir o computador da pessoa.
+
 **Teste demo guiado pelos bots.** Por padrão a equipe decide tudo sozinha na conta demo. Para voltar a aprovar as ideias, desmarque "Bots decidem tudo na demo" no menu Mais ou escolha outra autonomia na Caixa do Head.
+
+
+## Ensinar a equipe com vídeos e e-books
+
+Abra em **Mais → Ensinar a equipe** ou clique na estante do andar Research. Aceita vídeo e áudio (MP4, MOV, WEBM, MKV, MP3…), PDF com texto, EPUB, Word, texto e legenda (SRT, VTT).
+
+- **O arquivo não sai do seu computador.** Ele é lido no navegador, aos pedaços, e descartado no fim. A fala do vídeo é transcrita ali mesmo, com o modelo aberto Whisper, baixado uma vez (uns 100 MB; mais em computador com placa de vídeo). O texto também é descartado: ficam só o nome do material e as lições.
+- **O que a equipe entende.** O leitor reconhece 19 técnicas que os operadores sabem aplicar (tendência, suporte e resistência, rompimento, falso rompimento, velas, divergência, médias, volume, horário, notícias…) e os números de risco que o autor ensina. Não é uma IA que entende qualquer estratégia: técnica fora dessa lista é ignorada, e o site avisa se não achou nenhuma.
+- **Como entra na decisão.** A cada ideia, as lições votam a favor ou contra no debate, com o nome do material no porquê da operação. Os limites de risco só ficam mais apertados, nunca mais soltos.
+- **A prática decide.** Cada lição tem um placar na demo. Com 20 operações e média pior que −0,1 vez o risco, ela é pausada sozinha.
+- **Turno 24 h.** O site manda as lições para o turno e repete enquanto a página estiver aberta, até ele confirmar. Sem banco de dados (Supabase) essa entrega pode demorar algumas voltas. As lições e o nome do material ficam no branch `escritorio-estado`, que é público se o repositório for público.
+- **Sem login no site**, quem tem o link também consegue ensinar a equipe do turno 24 h.
 
 ## O edifício: um andar por função
 

@@ -16,6 +16,7 @@ const MIME = {
   '.png': 'image/png',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
@@ -65,7 +66,7 @@ const server = createServer(async (req, res) => {
     const file = join(PUBLIC, path);
     if (!file.startsWith(PUBLIC)) return sendJSON(res, 403, { erro: 'proibido' });
     const body = await readFile(file);
-    applySecurityHeaders(res);
+    applySecurityHeaders(res, path);
     res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
     res.end(body);
   } catch (e) {

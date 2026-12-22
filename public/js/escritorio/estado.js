@@ -37,6 +37,7 @@ export const estado = {
   noticias: {}, // symbol -> notícias ao vivo
   calendario: {}, // symbol -> eventos econômicos
   noticiasEm: {},
+  conhecimento: { em: 0, materiais: [], placar: {} }, // lições dos vídeos e e-books
   autonomia: store.getItem('npt-esc-autonomia') || 'total',
   ultimo: {},
   modo24h: false,

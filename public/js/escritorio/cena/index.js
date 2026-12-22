@@ -5,7 +5,17 @@
 import * as THREE from '../../../vendor/three.module.min.js';
 import { D, canvasTex, at, telaMonitor, box, COR, W, logoTex, criarPessoa } from './pecas.js';
 import { ALTURA_ANDAR, alturaDo, montarExterior } from './exterior.js';
-import { pintarPlaca, pintarTelao, pintarFaixa, pintarTv, pintarDebate, pintarRisco, pintarChaves, pintarSeguranca } from './telas.js';
+import {
+  pintarOperacao,
+  pintarPlaca,
+  pintarTelao,
+  pintarFaixa,
+  pintarTv,
+  pintarDebate,
+  pintarRisco,
+  pintarChaves,
+  pintarSeguranca,
+} from './telas.js';
 import { PISOS, PREDIO, pisoDo } from '../predio.js';
 
 const EV = { x: 9.4, z: -D / 2 + 1.1 }; // porta do elevador, no fundo à direita, em todos os andares
@@ -65,6 +75,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
   const riscoTx = canvasTex(1024, 512);
   const chavesTx = canvasTex(1024, 640);
   const segurancaTx = canvasTex(768, 384);
+  const tvs = Array.from({ length: 5 }, () => ({ ...canvasTex(640, 360), op: null })); // uma operação por TV (tela/teloes.js)
   const placas = new Map();
   function placaTex(p) {
     if (!placas.has(p.id)) {
@@ -203,6 +214,11 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
     tela(placaTex(p), 1.9, 0.6, EV.x + 2.3, 2.1, -D / 2 + 0.16, { moldura: false });
   }
 
+  // TV i na parede do fundo; clicar abre o computador de quem está nela
+  function tvOperacao(i, x) {
+    tela(tvs[i].tex, 3.7, 2.08, x, 1.8, -D / 2 + 0.2, { alvo: 'tv' }).userData.tv = i;
+  }
+
   function bancada(cx, cz, nome, cor, { cols = 2, chave }) {
     const assentos = [];
     const grupo = new THREE.Group();
@@ -275,6 +291,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       CORR = 1.6;
       const tm = tela(telao.tex, 10.5, 3.5, -3.2, 1.95, -D / 2 + 0.2, { alvo: 'mural' });
       tm.userData.alvo = 'mural';
+      tvOperacao(0, 4.9);
       // tapete dourado e a mesa do Head (você)
       predio.add(at(box(7, 0.02, 4.2, 0xf5c542, { emissive: 0xf5c542, ei: 0.05, rough: 1, cast: false }), -3.4, 0.09, -5.2));
       const head = new THREE.Group();
@@ -338,7 +355,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
         q.rotation.y = Math.PI / 2;
         predio.add(at(q, -W / 2 + 0.16, 1.9, 1.6 + i * 1.8));
       }
-      for (let i = 0; i < 5; i++) tela(telaMon(i % 2 ? '#38bfd1' : '#3ccf91'), 2.2, 1.25, -9 + i * 3.2, 2.1, -D / 2 + 0.2);
+      for (let i = 0; i < 5; i++) tvOperacao(i, -10.7 + i * 4.15);
       // bebedouro, impressora e plantas
       predio.add(
         at(box(0.5, 1.2, 0.5, 0xd8e2e5), 4.2, 0.6, 7.6),
@@ -407,7 +424,11 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       }
       est.add(at(box(0.5, 2.9, 0.08, COR.madeira), 0, 1.45, -2.85), at(box(0.5, 2.9, 0.08, COR.madeira), 0, 1.45, 2.85));
       predio.add(at(est, -W / 2 + 0.5, 0, 4.6));
-      for (let i = 0; i < 2; i++) tela(telaMon('#fcd34d'), 2, 1.2, -9.6 + i * 2.6, 2.1, -D / 2 + 0.2);
+      tvOperacao(0, -10.8);
+      tvOperacao(1, -6.7);
+      est.userData.alvo = 'estudo'; // clicar na estante abre os estudos da equipe
+      clicaveis.push(est);
+      tagsBancDef.push({ classe: 'estudo', nome: 'Estudos da equipe', pos: new THREE.Vector3(-W / 2 + 1.6, 0.12, 7.4) });
       for (const [x, z] of [
         [-1.6, 7.6],
         [11.8, 7.6],
@@ -423,6 +444,8 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       CORR = 2.6;
       bancada(-7.4, -1.8, 'Risco e Controle', 0xf0727a, { chave: 'risco' });
       tela(riscoTx.tex, 7.4, 3.7, 1.6, 1.95, -D / 2 + 0.2, { alvo: 'risco' });
+      tvOperacao(0, -10.8);
+      tvOperacao(1, -6.7);
       // cofre do compliance
       const cofre = new THREE.Group();
       cofre.add(at(box(2.4, 2.6, 1.4, 0x3d4a50, { metal: 0.7, rough: 0.3 }), 0, 1.3, 0));
@@ -474,6 +497,8 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       CORR = 0.4;
       sofa(-7.6, -6.4, 0);
       tela(tv.tex, 3.6, 2, -7.6, 1.95, -D / 2 + 0.2);
+      tvOperacao(0, -2.6);
+      tvOperacao(1, 1.8);
       sofa(-2.6, -6.4, 0, 2.6);
       const sin = new THREE.Group();
       sin.add(at(box(2.6, 0.12, 1.4, COR.sinuca), 0, 0.82, 0), at(box(2.8, 0.14, 1.6, COR.madeira), 0, 0.72, 0));
@@ -759,6 +784,11 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
   let mesaParada = false;
   let chaves = { itens: [], tudo: true, modo24h: false, real: false };
   const desenharTelao = (d) => pintarTelao(telao, d);
+  const pintarTvs = () => tvs.forEach((t) => pintarOperacao(t, t.op, Math.floor(pulso * 1.5) % 2 === 0));
+  function desenharOperacoes(ops) {
+    tvs.forEach((t, i) => (t.op = ops[i] || null));
+    pintarTvs();
+  }
   const desenharTv = (t) => pintarTv(tv, t);
   const desenharDebate = (d) => pintarDebate(debateTx, d);
   function desenharFaixa(itens) {
@@ -863,6 +893,10 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
     if (o.userData.alvo === 'computador') {
       const dono = donoDaMesa(o.userData.lugar);
       return dono ? { tipo: 'computador', id: dono } : null;
+    }
+    if (o.userData.alvo === 'tv') {
+      const { op } = tvs[o.userData.tv];
+      return op ? { tipo: 'computador', id: op.id } : null;
     }
     return { tipo: o.userData.alvo };
   }
@@ -1134,7 +1168,11 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
       portas.pd.position.x = EV.x + 0.48 + portas.aberta * 0.8;
       portas.luz.material.emissiveIntensity = 0.3 + portas.aberta * 1.4;
     }
-    pulso += dt;
+    // o ponto vermelho do "ao vivo" pisca
+    if (!reduzirMovimento && pisoAtual !== PREDIO && Math.floor((pulso + dt) * 1.5) !== Math.floor(pulso * 1.5)) {
+      pulso += dt;
+      pintarTvs();
+    } else pulso += dt;
     if (alarme) alarme.material.emissiveIntensity = mesaParada ? 0.6 + Math.abs(Math.sin(pulso * 4)) * 2.4 : 0.2;
     if (!reduzirMovimento) {
       tvT += dt * 1000;
@@ -1160,6 +1198,7 @@ export function criarCena(container, { onSelect, onMenu, onPiso, reduzirMoviment
     desenharFaixa,
     desenharDebate,
     desenharRisco,
+    desenharOperacoes,
     setChaves,
     setPlacas,
     irPara,

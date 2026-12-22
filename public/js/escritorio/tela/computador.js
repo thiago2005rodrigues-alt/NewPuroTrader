@@ -7,6 +7,7 @@ import { statsAgente, BANCADAS } from '../agentes.js';
 import { descansando, FUNCOES, minutosDescanso } from '../equipe.js';
 import { equipeDoAndar, estado, fmtMoeda, hhmm, ideiasDoAndar, opts, tradersDoAndar } from '../estado.js';
 import { buscarSnap } from '../motor.js';
+import { licoesHtml } from './estudo.js';
 import { fmtPx, setHtml } from './util.js';
 
 let grafico = null;
@@ -233,7 +234,7 @@ export function renderComputador() {
         aba === 'fora'
           ? deFora(a)
           : aba === 'licoes'
-            ? registro(a.cerebro?.licoes, 'Nenhuma lição ainda: ela vem depois da primeira operação fechada.')
+            ? `<h3>Com os seus vídeos e e-books</h3>${licoesHtml() ? `<ul class="est-licoes">${licoesHtml()}</ul>` : '<p class="pc-vazio">Nada ainda. Use "Ensinar a equipe", no menu Mais.</p>'}<h3>Com as próprias operações</h3>${registro(a.cerebro?.licoes, 'Nenhuma lição ainda: ela vem depois da primeira operação fechada.')}`
             : operacoes(a);
       desenharGrafico(a);
     }

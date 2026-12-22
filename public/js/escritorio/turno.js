@@ -25,6 +25,7 @@ import {
   enxugarPorques,
   coachRodada,
 } from './equipe.js';
+import { cfgComEstudo, conhecimentoNovo, normalizarConhecimento, pontuarEstudo, temLicao, votoDoEstudo } from './conhecimento.js';
 
 export function novoEstado(plataformas) {
   const e = {
@@ -38,6 +39,7 @@ export function novoEstado(plataformas) {
     ultimo: {},
     desligado: false,
     mercadoOff: {},
+    conhecimento: conhecimentoNovo(), // lições dos vídeos e e-books
     atualizado: Date.now(),
   };
   for (const p of plataformas) prepararAndar(e, p.id, p.moeda);
@@ -59,6 +61,7 @@ export function prepararAndar(e, plat, moeda) {
   e.sombras[plat] = e.sombras[plat] || [];
   e.sugestoes[plat] = e.sugestoes[plat] || [];
   e.ultimo = e.ultimo || {};
+  e.conhecimento = e.conhecimento || conhecimentoNovo();
   return e;
 }
 
@@ -134,7 +137,9 @@ export function turnoAndar(e, plat, ctx) {
     const rep = trabalha('noticias');
     const eco = trabalha('macro');
     const fortes = rep ? lerNoticias(ctx.noticias?.[symbol] || [], { now }) : [];
-    const eventoCal = eco ? proximoEventoMacro(ctx.calendario?.[symbol] || [], { now }) : null;
+    const estudo = e.conhecimento;
+    const foraDeNoticia = temLicao(estudo, 'noticias'); // aprendido: 60 min fora antes do dado, em vez de 30
+    const eventoCal = eco ? proximoEventoMacro(ctx.calendario?.[symbol] || [], { now, ...(foraDeNoticia ? { janelaMin: 60 } : {}) }) : null;
     const vistos = ((e.ultimo[plat] = e.ultimo[plat] || {}).vistos = e.ultimo[plat].vistos || []);
     for (const n of fortes.slice(0, 3)) {
       const k = `n:${symbol}:${String(n.titulo).slice(0, 60)}`;
@@ -187,6 +192,10 @@ export function turnoAndar(e, plat, ctx) {
             logar(trabalha('quant'), now, `${ag.nome} ${ajuste}.`);
             ev.push({ tipo: 'aprendizado', texto: `${ag.nome} ${ajuste}.` });
           }
+        }
+        for (const aviso of pontuarEstudo(estudo, f.projecao?.estudos, { r: f.r, resultado: f.resultado })) {
+          logar(trabalha('quant'), now, aviso);
+          ev.push({ tipo: 'aprendizado', texto: aviso });
         }
         ag.humor.perdasSeguidas = f.resultado < 0 ? (ag.humor.perdasSeguidas || 0) + 1 : 0;
         if (ag.humor.perdasSeguidas >= 2) {
@@ -280,7 +289,11 @@ export function turnoAndar(e, plat, ctx) {
         continue;
       }
       const cfgOrig = ag.cfg;
-      if (cer.bonus) ag.cfg = { ...cfgOrig, pontuacaoMin: Math.max(0, cfgOrig.pontuacaoMin - cer.bonus) };
+      // o estudo aperta o risco e, com duas lições a mais a favor do que contra, aceita um sinal 5 pontos mais fraco
+      const ladoFav = snap.analysis?.cenarios?.find((c) => c.favorecido && c.lado !== 'aguardar')?.lado;
+      const voto = ladoFav ? votoDoEstudo(estudo, snap, ladoFav) : { favor: [], contra: [] };
+      const bonus = (cer.bonus || 0) + (voto.favor.length - voto.contra.length >= 2 ? 5 : 0);
+      ag.cfg = { ...cfgComEstudo(cfgOrig, estudo), pontuacaoMin: Math.max(0, cfgOrig.pontuacaoMin - bonus) };
       const { ideia, motivo } = montarIdeia({
         trader: ag,
         snap,
@@ -296,8 +309,21 @@ export function turnoAndar(e, plat, ctx) {
         continue;
       }
       ideia.contexto = contexto;
+      ideia.estudos = voto.favor.map((x) => x.id);
+      if (foraDeNoticia && ideia.noticiaContra) {
+        Object.assign(ideia, { status: 'descartada', motivoFinal: 'O estudo manda ficar fora de notícia forte contra a operação.' });
+        ideias.push(ideia);
+        ag.ultimaDecisao = { t: now, entrou: false, motivo: ideia.motivoFinal };
+        continue;
+      }
       // debate: o lado contrário pode derrubar a ideia
-      const db = debate({ analysis: snap.analysis, personalidades: radar.alertas || [], symbol, demanda: radar.agora?.demanda || null });
+      const db = debate({
+        analysis: snap.analysis,
+        personalidades: radar.alertas || [],
+        symbol,
+        demanda: radar.agora?.demanda || null,
+        estudo: { lado: ideia.lado, ...voto },
+      });
       ideia.debate = db;
       const contra = ideia.lado === 'compra' ? db.baixista : db.altista;
       const aFavor = ideia.lado === 'compra' ? db.altista : db.baixista;
@@ -444,6 +470,11 @@ export function aplicarDecisoesHead(e, plat, decisoes, ctx) {
   }
   for (const d of decisoes.filter((x) => x.tipo === 'autonomia').sort((a, b) => a.em - b.em)) {
     e.autonomia = d.valor;
+    out.push(d.id);
+  }
+  for (const d of decisoes.filter((x) => x.tipo === 'conhecimento').sort((a, b) => a.em - b.em)) {
+    const novo = normalizarConhecimento(d.valor);
+    if (novo.em > (e.conhecimento?.em || 0)) e.conhecimento = { ...novo, placar: e.conhecimento?.placar || {} }; // o placar da prática é do turno
     out.push(d.id);
   }
   for (const d of decisoes.filter((x) => x.tipo === 'sugestao')) {

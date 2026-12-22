@@ -100,6 +100,32 @@
       </div>
     </dialog>
 
+    <!-- estudos: os vídeos e e-books que você entrega; o arquivo é lido no próprio navegador e descartado -->
+    <dialog id="estudo" class="pc est" aria-labelledby="estTitulo">
+      <header class="pc-topo">
+        <div><h2 id="estTitulo">Ensinar a equipe</h2><p id="estResumo" class="muted"></p></div>
+        <button id="estFechar" class="esc-chip" type="button">Fechar</button>
+      </header>
+      <div class="est-corpo">
+        <section aria-label="Entregar material">
+          <label id="estSoltar" class="est-soltar">
+            <input id="estArquivo" type="file" multiple class="sr-only" />
+            <b>Escolher vídeos ou e-books</b>
+            <span>ou arraste para cá: MP4, MOV, MP3, PDF, EPUB, Word, texto ou legenda</span>
+          </label>
+          <label class="est-idioma">Idioma falado no vídeo<select id="estIdioma"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option></select></label>
+          <p class="muted">O arquivo é lido no seu computador, não sobe para o site e é descartado no fim. Ficam só as lições. Deixe esta página aberta até terminar.</p>
+          <ul id="estFila" class="est-lista" aria-live="polite"></ul>
+          <h3>Já estudados</h3>
+          <ul id="estMateriais" class="est-lista"></ul>
+        </section>
+        <section aria-label="O que a equipe aprendeu" tabindex="0">
+          <h3>O que a equipe aprendeu</h3>
+          <ul id="estLicoes" class="est-licoes"></ul>
+        </section>
+      </div>
+    </dialog>
+
     <!-- ficha do funcionário: curta, com o resto recolhido -->
     <aside id="painel" class="esc-painel" hidden aria-labelledby="pNome" tabindex="-1">
       <button id="pFechar" class="esc-x" type="button" aria-label="Fechar a ficha">×</button>

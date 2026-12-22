@@ -5,6 +5,7 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { HttpError, requireUser, tokenServico } from '../acesso/auth.js';
 import { getStore } from '../store/index.js';
+import { normalizarConhecimento } from '../../public/js/escritorio/conhecimento.js';
 
 const CHAVE = 'escritorio_contas';
 const MAX_CONTAS = 20;
@@ -145,20 +146,24 @@ export async function handleEscritorioApi(route, req, body) {
         (b.alvo === 'area' && !['research', 'risco', 'diretoria'].includes(b.area)))
     )
       throw new HttpError(400, 'Chave inválida.');
-    if (!['ideia', 'sugestao', 'autonomia', 'ligar'].includes(tipo)) throw new HttpError(400, 'Tipo inválido.');
+    const conhecimento = tipo === 'conhecimento' ? normalizarConhecimento(b.valor) : null;
+    if (conhecimento && !(conhecimento.em > 0 && conhecimento.em < Date.now() + 5 * 60e3)) throw new HttpError(400, 'Estudo inválido.');
+    if (!['ideia', 'sugestao', 'autonomia', 'ligar', 'conhecimento'].includes(tipo)) throw new HttpError(400, 'Tipo inválido.');
     const lista = ((await getStore().getConfig(CHAVE_HEAD)) || []).filter((d) => Date.now() - d.em < 2 * 86400e3);
     const em = Date.now();
     const d = {
       id:
-        tipo === 'autonomia'
-          ? `cfg:autonomia:${em}`
-          : tipo === 'ligar'
-            ? `cfg:ligar:${b.alvo}:${b.plat}:${b.area || ''}:${em}`
-            : `${b.plat}:${b.ideia}`,
+        tipo === 'conhecimento'
+          ? `cfg:conhecimento:${conhecimento.em}`
+          : tipo === 'autonomia'
+            ? `cfg:autonomia:${em}`
+            : tipo === 'ligar'
+              ? `cfg:ligar:${b.alvo}:${b.plat}:${b.area || ''}:${em}`
+              : `${b.plat}:${b.ideia}`,
       tipo,
       plat: b.plat,
       ideia: b.ideia || null,
-      valor: ['autonomia', 'ligar'].includes(tipo) ? b.valor : undefined,
+      valor: conhecimento || (['autonomia', 'ligar'].includes(tipo) ? b.valor : undefined),
       alvo: tipo === 'ligar' ? b.alvo : undefined,
       area: tipo === 'ligar' && b.alvo === 'area' ? b.area : undefined,
       ok: Boolean(b.ok),
