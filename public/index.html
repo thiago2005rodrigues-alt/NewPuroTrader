@@ -453,13 +453,17 @@
     <section class="block" data-block="carrosseis" aria-labelledby="carTitle">
       <div class="block-head">
         <h2 id="carTitle">Notícias</h2>
+        <div id="carFiltro" class="car-seg" role="group" aria-label="Filtrar as notícias"></div>
+        <div id="carVel" class="car-seg mini" role="group" aria-label="Velocidade da rolagem"></div>
         <button id="carPause" class="chip-btn" type="button" aria-pressed="false">
           <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
           <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
           <span>Pausar</span>
         </button>
       </div>
+      <p class="car-label"><span class="car-live" aria-hidden="true"></span><b>Agora</b><small>ao vivo e últimos 7 dias</small><span id="carTopInfo" class="car-info"></span></p>
       <div id="carTop" class="car" data-dir="left" role="region" aria-roledescription="carrossel" aria-label="Notícias mais recentes, ao vivo e 7 dias"></div>
+      <p class="car-label"><b>Contexto</b><small>1 mês, 6 meses e 1 ano, por impacto</small><span id="carBottomInfo" class="car-info"></span></p>
       <div id="carBottom" class="car" data-dir="right" role="region" aria-roledescription="carrossel" aria-label="Notícias de contexto, 1 mês, 6 meses e 1 ano"></div>
     </section>
 

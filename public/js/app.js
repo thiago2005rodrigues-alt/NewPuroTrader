@@ -33,6 +33,9 @@ const state = {
   view: 'painel',
   modules: Object.fromEntries(Object.keys(MODULES).map((k) => [k, store.getItem(`npt-mod-${k}`) === '1'])),
   carPaused: store.getItem('npt-car-paused') === '1',
+  carFiltro: store.getItem('npt-car-filtro') || 'todas',
+  carVel: store.getItem('npt-car-vel') || 'normal',
+  carHoriz: null,
 };
 const chart = new CandleChart($('chart'));
 const narrator = new Narrator({ api });
@@ -215,6 +218,20 @@ async function init(pre) {
     store.setItem('npt-car-paused', state.carPaused ? '1' : '0');
     renderCarPause();
   };
+  // filtro e velocidade do carrossel (valem para as duas faixas e ficam salvos)
+  document.querySelector('[data-block="carrosseis"]').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-car-filtro]');
+    const v = e.target.closest('[data-car-vel]');
+    if (f) {
+      state.carFiltro = f.dataset.carFiltro;
+      store.setItem('npt-car-filtro', state.carFiltro);
+      renderCarousels();
+    } else if (v) {
+      state.carVel = v.dataset.carVel;
+      store.setItem('npt-car-vel', state.carVel);
+      renderCarousels();
+    }
+  });
   renderCarPause();
 
   setupNav();
@@ -991,16 +1008,31 @@ async function loadNews() {
   }
 }
 
-async function renderCarousels(horizontes) {
-  const { renderCarousel } = await carousel();
-  const top = carouselItems(horizontes, ['aovivo', '7d'], { sort: 'recentes' });
-  const bottom = carouselItems(horizontes, ['1m', '6m', '1a'], { exclude: new Set(top.map((n) => n.titulo.toLowerCase())), sort: 'impacto' });
+async function renderCarousels(horizontes = state.carHoriz) {
+  if (!horizontes) return;
+  state.carHoriz = horizontes;
+  const { renderCarousel, filtrar, FILTROS, VELOCIDADES } = await carousel();
+  const todosTop = carouselItems(horizontes, ['aovivo', '7d'], { sort: 'recentes' });
+  const todosBottom = carouselItems(horizontes, ['1m', '6m', '1a'], { exclude: new Set(todosTop.map((n) => n.titulo.toLowerCase())), sort: 'impacto' });
+  const top = filtrar(todosTop, state.carFiltro);
+  const bottom = filtrar(todosBottom, state.carFiltro);
   const car = state.pub?.dashboard?.carrossel;
-  const seg = car?.segundosPorCartao || 7;
+  const seg = (car?.segundosPorCartao || 7) * (VELOCIDADES[state.carVel]?.fator || 1);
   $('carTop').hidden = car?.fontes?.recentes === false;
   $('carBottom').hidden = car?.fontes?.contexto === false;
-  renderCarousel($('carTop'), top, { fmtTime: shortWhen, empty: 'Nenhuma notícia recente para este ativo.', segundos: seg });
-  renderCarousel($('carBottom'), bottom, { fmtTime: (t) => dateTimeFmt.format(new Date(t)), empty: 'Nenhuma notícia de contexto para este ativo.', segundos: seg });
+  $('carTop').previousElementSibling.hidden = $('carTop').hidden;
+  $('carBottom').previousElementSibling.hidden = $('carBottom').hidden;
+  const info = (lista, total) => {
+    const alto = lista.filter((n) => FILTROS.alto.ok(n)).length;
+    return `${lista.length}${lista.length !== total ? ` de ${total}` : ''} notícia${lista.length === 1 ? '' : 's'}${alto ? ` · <b>${alto} de alto impacto</b>` : ''}`;
+  };
+  $('carTopInfo').innerHTML = info(top, todosTop.length);
+  $('carBottomInfo').innerHTML = info(bottom, todosBottom.length);
+  const limpar = state.carFiltro !== 'todas' ? ' <button type="button" class="link-btn" data-car-filtro="todas">Ver todas</button>' : '';
+  renderCarousel($('carTop'), top, { fmtTime: shortWhen, empty: state.carFiltro !== 'todas' ? 'Nenhuma notícia recente com esse filtro.' : 'Nenhuma notícia recente para este ativo.', segundos: seg, vazioHtml: limpar });
+  renderCarousel($('carBottom'), bottom, { fmtTime: (t) => dateTimeFmt.format(new Date(t)), empty: state.carFiltro !== 'todas' ? 'Nenhuma notícia de contexto com esse filtro.' : 'Nenhuma notícia de contexto para este ativo.', segundos: seg, vazioHtml: limpar });
+  $('carFiltro').innerHTML = Object.entries(FILTROS).map(([id, f]) => `<button type="button" data-car-filtro="${id}" aria-pressed="${state.carFiltro === id}">${esc(f.nome)}</button>`).join('');
+  $('carVel').innerHTML = Object.entries(VELOCIDADES).map(([id, v]) => `<button type="button" data-car-vel="${id}" aria-pressed="${state.carVel === id}">${esc(v.nome)}</button>`).join('');
   renderCarPause();
 }
 
