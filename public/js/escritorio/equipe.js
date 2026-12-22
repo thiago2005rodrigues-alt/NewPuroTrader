@@ -448,6 +448,7 @@ export function executar(trader, ideia, { contrato, preco, now }) {
     cenario: ideia.titulo,
     ideia: ideia.id,
     porque: porqueDa(ideia),
+    ...(ideia.estudos?.length ? { estudos: ideia.estudos } : {}),
   };
   const tSec = Math.floor(now / 1000);
   const item =
@@ -518,7 +519,7 @@ export const resumoEquipe = (todos, now) => ({
 
 // ---------- debate altista x baixista ----------
 // Usa os fatores da confluência (peso + texto), as falas aprovadas e a demanda de compra x venda.
-export function debate({ analysis, personalidades = [], symbol, demanda = null }) {
+export function debate({ analysis, personalidades = [], symbol, demanda = null, estudo = null }) {
   const fat = analysis?.confluencia?.fatores || [];
   const bull = fat
     .filter((f) => f.peso > 0)
@@ -542,6 +543,13 @@ export function debate({ analysis, personalidades = [], symbol, demanda = null }
         texto: `Demanda de venda: ${100 - demanda.compraPct}% nas velas de baixa`,
         peso: Math.round((50 - demanda.compraPct) / 2),
       });
+  }
+  // as lições dos vídeos e e-books também votam
+  if (estudo) {
+    const [aFavor, contra] = estudo.lado === 'compra' ? [bull, bear] : [bear, bull];
+    aFavor.push(...estudo.favor);
+    contra.push(...estudo.contra);
+    for (const l of [bull, bear]) l.sort((a, b) => b.peso - a.peso);
   }
   const soma = (l) => l.reduce((s, x) => s + x.peso, 0);
   const total = soma(bull) + soma(bear) || 1;

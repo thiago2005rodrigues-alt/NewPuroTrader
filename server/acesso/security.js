@@ -177,6 +177,15 @@ export const CSP = [
   "object-src 'none'",
 ].join('; ');
 
+// Só o processo que transcreve vídeos (estudo/transcrever.worker.js) pode compilar WebAssembly e baixar o modelo de fala.
+// A página continua com a regra acima; a de um worker é a que vem no cabeçalho do próprio arquivo dele.
+export const WORKER_ESTUDO = '/js/escritorio/estudo/transcrever.worker.js';
+export const CSP_ESTUDO = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co",
+].join('; ');
+
 export const SECURITY_HEADERS = {
   'content-security-policy': CSP,
   'x-content-type-options': 'nosniff',
@@ -184,6 +193,7 @@ export const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
-export function applySecurityHeaders(res) {
+export function applySecurityHeaders(res, caminho = '') {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if (caminho === WORKER_ESTUDO) res.setHeader('content-security-policy', CSP_ESTUDO);
 }

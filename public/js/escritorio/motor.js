@@ -4,6 +4,7 @@ import { api } from '../comum/api.js';
 import { horaBrasilia, inicioDiaBrasilia, inicioSemanaBrasilia } from './agentes.js';
 import { estado, membro, fmtMoeda, ativo, store } from './estado.js';
 import { salvar } from './guardar.js';
+import { juntarComServidor, mandarParaTurno, salvarEstudo } from './tela/estudo.js';
 import { render } from './tela/index.js';
 import { toast } from './tela/util.js';
 import { turnoAndar } from './turno.js';
@@ -80,8 +81,10 @@ function mostrarEventos(ev) {
     } else if (e.tipo === 'ideia-head') {
       estado.som.efeito('entrada');
       toast(`Nova ideia esperando você: ${e.lado} ${e.symbol}.`);
-    } else if (e.tipo === 'entrada') estado.som.efeito('entrada');
-    else if (e.tipo === 'aprendizado') toast(`Cérebro: ${e.texto}`);
+    } else if (e.tipo === 'entrada') {
+      estado.som.efeito('entrada');
+      toast(`${e.nome} deu ordem de ${e.lado} em ${e.symbol}. Está no telão.`);
+    } else if (e.tipo === 'aprendizado') toast(`Cérebro: ${e.texto}`);
     else if (e.tipo === 'noticia' && e.impacto >= 80) toast(`Rita: notícia forte de ${e.symbol} (${e.direcao || 'neutra'}).`);
   }
 }
@@ -115,6 +118,8 @@ export async function ciclo() {
   mostrarEventos(ev);
   store.setItem('npt-esc-atualizado', String(Date.now()));
   salvar();
+  salvarEstudo();
+  mandarParaTurno();
   render();
 }
 
@@ -133,6 +138,8 @@ export async function carregarServidor() {
   estado.estado24hEm = e.atualizado;
   for (const k of ['andares', 'equipe', 'ideias', 'sombras', 'sugestoes']) estado[k] = e[k] || {};
   estado.autonomia = e.autonomia || estado.autonomia;
+  juntarComServidor(e.conhecimento);
+  mandarParaTurno();
   estado.desligado = Boolean(e.desligado);
   estado.mercadoOff = e.mercadoOff || {};
   for (const [sym, c] of Object.entries(e.radarCache || {})) if (!estado.radar[sym]) estado.radar[sym] = { ...c.v, pessoas: [] };

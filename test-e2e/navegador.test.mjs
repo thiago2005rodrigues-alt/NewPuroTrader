@@ -409,6 +409,11 @@ test('botão direito no site: ordem no preço clicado, alerta, teclado e menu do
   await p.click('#chart', { button: 'right', position: meio });
   await p.waitForSelector('.ctx-menu');
   assert.deepEqual(await violacoes(p), []);
+  // perder o foco ou a barra do celular recolher (só a altura muda) não fecha o menu
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await p.setViewportSize({ width: 1440, height: 860 });
+  assert.equal(await p.locator('.ctx-menu').count(), 1);
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.click('.ctx-menu button:has-text("Comprar em")');
   assert.match(await p.$eval('#boletaForm', (f) => f.tipo.value), /limite|stop/);
   assert.ok((await p.$eval('#boletaForm', (f) => Number(f.preco.value))) > 0);
@@ -430,4 +435,37 @@ test('botão direito no site: ordem no preço clicado, alerta, teclado e menu do
   assert.equal(await p.locator('#painelGrid [data-block="termometro"]').count(), 0);
   assert.deepEqual(p.erros, []);
   await p.context().close();
+});
+
+test('ensinar a equipe: lê PDF e texto no navegador, mostra as lições, guarda só elas e esquece quando pedido', async () => {
+  const falhas = [];
+  const frase = 'Compre no suporte e venda na resistencia. Nunca arrisque mais de 0,5% do capital por operacao.';
+  const conteudo = `BT /F1 8 Tf 20 100 Td (${frase}) Tj 0 -20 Td (${'Estude o grafico com calma todos os dias. '.repeat(6)}) Tj ET`;
+  const pdf = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 900 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length ${conteudo.length}>>stream\n${conteudo}\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>`;
+  for (const w of [1440, 390]) {
+    const p = await nova(ABERTO, { w, h: w > 500 ? 900 : 844 });
+    const enviados = [];
+    p.on('request', (r) => r.method() === 'POST' && enviados.push(r.postData() || ''));
+    await p.goto(`http://localhost:${ABERTO}/escritorio`);
+    await p.waitForFunction(() => window.__escritorio?.snaps.size > 0, null, { timeout: 20000 });
+    await p.$eval('#btnMais', (b) => b.click());
+    await p.click('.ctx-menu button:has-text("Ensinar a equipe")');
+    await p.setInputFiles('#estArquivo', [
+      { name: 'Livro_teste.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf, 'latin1') },
+      { name: 'aula.mp4', mimeType: 'video/mp4', buffer: Buffer.from('x') },
+      { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from('x') },
+    ]);
+    await p.waitForSelector('#estFila .up', { timeout: 15000 });
+    assert.match(await p.textContent('#estFila'), /2 lições.*descartado.*leitura de vídeo ainda não está ligada.*Formato não aceito/s);
+    assert.match(await p.textContent('#estLicoes'), /Comprar no suporte.*até 0,5% do saldo/s);
+    for (const v of await violacoes(p)) falhas.push(`estudo@${w}: ${v}`);
+    const guardado = await p.evaluate(() => JSON.stringify(localStorage));
+    assert.doesNotMatch(guardado + enviados.join(), /Estude o grafico|Nunca arrisque/, 'o texto do livro não fica guardado nem é enviado');
+    p.on('dialog', (d) => d.accept());
+    await p.click('[data-est-esquecer]');
+    assert.equal(await p.evaluate(() => window.__escritorio.conhecimento.materiais.length), 0);
+    assert.deepEqual(p.erros, []);
+    await p.context().close();
+  }
+  assert.deepEqual(falhas, []);
 });

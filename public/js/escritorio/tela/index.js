@@ -15,6 +15,8 @@ import {
   platCfg,
 } from '../estado.js';
 import { renderComputador } from './computador.js';
+import { renderEstudo } from './estudo.js';
+import { montarTeloes } from './teloes.js';
 import { renderMural } from './mural.js';
 import { renderPainel } from './painel.js';
 import { renderPredio, renderRecepcao, areaLigada } from './predio.js';
@@ -201,6 +203,7 @@ export function render() {
         ['Operações no total', String(acerto)],
       ],
     });
+    estado.cena.desenharOperacoes(montarTeloes(now));
     estado.cena.desenharFaixa(
       ags.map((a) => ({
         nome: `${a.numero} · ${a.nome.toUpperCase()} · HOJE`,
@@ -211,5 +214,6 @@ export function render() {
   }
   if (estado.aberto) renderPainel();
   if (estado.computador) renderComputador();
+  renderEstudo();
   if (!$('mural').hidden) renderMural(st);
 }

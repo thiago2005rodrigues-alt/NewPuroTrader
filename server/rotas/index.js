@@ -80,6 +80,7 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
 function limiteDoCorpo(route) {
   if (route.startsWith('dados/') || route === 'escritorio/relatorio') return 400_000;
   if (route.startsWith('admin/estudos')) return 600_000;
+  if (route === 'escritorio/head') return 80_000; // leva as lições dos materiais
   return 20_000;
 }
 

@@ -140,7 +140,7 @@ async function main() {
       headPresente: true,
     };
     // autonomia, "desligar tudo" e os andares valem para todos os mercados; o resto só para o mercado da decisão
-    const global = (d) => d.tipo === 'autonomia' || (d.tipo === 'ligar' && d.alvo !== 'mercado');
+    const global = (d) => d.tipo === 'autonomia' || d.tipo === 'conhecimento' || (d.tipo === 'ligar' && d.alvo !== 'mercado');
     const minhas = decisoes.filter((d) => d.plat === p.id || global(d));
     const aplicadas = aplicarDecisoesHead(e, p.id, minhas, ctx);
     // decisão de ideia que ainda não existe aqui fica para o próximo turno; o resto é marcado como aplicado

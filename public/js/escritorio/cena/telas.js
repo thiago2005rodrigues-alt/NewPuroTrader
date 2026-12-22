@@ -271,3 +271,85 @@ export function pintarSeguranca({ ctx, cv, tex }, chaves) {
   linha(300, 'Turno 24 h', chaves.modo24h ? 'LIGADO' : 'SÓ COM A PÁGINA', chaves.modo24h);
   tex.needsUpdate = true;
 }
+
+// TV de uma operação: quem está operando, compra ou venda, resultado ao vivo e o gráfico com entrada, stop e alvo.
+// op vazio = TV desligada, só com a marca.
+export function pintarOperacao({ ctx: c, cv, tex }, op) {
+  const [w, h] = [cv.width, cv.height];
+  c.fillStyle = '#04181d';
+  c.fillRect(0, 0, w, h);
+  c.textBaseline = 'alphabetic';
+  const escrever = (t, x, y, tam, cor, peso = 700, max = w - x - 24) => {
+    c.font = `${peso} ${tam}px Archivo, system-ui, sans-serif`;
+    c.fillStyle = cor;
+    let s = String(t);
+    while (s.length > 4 && c.measureText(s).width > max) s = `${s.slice(0, -2).trimEnd()}…`;
+    c.fillText(s, x, y);
+    return c.measureText(s).width;
+  };
+  if (!op) {
+    escrever('newpurotrader', 200, 190, 36, '#2b4a53', 600);
+    tex.needsUpdate = true;
+    return;
+  }
+  const livre = op.tipo === 'livre';
+  const corLado = livre ? '#7d939a' : op.lado === 'compra' ? '#3ccf91' : '#f0727a';
+  // gráfico ao fundo
+  const v = op.velas;
+  if (v.length > 2) {
+    const [x0, x1, y0, y1] = [24, w - 24, 204, h - 66];
+    const nv = Object.values(op.niveis || {}).filter((n) => n != null);
+    const mn = Math.min(...v.map((k) => k.l), ...nv);
+    const mx = Math.max(...v.map((k) => k.h), ...nv);
+    const y = (p) => y1 - ((p - mn) / (mx - mn || 1)) * (y1 - y0);
+    const passo = (x1 - x0) / v.length;
+    v.forEach((k, i) => {
+      const x = x0 + (i + 0.5) * passo;
+      c.fillStyle = k.c >= k.o ? '#3ccf91' : '#f0727a';
+      c.globalAlpha = livre ? 0.35 : 0.85;
+      c.fillRect(x - 1, y(k.h), 2, Math.max(1, y(k.l) - y(k.h)));
+      c.fillRect(x - passo * 0.32, y(Math.max(k.o, k.c)), passo * 0.64, Math.max(2, Math.abs(y(k.o) - y(k.c))));
+    });
+    c.globalAlpha = 1;
+    for (const [nome, cor] of [
+      ['alvo', '#3ccf91'],
+      ['entrada', '#e2ecef'],
+      ['stop', '#f0727a'],
+    ]) {
+      const p = op.niveis?.[nome];
+      if (p == null) continue;
+      c.strokeStyle = cor;
+      c.lineWidth = 3;
+      c.setLineDash(nome === 'entrada' ? [] : [12, 8]);
+      c.beginPath();
+      c.moveTo(x0, y(p));
+      c.lineTo(x1, y(p));
+      c.stroke();
+    }
+    c.setLineDash([]);
+  }
+  // faixa do lado (compra ou venda)
+  c.fillStyle = corLado;
+  c.fillRect(0, 0, 12, h);
+  c.fillStyle = op.cor;
+  c.beginPath();
+  c.arc(44, 40, 13, 0, Math.PI * 2);
+  c.fill();
+  escrever(op.nome, 70, 54, 42, '#e2ecef', 700, 330);
+  const selo = op.nova ? 'ACABOU DE ENTRAR' : op.tipo === 'aberta' ? 'AO VIVO' : op.tipo === 'ordem' ? 'NA FILA' : '';
+  if (selo) {
+    c.font = '700 22px Archivo, system-ui, sans-serif';
+    const lw = c.measureText(selo).width;
+    c.fillStyle = op.tipo === 'ordem' ? '#e2ad4f' : '#f0727a';
+    c.beginPath();
+    c.arc(w - lw - 46, 41, 8, 0, Math.PI * 2);
+    c.fill();
+    escrever(selo, w - lw - 28, 49, 22, op.tipo === 'ordem' ? '#e2ad4f' : '#ffb3b8', 700, lw + 4);
+  }
+  escrever(op.titulo, 28, 120, 58, corLado);
+  escrever(op.valor, 28, 184, livre ? 44 : 60, op.positivo == null ? '#c5d3d7' : op.positivo ? '#3ccf91' : '#f0727a');
+  c.fillStyle = 'rgba(4,24,29,.9)';
+  c.fillRect(12, h - 58, w - 12, 58);
+  escrever(op.rodape, 28, h - 18, 31, '#c5d3d7', 600);
+  tex.needsUpdate = true;
+}

@@ -27,6 +27,8 @@ Leia assim: primeiro **onde fica cada coisa**, depois **a ordem em que tudo acon
 | Botão direito (menu) | `public/js/comum/menu-contexto.js` (o menu), `public/js/site/menus.js` (o que aparece no site) e `public/js/escritorio/tela/menus.js` (no Escritório) |
 | Computador do funcionário e o porquê das operações | `public/js/escritorio/tela/computador.js` (tela) e `porqueDa` em `public/js/escritorio/equipe.js` (o que é guardado) |
 | O prédio visto de fora e as pessoas | `public/js/escritorio/cena/exterior.js` e `criarPessoa` em `public/js/escritorio/cena/pecas.js` |
+| TVs com as operações ao vivo | `public/js/escritorio/tela/teloes.js` (quem aparece) e `pintarOperacao` em `public/js/escritorio/cena/telas.js` (o desenho) |
+| Estudos: vídeos e e-books da equipe | `public/js/escritorio/conhecimento.js` (as técnicas e o voto na decisão), `public/js/escritorio/estudo/` (ler arquivo, transcrever vídeo, achar as lições) e `public/js/escritorio/tela/estudo.js` (janela) |
 | Cores e aparência | `public/css/style.css` (índice no começo do arquivo) |
 
 ## 2. Pastas do site (`public/js/`)

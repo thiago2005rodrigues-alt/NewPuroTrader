@@ -6,6 +6,7 @@ import { AREAS } from '../equipe.js';
 import { alertasPendentes, equipeDoAndar, estado, pendentesHead, tradersDoAndar } from '../estado.js';
 import { PISOS, PREDIO, pisoDaArea } from '../predio.js';
 import { abrirComputador } from './computador.js';
+import { abrirEstudo } from './estudo.js';
 import { abrirModal } from './modal.js';
 import { abrirMural } from './mural.js';
 import { contratar, demitir, ligarAgente, mudarAutonomia, zerarConta } from './acoes.js';
@@ -68,6 +69,7 @@ function menuGeral() {
       { rotulo: 'Resultado do dia', acao: abrirMural },
       { rotulo: `Caixa do Head${pend ? ` (${pend})` : ''}`, acao: () => abrirModal('caixa') },
       { rotulo: `Radar de personalidades${alertas ? ` (${alertas})` : ''}`, acao: () => abrirModal('radar') },
+      { rotulo: 'Ensinar a equipe (e-books)', acao: abrirEstudo },
       { rotulo: 'Lista da equipe', acao: () => abrirEquipe() },
       { rotulo: 'Contratar trader', desativado: (estado.andares[estado.plat] || []).length >= MAX_AGENTES, acao: contratar },
       '-',

@@ -11,6 +11,7 @@ import { contratar, demitir, mudarAutonomia, zerarConta } from './tela/acoes.js'
 import { trocarAndar } from './tela/andares.js';
 import { decidirIdeia, decidirFala, decidirSugestao } from './tela/caixa.js';
 import { abrirComputador, ligarComputador } from './tela/computador.js';
+import { ligarEstudo } from './tela/estudo.js';
 import { render } from './tela/index.js';
 import { abrirMais, menuDaPagina } from './tela/menus.js';
 import { abrirModal, fecharModal } from './tela/modal.js';
@@ -73,6 +74,7 @@ export function ligarEventos() {
   };
   ligarMenu(document.body, menuDaPagina);
   ligarComputador();
+  ligarEstudo();
   document.querySelectorAll('[data-fechar]').forEach((b) => (b.onclick = () => fecharModal(b.dataset.fechar)));
   for (const id of ['caixa', 'radar']) $(id).addEventListener('click', (e) => e.target === $(id) && fecharModal(id));
   document.addEventListener('click', (e) => {

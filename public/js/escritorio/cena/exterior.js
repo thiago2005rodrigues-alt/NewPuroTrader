@@ -34,7 +34,7 @@ function moveis(g, p) {
   if (p.id === 'recepcao') return g.add(at(box(6, 1.1, 0.9, 0xe2ecef), -5, 0.55, 5.6), at(box(1, 0.7, 4, COR.sofa), W / 2 - 2, 0.4, 0));
   if (p.id === 'lounge') {
     g.add(at(box(3.6, 0.8, 1.9, COR.sinuca), -8, 0.5, D / 2 - 2), at(box(2.8, 0.8, 1.5, COR.pingue), -1, 0.5, D / 2 - 2));
-    return g.add(at(box(1, 0.7, 4, COR.sofa), W / 2 - 1.6, 0.4, 2), at(box(1.4, 1.2, 3, COR.maquina), W / 2 - 1.6, 0.6, -4));
+    return g.add(at(box(1, 0.7, 4, COR.sofa), W / 2 - 1.6, 0.4, 2), at(box(1.4, 1.2, 3, COR.bar), W / 2 - 1.6, 0.6, -4));
   }
   const madeira = new THREE.MeshStandardMaterial({ color: COR.mesaTampo, emissive: COR.mesaTampo, emissiveIntensity: 0.3, roughness: 0.8 });
   const tela = new THREE.MeshStandardMaterial({ color: 0x0a1418, emissive: new THREE.Color(p.cor), emissiveIntensity: 0.9 });
