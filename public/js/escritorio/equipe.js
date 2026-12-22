@@ -100,7 +100,7 @@ export const FUNCOES = {
     sigla: 'RISK',
     area: 'risco',
     cor: '#f0727a',
-    skill: 'Aprova ou veta cada ideia: risco por operação, alvo mínimo, exposição do andar, mesmo ativo em dois robôs e perda do dia.',
+    skill: 'Aprova ou veta cada ideia: risco por operação, alvo mínimo, exposição do andar, mesmo ativo em dois traders e perda do dia.',
     entradas: ['ideia', 'contas do andar'],
     saidas: ['aprovado ou vetado com o motivo'],
     kpi: 'Perdas evitadas pelos vetos (ideias vetadas que bateriam o stop)',
