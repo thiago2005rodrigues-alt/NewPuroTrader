@@ -17,6 +17,7 @@ import { loadAdminConfig } from './adminconfig.js';
 import { getStore } from './store/index.js';
 import { handleEstudosApi } from './estudos/api.js';
 import { handleEscritorioApi } from './escritorio.js';
+import { handlePersonalidadesApi } from './personalidades/api.js';
 import { marketsNow } from './engine/mercados.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
@@ -142,6 +143,13 @@ async function routeApi(route, req, res, url, { snapshotFor }) {
   const escOut = await handleEscritorioApi(route, req, body);
   if (escOut !== undefined) {
     sendJSON(res, 200, escOut);
+    return true;
+  }
+
+  const perOut = await handlePersonalidadesApi(route, req, body, url);
+  if (perOut !== undefined) {
+    // sem cache na CDN: a resposta traz a decisão do Head, que precisa aparecer na hora
+    sendJSON(res, 200, perOut);
     return true;
   }
 

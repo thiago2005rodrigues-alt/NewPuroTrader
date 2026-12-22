@@ -16,6 +16,51 @@ Um escritório em 3D isométrico onde cada **robô é um agente** que opera a pr
 | **Contratar** | Até 12 agentes por andar. |
 | **Música, efeitos e foto** | Música lo-fi gerada no navegador, efeito sonoro quando um agente fecha no alvo ou no stop, e a foto do escritório em PNG. |
 
+## A equipe e o comitê (os 90% que o escritório faz sozinho)
+
+Cada robô tem uma função de mesa profissional, com skill, entradas, saídas e métrica (veja o painel de cada um):
+
+| Sala | Função | O que faz |
+|---|---|---|
+| Research | **Repórter de Mercado** | Lê as notícias ao vivo, separa as de alto impacto e marca quem falou. |
+| Research | **Analista de Personalidades** | Cruza a fala de hoje com o histórico da mesma pessoa e leva para você aprovar. |
+| Research | **Analista Técnico** | Estrutura, zonas, padrões e cenário favorecido com gatilho e invalidação. |
+| Research | **Economista-chefe** | Sessões, calendário, janelas de dado forte e mercado fechado. |
+| Diretoria | **Estrategista (PM)** | Junta tudo numa ideia com tese, entrada, stop e alvo, e escolhe o trader. |
+| Risco e Controle | **Gestor de Risco** | Aprova ou veta: exposição do andar, mesmo ativo em dois robôs, perda do dia, alvo mínimo. |
+| Risco e Controle | **Compliance** | Só demo, mercado aberto, sem janela de dado forte, respeita a autonomia. |
+| Risco e Controle | **Controller** | Confere o resultado e fecha o relatório do andar a cada 10 min. |
+| Diretoria | **Quant** | Mede traders e regras e sugere ajustes, que só valem se você aplicar. |
+| Diretoria | **Coach de Performance** | Dá a dopamina: descanso, XP e pausas de revisão. |
+| Execução | **Traders** (Scalpers, Daytraders, Holders) | Executam as ideias liberadas na conta demo, sempre com stop. |
+
+Fluxo a cada vela fechada: **Técnico → Estrategista → Risco → Compliance → (você, se precisar) → Trader → Controller**. Ideia vetada vira "sombra": se ela teria batido o stop, o veto salvou dinheiro e quem vetou é recompensado.
+
+## A rédea: Caixa do Head (os seus 10%)
+
+- **Autonomia Manual**: toda ideia espera você.
+- **Autonomia 90%** (padrão): o escritório decide sozinho e só sobe para você o que tem **fala de personalidade aprovada contra**, **força abaixo de 50** ou quando o Gestor de Risco ou o Compliance estão no descanso.
+- **Autonomia Total na demo**: decide tudo, sempre passando por risco e compliance.
+- Na Caixa você **Aprova** ou **Não aprova** ideias, falas de personalidades e sugestões do Quant. Ideia esperando há mais de 30 min expira.
+
+## Radar de personalidades
+
+- Registro de quem mexe no mercado: Trump, Kevin Warsh (Fed), Bessent, Lagarde, Galípolo, Haddad, Lula, Hugo Motta, Alcolumbre, Musk, Saylor, Larry Fink, Buffett, Jensen Huang, CZ e outros. Cargos mudam: o registro fica em `server/personalidades/registro.js`.
+- Quando uma notícia de hoje cita alguém, o radar mostra o que o preço fez **1, 7 e 30 dias** depois das falas parecidas dessa pessoa, calculado com as velas diárias reais, junto com a leitura do mercado agora (viés e demanda de compra ou venda).
+- A memória começa com falas curadas (`biblioteca/falas.json`) e cresce com cada fala que você **aprova**. Reprovar tira a fala da memória.
+- Só falas aprovadas entram nas ideias, a favor ou contra.
+- Correlação não é causa: no mesmo dia acontecem outras coisas. O radar mostra a estatística e você decide.
+
+## Dopamina (recompensa o processo, não só o lucro)
+
+- Acertou **seguindo o plano** (saiu no alvo): **10 min** de descanso, **15 min** com 1,5R ou mais e **20 min** com 2,5R ou mais, mais dopamina e XP.
+- Perdeu **respeitando o stop**: sem punição, ganha um pouco de dopamina e XP de disciplina.
+- Lucro **fora do plano** não ganha descanso.
+- Duas perdas seguidas: pausa de revisão de 15 min.
+- A equipe ganha 10 min quando uma ideia dela fecha no alvo, e o Gestor de Risco ganha quando um veto evita um stop.
+- O Coach nunca deixa mais de 40% da equipe descansando ao mesmo tempo: o resto fica na fila.
+- Descansando, o robô vai para o lounge com ☕ e os minutos no rótulo. Se quem faltar for o técnico ou o estrategista, aquela vela fica sem ideia. Se for o risco ou o compliance, a ideia sobe para você.
+
 ## Como os robôs operam
 
 - Cada robô usa o **mesmo motor de leitura do site** (estrutura, zonas, padrões, regras ativas dos Estudos) e o **mesmo bot da conta demo**, com o filtro e o risco do estilo da bancada.

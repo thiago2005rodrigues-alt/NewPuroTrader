@@ -246,14 +246,33 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
     }
     return { nome, cor, assentos, centro: new THREE.Vector3(cx, 0, cz) };
   }
+  // fila de trás: execução (traders); fila da frente: research, risco e controle, diretoria
   const BANC = {
-    scalpers: bancada(-8.3, -2.4, 'Scalpers', 0x9b7bff),
-    daytraders: bancada(-2.4, -2.4, 'Daytraders', 0x38bfd1),
-    holders: bancada(-5.3, 4.6, 'Holders', 0x3ccf91),
+    scalpers: bancada(-10.1, -2.6, 'Scalpers', 0x9b7bff),
+    daytraders: bancada(-4.5, -2.6, 'Daytraders', 0x38bfd1),
+    holders: bancada(1.1, -2.6, 'Holders', 0x3ccf91),
+    research: bancada(-10.1, 4.4, 'Research', 0xe2ad4f),
+    risco: bancada(-4.5, 4.4, 'Risco e Controle', 0xf0727a),
+    diretoria: bancada(1.1, 4.4, 'Diretoria', 0xb8c4c8),
   };
+  // mesa do Head (você): dourada, embaixo do telão
+  const head = new THREE.Group();
+  head.add(at(box(2.6, 0.1, 1.1, 0x3a3320, { metal: 0.5, rough: 0.4 }), 0, 0.8, 0));
+  head.add(at(box(2.6, 0.04, 1.12, 0xf5c542, { emissive: 0xf5c542, ei: 0.5 }), 0, 0.86, 0));
+  for (const sx of [-1.2, 1.2]) head.add(at(box(0.1, 0.78, 1, 0x2a2516), sx, 0.39, 0));
+  const telaHead = new THREE.MeshStandardMaterial({ map: telaMonitor('#f5c542', 2), emissive: 0xffffff, emissiveIntensity: 0.6 });
+  telaHead.emissiveMap = telaHead.map;
+  const monH = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), telaHead);
+  monH.position.set(0, 1.3, -0.3);
+  head.add(monH, at(box(1.28, 0.68, 0.04, 0x111111), 0, 1.3, -0.33));
+  const tronoMat = { emissive: 0xf5c542, ei: 0.15 };
+  head.add(at(box(0.8, 0.12, 0.7, 0x2f2a1b, tronoMat), 0, 0.5, 0.9), at(box(0.8, 1.1, 0.12, 0x2f2a1b, tronoMat), 0, 1.05, 1.24));
+  head.position.set(-3.6, 0, -6.6);
+  head.rotation.y = Math.PI;
+  predio.add(head);
 
   // plantas
-  for (const [x, z] of [[-11.2, -7.2], [1.8, -7.2], [-11.2, 7.2], [0.6, 3.2], [4.6, 7.2], [11.4, -7.2]]) {
+  for (const [x, z] of [[-12.4, -7.8], [-12.4, 1], [-12.4, 7.8], [-1.8, 1], [3.7, 7.6], [11.4, -7.2]]) {
     const p = new THREE.Group();
     p.add(at(box(0.5, 0.45, 0.5, COR.vaso), 0, 0.23, 0), at(box(0.42, 0.7, 0.42, COR.planta, { emissive: COR.planta, ei: 0.12 }), 0, 0.8, 0), at(box(0.3, 0.4, 0.3, COR.planta), 0.1, 1.25, 0.05));
     predio.add(at(p, x, 0, z));
@@ -310,7 +329,7 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
 
   function destinoDe(r) {
     if (r.status === 'operando') {
-      const b = BANC[r.bancada] || BANC.daytraders;
+      const b = BANC[r.bancada] || BANC.daytraders; // a equipe usa a área (research, risco, diretoria)
       const chaves = b.assentos.map((_, i) => `${r.bancada}:${i}`);
       const k = lugarLivre(chaves, r.assento);
       if (k) {
@@ -581,14 +600,21 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
   const camada = document.createElement('div');
   camada.className = 'esc-labels';
   container.appendChild(camada);
+  const tagHead = document.createElement('span');
+  tagHead.className = 'esc-tag-banc banc-head';
+  tagHead.textContent = 'Head da Mesa · você';
+  camada.appendChild(tagHead);
+  const posHead = new THREE.Vector3(-3.6, 0.12, -5.6);
   const tagsBanc = Object.entries(BANC).map(([k, b]) => {
     const d = document.createElement('span');
     d.className = `esc-tag-banc banc-${k}`;
     d.textContent = b.nome;
     camada.appendChild(d);
-    return { d, pos: b.centro.clone().setY(2.5) };
+    // etiqueta no chão, na borda da frente da bancada (não cobre os robôs)
+    return { d, pos: b.centro.clone().add(new THREE.Vector3(0, 0.12, 2.45)) };
   });
   const tagsAg = new Map();
+  let headPendentes = 0;
   const v3 = new THREE.Vector3();
   function projetar(pos, d) {
     v3.copy(pos).project(camera);
@@ -601,6 +627,8 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
   }
   function atualizarRotulos() {
     for (const t of tagsBanc) projetar(t.pos, t.d);
+    projetar(posHead, tagHead);
+    tagHead.textContent = headPendentes ? `Head da Mesa · você · ${headPendentes} esperando` : 'Head da Mesa · você';
     for (const [id, r] of robos) {
       let d = tagsAg.get(id);
       if (!d) {
@@ -612,7 +640,7 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
         tagsAg.set(id, d);
       }
       const l = r.label || {};
-      const html = `<span class="n">${l.numero ?? ''}</span>${l.nome ? `<span class="nm">${l.nome}</span>` : ''}${l.valor ? `<b class="${l.v >= 0 ? 'up' : 'down'}">${l.valor}</b>` : ''}`;
+      const html = `<span class="n">${l.numero ?? ''}</span>${l.nome ? `<span class="nm">${l.nome}</span>` : ''}${l.valor ? `<b class="${l.cls || (l.v >= 0 ? 'up' : 'down')}">${l.valor}</b>` : ''}`;
       if (d.dataset.html !== html) {
         d.innerHTML = html;
         d.dataset.html = html;
@@ -702,6 +730,7 @@ export function criarCena(container, { onSelect, reduzirMovimento = false } = {}
 
   return {
     atualizarAgentes,
+    setHeadPendentes: (n) => (headPendentes = n),
     desenharTelao,
     desenharFaixa,
     zoomMais: () => setZoom(zoom * 1.2),
