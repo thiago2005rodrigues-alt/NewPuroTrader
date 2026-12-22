@@ -62,10 +62,10 @@ test('ativo inválido e rota inexistente', async () => {
   assert.equal((await fetch(`${base}/api/naoexiste`)).status, 404);
 });
 
-test('config traz as 3 plataformas e as sessões (incluindo B3)', async () => {
+test('config traz as 4 plataformas e as sessões (incluindo B3)', async () => {
   const c = await (await fetch(`${base}/api/config`)).json();
-  assert.deepEqual(c.plataformas.map((p) => p.id), ['mt5', 'b3', 'cripto']);
-  assert.deepEqual(c.plataformas.map((p) => p.ativos.length), [5, 7, 3]);
+  assert.deepEqual(c.plataformas.map((p) => p.id), ['mt5', 'b3', 'cripto', 'nasdaq']);
+  assert.deepEqual(c.plataformas.map((p) => p.ativos.length), [5, 7, 5, 6]);
   assert.ok(c.sessoes.some((s) => s.id === 'b3acoes' && s.tz === 'America/Sao_Paulo'));
 });
 
@@ -129,4 +129,14 @@ test('tts sem ElevenLabs configurada responde 503 com fallback para a voz do nav
   if (salvo !== undefined) process.env.ELEVENLABS_API_KEY = salvo;
   const h = await (await fetch(`${base}/api/health`)).json();
   assert.equal(typeof h.vozPremium, 'boolean');
+});
+
+test('notícias e calendário respondem para todo ativo de todo mercado (ativo novo não fica sem notícia)', async () => {
+  const c = await (await fetch(`${base}/api/config`)).json();
+  for (const p of c.plataformas) for (const a of p.ativos) {
+    const r = await fetch(`${base}/api/news?symbol=${encodeURIComponent(a.symbol)}&h=aovivo`);
+    assert.equal(r.status, 200, `notícias de ${p.id}/${a.symbol}`);
+    const k = await fetch(`${base}/api/calendario?symbol=${encodeURIComponent(a.symbol)}`);
+    assert.equal(k.status, 200, `calendário de ${p.id}/${a.symbol}`);
+  }
 });

@@ -1,0 +1,39 @@
+name: Escritório 24h
+# Turno dos robôs (só conta demo) a cada ~5 min, mesmo com o site fechado.
+# O estado fica no branch escritorio-estado, sempre com um único commit (sem inchar o repositório).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: escritorio-24h
+  cancel-in-progress: false
+jobs:
+  turno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lê o estado atual
+        run: |
+          git fetch --depth 1 origin escritorio-estado:escritorio-estado 2>/dev/null && git show escritorio-estado:estado.json > /tmp/estado.json || echo "primeiro turno"
+      - name: Roda o turno
+        env:
+          NPT_SITE: ${{ vars.NPT_SITE || 'https://newpurotrader.vercel.app' }}
+          ESCRITORIO_TOKEN: ${{ secrets.ESCRITORIO_TOKEN }}
+        run: node scripts/escritorio-turno.mjs /tmp/estado.json
+      - name: Grava o estado (branch órfão de um commit só)
+        run: |
+          [ -s /tmp/estado.json ] || exit 0
+          mkdir /tmp/estado && cd /tmp/estado
+          git init -q -b escritorio-estado
+          cp /tmp/estado.json estado.json
+          printf '# Estado do Escritório 24h\n\nGerado pelo workflow escritorio-24h a cada ~5 min. Só conta demo. Não edite à mão.\n' > README.md
+          git add -A
+          git -c user.name="newpurotrader-turno" -c user.email="turno@users.noreply.github.com" commit -qm "turno $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" escritorio-estado:escritorio-estado

@@ -170,7 +170,7 @@ function setupLista() {
 
 async function refreshCotacoes() {
   const p = C.state.platform;
-  if (p === 'mt5' && !C.plat().ativos.some((a) => /BTC/.test(a.symbol))) return;
+  if (p === 'nasdaq' || (p === 'mt5' && !C.plat().ativos.some((a) => /BTC/.test(a.symbol)))) return; // Nasdaq: sem cotação em lote grátis (poupa a cota do Twelve Data)
   const r = await fetch(`/api/cotacoes?p=${p === 'b3' ? 'b3' : 'cripto'}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (r?.itens) M.cotacoes = { ...M.cotacoes, ...r.itens };
   renderLista();

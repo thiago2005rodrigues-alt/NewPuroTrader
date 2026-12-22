@@ -56,5 +56,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "escritorio-estado": false
+    }
+  }
 }

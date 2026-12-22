@@ -19,7 +19,9 @@ test('cada ativo de cada plataforma existe e tem nome, classe e casas decimais',
 test('plataformas pedidas com os ativos e moedas certos', () => {
   assert.deepEqual(PLATFORMS.mt5.ativos, ['XAU/USD', 'EUR/USD', 'USD/BRL', 'NDX', 'BTC/USD']);
   assert.deepEqual(PLATFORMS.b3.ativos, ['WIN', 'WDO', 'IBOV', 'PETR4', 'VALE3', 'ITUB4', 'BOVA11']);
-  assert.deepEqual(PLATFORMS.cripto.ativos, ['BTC/USD', 'ETH/USD', 'SOL/USD']);
+  assert.deepEqual(PLATFORMS.cripto.ativos, ['BTC/USD', 'ETH/USD', 'SOL/USD', 'BNB/USD', 'XRP/USD']);
+  assert.deepEqual(PLATFORMS.nasdaq.ativos, ['NDX', 'QQQ', 'NVDA', 'AAPL', 'MSFT', 'TSLA']);
+  assert.equal(PLATFORMS.nasdaq.moeda, 'USD');
   assert.equal(PLATFORMS.mt5.moeda, 'USD');
   assert.equal(PLATFORMS.b3.moeda, 'BRL');
   assert.equal(PLATFORMS.cripto.moeda, 'USD');
@@ -50,7 +52,7 @@ test('WIN e WDO avisam que são referência, não o contrato futuro', () => {
 
 test('platformList entrega o que o front precisa', () => {
   const l = platformList();
-  assert.equal(l.length, 3);
+  assert.equal(l.length, 4);
   const b3 = l.find((p) => p.id === 'b3');
   assert.equal(b3.atrasoMin, 15);
   assert.deepEqual(b3.sessoes, ['b3futuros', 'b3acoes']);
@@ -161,4 +163,16 @@ test('agregação de 60 min para 4 h', () => {
   const a = aggregate(c, 14400);
   assert.equal(a.length, 2);
   assert.deepEqual([a[0].o, a[0].h, a[0].l, a[0].c, a[0].v], [0, 4, -1, 3.5, 4]);
+});
+
+test('Nasdaq: ações dos EUA só abrem no pregão regular de Nova York', async () => {
+  const { marketStatus } = await import('../server/engine/sessions.js');
+  const terca1030NY = new Date(Date.UTC(2026, 11, 22, 15, 30)); // 10h30 em Nova York (inverno, UTC-5)
+  const terca0800NY = new Date(Date.UTC(2026, 11, 22, 13, 0));
+  const sabado = new Date(Date.UTC(2026, 11, 26, 16, 0));
+  assert.equal(marketStatus('usacao', terca1030NY).aberto, true);
+  assert.equal(marketStatus('usacao', terca0800NY).aberto, false);
+  assert.match(marketStatus('usacao', sabado).observacao, /Pregão de Nova York fechado/);
+  for (const s of ['QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']) assert.equal(ASSETS[s].fonte, 'twelvedata');
+  assert.equal(ASSETS['BNB/USD'].binance, 'BNBUSDT');
 });

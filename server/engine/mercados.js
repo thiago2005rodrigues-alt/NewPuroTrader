@@ -23,7 +23,7 @@ export function liquidity(classe, status) {
   if (!status.aberto) return 0;
   const ativas = new Set(status.sessions.filter((s) => s.ativa).map((s) => s.id));
   if (classe === 'fx') return status.overlapLondresNY ? 3 : ativas.has('londres') || ativas.has('novayork') ? 2 : 1;
-  if (classe === 'index') return 3; // NDX só conta aberto no pregão de NY
+  if (classe === 'index' || classe === 'usacao') return 3; // NDX e ações dos EUA só contam abertos no pregão de NY
   if (classe === 'crypto') return ativas.has('novayork') || ativas.has('londres') ? 2 : 1;
   if (classe.startsWith('b3')) return 3;
   return 1;
@@ -32,7 +32,7 @@ export function liquidity(classe, status) {
 const NOMES = { asia: 'Ásia', londres: 'Londres', novayork: 'Nova York', b3futuros: 'B3 WIN/WDO', b3acoes: 'B3 ações' };
 
 const GLOBAIS = ['asia', 'londres', 'novayork'];
-const RELEVANTES = { fx: GLOBAIS, index: ['novayork'], crypto: GLOBAIS, b3futuro: ['b3futuros'], b3acao: ['b3acoes'], b3indice: ['b3acoes'] };
+const RELEVANTES = { fx: GLOBAIS, index: ['novayork'], usacao: ['novayork'], crypto: GLOBAIS, b3futuro: ['b3futuros'], b3acao: ['b3acoes'], b3indice: ['b3acoes'] };
 
 const cache = { at: 0, data: null };
 export function marketsNow(date = new Date(), { useCache = true } = {}) {

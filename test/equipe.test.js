@@ -24,7 +24,7 @@ test('toda função tem cargo, skill, entradas, saídas, KPI e área; a equipe p
     assert.ok(E.AREAS[f.area]);
   }
   const eq = E.equipePadrao('mt5');
-  assert.equal(eq.length, 10);
+  assert.equal(eq.length, 12);
   assert.deepEqual(new Set(eq.map((m) => m.funcao)), new Set(Object.keys(E.FUNCOES).filter((f) => f !== 'trader')));
 });
 
@@ -46,7 +46,7 @@ test('o coach nunca deixa mais de 40% da equipe descansando ao mesmo tempo', () 
   for (const m of eq) E.aplicarRecompensa(m, { minutos: 15, dopamina: 20, xp: 10, motivo: 'teste' }, now, { podeDescansarAgora: false });
   assert.ok(eq.every((m) => m.humor.filaMin === 15 && !E.descansando(m, now)));
   E.coachRodada(eq, now);
-  assert.equal(eq.filter((m) => E.descansando(m, now)).length, 4);
+  assert.equal(eq.filter((m) => E.descansando(m, now)).length, 4); // 40% de 12 = 4,8: nunca passa de 40%
   assert.equal(E.minutosDescanso(eq.find((m) => E.descansando(m, now)), now), 15);
   assert.ok(eq[0].humor.xp >= 10 && eq[0].humor.nivel === 1);
 });

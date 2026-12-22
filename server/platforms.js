@@ -18,6 +18,14 @@ export const ASSETS = {
   'BTC/USD': { nome: 'Bitcoin', curto: 'Bitcoin', classe: 'crypto', decimals: 1, fonte: 'binance', binance: 'BTCUSDT', td: 'BTC/USD', base: 95000, vol: 0.0015 },
   'ETH/USD': { nome: 'Ethereum', curto: 'Ethereum', classe: 'crypto', decimals: 2, fonte: 'binance', binance: 'ETHUSDT', base: 3500, vol: 0.002 },
   'SOL/USD': { nome: 'Solana', curto: 'Solana', classe: 'crypto', decimals: 2, fonte: 'binance', binance: 'SOLUSDT', base: 180, vol: 0.003 },
+  'BNB/USD': { nome: 'BNB', curto: 'BNB', classe: 'crypto', decimals: 2, fonte: 'binance', binance: 'BNBUSDT', base: 650, vol: 0.002 },
+  'XRP/USD': { nome: 'XRP', curto: 'XRP', classe: 'crypto', decimals: 4, fonte: 'binance', binance: 'XRPUSDT', base: 2.2, vol: 0.003 },
+  // Ações e ETFs dos EUA (pregão regular de Nova York, Twelve Data)
+  QQQ: { nome: 'Invesco QQQ (ETF da Nasdaq 100)', curto: 'QQQ', classe: 'usacao', decimals: 2, fonte: 'twelvedata', td: 'QQQ', base: 520, vol: 0.0009 },
+  AAPL: { nome: 'Apple', curto: 'Apple', classe: 'usacao', decimals: 2, fonte: 'twelvedata', td: 'AAPL', base: 240, vol: 0.0012 },
+  NVDA: { nome: 'Nvidia', curto: 'Nvidia', classe: 'usacao', decimals: 2, fonte: 'twelvedata', td: 'NVDA', base: 150, vol: 0.002 },
+  MSFT: { nome: 'Microsoft', curto: 'Microsoft', classe: 'usacao', decimals: 2, fonte: 'twelvedata', td: 'MSFT', base: 450, vol: 0.0011 },
+  TSLA: { nome: 'Tesla', curto: 'Tesla', classe: 'usacao', decimals: 2, fonte: 'twelvedata', td: 'TSLA', base: 350, vol: 0.0025 },
   // B3: brapi.dev (principal) → Yahoo Finance → simulado. WDO não existe na rota de cotação da brapi: vai direto ao Yahoo.
   WIN: {
     nome: 'Mini índice', curto: 'Mini índice', classe: 'b3futuro', decimals: 0, fonte: 'b3', yahoo: '^BVSP', brapi: '^BVSP', base: 130000, vol: 0.0006,
@@ -75,15 +83,34 @@ export const PLATFORMS = {
   cripto: {
     id: 'cripto',
     nome: 'Cripto',
-    descricao: 'Bitcoin, Ethereum e Solana à vista, cotação da Binance.',
+    descricao: 'Bitcoin, Ethereum, Solana, BNB e XRP à vista, cotação da Binance.',
     moeda: 'USD',
-    ativos: ['BTC/USD', 'ETH/USD', 'SOL/USD'],
+    ativos: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'BNB/USD', 'XRP/USD'],
     sessoes: ['asia', 'londres', 'novayork'],
     fonte: 'Binance (tempo real, sem chave)',
     contratos: {
       'BTC/USD': { lote: '1 BTC', unidade: 'BTC', valorPorPontoPorLote: 1, loteMin: 0.00001, passo: 0.00001 },
       'ETH/USD': { lote: '1 ETH', unidade: 'ETH', valorPorPontoPorLote: 1, loteMin: 0.0001, passo: 0.0001 },
       'SOL/USD': { lote: '1 SOL', unidade: 'SOL', valorPorPontoPorLote: 1, loteMin: 0.001, passo: 0.001 },
+      'BNB/USD': { lote: '1 BNB', unidade: 'BNB', valorPorPontoPorLote: 1, loteMin: 0.001, passo: 0.001 },
+      'XRP/USD': { lote: '1 XRP', unidade: 'XRP', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
+    },
+  },
+  nasdaq: {
+    id: 'nasdaq',
+    nome: 'Nasdaq',
+    descricao: 'Ações e ETFs dos EUA no pregão de Nova York (9h30 às 16h ET), conta em dólar.',
+    moeda: 'USD',
+    ativos: ['NDX', 'QQQ', 'NVDA', 'AAPL', 'MSFT', 'TSLA'],
+    sessoes: ['novayork'],
+    fonte: 'Twelve Data (pregão regular de Nova York)',
+    contratos: {
+      NDX: { lote: '1 contrato CFD (US100, US$ 1 por ponto)', unidade: 'lote', valorPorPontoPorLote: 1, loteMin: 0.1, passo: 0.1 },
+      QQQ: { lote: 'cota (fracionário de 1)', unidade: 'cota', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
+      NVDA: { lote: 'ação (fracionário de 1)', unidade: 'ação', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
+      AAPL: { lote: 'ação (fracionário de 1)', unidade: 'ação', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
+      MSFT: { lote: 'ação (fracionário de 1)', unidade: 'ação', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
+      TSLA: { lote: 'ação (fracionário de 1)', unidade: 'ação', valorPorPontoPorLote: 1, loteMin: 1, passo: 1 },
     },
   },
 };

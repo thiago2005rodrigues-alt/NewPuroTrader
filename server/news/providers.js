@@ -23,6 +23,14 @@ const QUERY = {
   'USD/BRL': { finnhub: 'forex', av: { tickers: 'FOREX:BRL' }, gdelt: '(brazil real OR copom OR selic)', google: 'dólar real câmbio OR Copom OR Selic' },
   'ETH/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:ETH' }, gdelt: '(ethereum OR ether)' },
   'SOL/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:SOL' }, gdelt: '(solana)' },
+  'BNB/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:BNB' }, gdelt: '(binance OR bnb)' },
+  'XRP/USD': { finnhub: 'crypto', av: { tickers: 'CRYPTO:XRP' }, gdelt: '(xrp OR ripple)' },
+  // Ações e ETFs dos EUA
+  QQQ: { finnhub: 'general', av: { tickers: 'QQQ' }, gdelt: '(nasdaq OR "big tech")' },
+  NVDA: { finnhub: 'general', av: { tickers: 'NVDA' }, gdelt: '(nvidia)' },
+  AAPL: { finnhub: 'general', av: { tickers: 'AAPL' }, gdelt: '("apple inc" OR iphone)' },
+  MSFT: { finnhub: 'general', av: { tickers: 'MSFT' }, gdelt: '(microsoft)' },
+  TSLA: { finnhub: 'general', av: { tickers: 'TSLA' }, gdelt: '(tesla)' },
   // B3: Google Notícias em português primeiro
   WIN: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR "mini índice" OR Copom OR Selic', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },
   IBOV: { brapi: { market: true, ativos: ['IBOV', '^BVSP'] }, google: 'Ibovespa OR Copom OR Selic OR "bolsa brasileira"', av: { tickers: 'EWZ' }, gdelt: '(ibovespa OR "brazil stocks")' },

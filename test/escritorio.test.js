@@ -12,7 +12,8 @@ process.env.STORE_FILE = join(mkdtempSync(join(tmpdir(), 'npt-esc-')), 'store.js
 process.env.ESCRITORIO_TOKEN = 'token-de-teste-com-mais-de-24-caracteres';
 
 const A = await import('../public/js/escritorio/agentes.js');
-const { validarRelatorio, mesclar } = await import('../server/escritorio.js');
+const { validarRelatorio, mesclar, _setFetchEstado } = await import('../server/escritorio.js');
+const { tokenServico } = await import('../server/auth.js');
 const { default: handler } = await import('../api/index.js');
 
 const contrato = { valorPorPontoPorLote: 100, loteMin: 0.01, passo: 0.01, unidade: 'lotes' };
@@ -152,4 +153,35 @@ test('página /escritorio existe e carrega o Three.js do próprio site', async (
   const cena = readFileSync(new URL('../public/js/escritorio/cena.js', import.meta.url), 'utf8');
   assert.match(cena, /vendor\/three\.module\.min\.js/);
   assert.doesNotMatch(cena, /https?:\/\/[^'"]*three/, 'sem CDN: a CSP só permite scripts do próprio site');
+});
+
+test('turno 24 h: token de serviço, fila de decisões do Head e estado lido do branch', async () => {
+  const tk = process.env.ESCRITORIO_TOKEN;
+  assert.equal(tokenServico({ headers: { authorization: `Bearer ${tk}` } }), true);
+  assert.equal(tokenServico({ headers: { authorization: 'Bearer token-errado-com-mais-de-24-caracteres' } }), false);
+  assert.equal(tokenServico({ headers: {} }), false);
+  const post = (body) => fetch(`${base}/api/escritorio/head`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-npt': '1' }, body: JSON.stringify(body) });
+  assert.equal((await post({ plat: 'mt5', ideia: '../etc', ok: true })).status, 400);
+  assert.equal((await post({ tipo: 'autonomia', plat: 'mt5', valor: 'tudo' })).status, 400);
+  assert.equal((await post({ plat: 'mt5', ideia: 'iabc1237', ok: true })).status, 200);
+  assert.equal((await post({ plat: 'mt5', ideia: 'iabc1237', ok: false })).status, 200, 'a última decisão sobre a mesma ideia vale');
+  assert.equal((await post({ tipo: 'autonomia', plat: 'mt5', valor: 'manual' })).status, 200);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'area', area: 'cozinha', valor: false })).status, 400);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'tudo', valor: 'sim' })).status, 400);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'tudo', valor: false })).status, 200);
+  assert.equal((await fetch(`${base}/api/escritorio/head`)).status, 401, 'só o turno lê a fila');
+  const fila = await (await fetch(`${base}/api/escritorio/head`, { headers: { authorization: `Bearer ${tk}` } })).json();
+  assert.equal(fila.decisoes.filter((d) => d.ideia === 'iabc1237').length, 1);
+  assert.equal(fila.decisoes.find((d) => d.ideia === 'iabc1237').ok, false);
+  assert.ok(fila.decisoes.some((d) => d.tipo === 'autonomia' && d.valor === 'manual'));
+  assert.ok(fila.decisoes.some((d) => d.tipo === 'ligar' && d.alvo === 'tudo' && d.valor === false));
+
+  _setFetchEstado(async () => ({ status: 404, ok: false }));
+  const sem = await (await fetch(`${base}/api/escritorio/estado`)).json();
+  assert.equal(sem.estado, null);
+  assert.match(sem.motivo, /ainda não rodou/);
+  _setFetchEstado(async () => ({ status: 200, ok: true, json: async () => ({ versao: 2, atualizado: Date.now() - 3 * 60e3, andares: {} }) }));
+  const com = await (await fetch(`${base}/api/escritorio/estado`)).json();
+  assert.equal(com.estado.versao, 2);
+  assert.equal(com.idadeMin, 3);
 });

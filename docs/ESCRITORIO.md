@@ -1,15 +1,37 @@
 # O Escritório (`/escritorio`)
 
-Um escritório em 3D isométrico onde cada **robô é um agente** que opera a própria conta. Inspirado nos painéis de "firma" de robôs, no visual ciano do newpurotrader.
+Um edifício em 3D isométrico onde cada **robô é um agente** que opera a própria conta demo. Inspirado nos painéis de "firma" de robôs, no visual ciano do newpurotrader.
+
+## O edifício: um andar por função
+
+| Andar | Quem fica | O que tem |
+|---|---|---|
+| **5 · Cobertura: Sala do Head** | você, o estrategista, o quant e o coach (diretoria) | sua mesa dourada com a Caixa, o telão com o dia do mercado e a vista da cidade |
+| **4 · Mesa de Operações** | os traders: scalpers, daytraders e holders | as três bancadas, o telão na parede e a faixa de cotações |
+| **3 · Research** | notícias, personalidades, técnico e macro na bancada de análise; Bruno (altista) e Bia (baixista) na mesa de debate | a tela do debate com a convicção de cada lado e a biblioteca de livros |
+| **2 · Risco e Controle** | gestor de risco, compliance e controller | a tela de risco (perda do dia x limite de 3%, posições abertas, vetos), o cofre da conta real (bloqueada) e o alarme que pisca quando a mesa para |
+| **1 · Lounge** | quem ganhou descanso (dopamina) ou foi desligado | sofás, TV, sinuca, pingue-pongue, café e cápsulas de descanso |
+| **T · Térreo: Recepção** | ninguém trabalha aqui | o painel de chaves e a tela de segurança |
+
+O **elevador** (à esquerda da tela, ou a faixa de botões no celular) leva a qualquer andar e mostra quantos estão em cada um. Os robôs também usam o elevador: quem entra em descanso caminha até a porta, desce e aparece no lounge.
+
+### Recepção: liga e desliga, longe da mesa
+
+Na recepção ficam as chaves do prédio:
+- **Escritório inteiro**: desligado, nenhum mercado abre ideia nova.
+- **Cada mercado** (MetaTrader 5, B3, Cripto, Nasdaq): desliga só aquele.
+- **Cada andar** (Research, Risco e Controle, Diretoria): sem research ou sem estrategista não sai ideia; sem o risco, toda ideia sobe para você aprovar.
+
+Desligar nunca abandona posição aberta: o stop e o alvo continuam vigiados até fechar. A recepção também mostra onde o bot opera (todos em demo; conta real bloqueada), o estado da segurança (login, turno 24 h, quantos robôs estão graduados) e o livro da recepção com as últimas decisões. No turno 24 h, cada chave vai pela fila do Head e vale em até 5 minutos.
 
 ## O que tem na tela
 
 | Parte | O que mostra |
 |---|---|
-| **Andares** (topo) | Um andar por plataforma: 01 MetaTrader 5 (USD), 02 B3 (BRL), 03 Cripto (USD). Cada andar soma só a própria moeda. |
+| **Mercados** (topo) | 01 MetaTrader 5 (USD), 02 B3 (BRL), 03 Cripto da Binance (USD) e 04 Nasdaq, com ações e ETFs dos EUA (USD). Cada mercado tem os próprios robôs e soma só a própria moeda. |
 | **Fechados hoje** | Soma do resultado realizado do andar no dia (horário de Brasília). Troque para **Abertos** (resultado das posições abertas agora) ou **Ambos**. |
 | **Bancadas** | **Scalpers** (M1/M5, risco 0,5%, alvo de 1,2× o risco), **Daytraders** (M15/H1, risco 1%, alvo de 1,5×), **Holders** (H4/D1, risco 1%, alvo de 2×). |
-| **Robôs** | Em operação (posição ou ordem aberta): sentado na bancada, digitando. Em descanso: no lounge (sinuca, pingue-pongue, sofá, café). Acima de cada um: número, nome e resultado do dia. |
+| **Robôs** | Trabalhando: sentado na bancada do andar da função, digitando. Em descanso ou desligado: desce de elevador até o lounge. Acima de cada um: número, nome e resultado do dia. |
 | **Telão** | Resultado do dia do andar com a curva em degraus, em aberto, lançamentos, semana e agentes operando. A faixa acima passa o resultado de cada agente. |
 | **Mural** (clique no telão ou em "Fechado hoje") | Curva do dia com dica por mouse, toque ou setas do teclado, aba de drawdown, maior e menor resultado, DD máximo e tabela por agente. |
 | **Painel do agente** (clique no robô ou na lista) | Equity, fechado hoje, semana, total, a última decisão com o motivo, curva do agente, últimos movimentos e **Personalizar personagem**: nome, número, cor, bancada, ativo, tempo gráfico, ligar ou desligar, zerar a conta demo e demitir. |
@@ -69,6 +91,30 @@ Fluxo a cada vela fechada: **Técnico → Estrategista → Risco → Compliance 
 - **Os robôs trabalham enquanto o escritório está aberto** (a Vercel não mantém processo ligado). Ao voltar, eles conferem stop e alvo do que ficou aberto.
 - Dinheiro simulado (US$ 10.000 por agente no MT5 e na Cripto, R$ 50.000 na B3). Se a fonte de preço cair, o aviso amarelo de **dados simulados** aparece.
 - Com login ativo, os agentes ficam salvos na sua conta (`/api/dados/escritorio`). Sem login, ficam no navegador.
+
+## Cérebro, debate e graduação (como cada agente aprende na demo)
+
+- **Debate altista x baixista.** Antes de cada ideia, Bruno (pesquisador altista) e Bia (pesquisadora baixista) montam os melhores argumentos de cada lado com os fatores da confluência, as falas que você aprovou no radar e a demanda de compra x venda. Se o lado contrário chega a 65 de convicção, a ideia é descartada e o motivo fica na Caixa.
+- **Cérebro de cada trader.** Toda operação fechada é guardada no contexto em que aconteceu (sessão + viés + força do sinal). Com 20 operações no mesmo contexto, o trader passa a **evitar** o que perde (expectativa abaixo de -0,1R) ou a **preferir** o que ganha (acima de +0,3R, com 5 pontos a menos de força mínima). Cada fechamento vira uma lição escrita no painel do agente. Dá para desligar o "aprender sozinho" de cada um; o que ele já aprendeu fica guardado.
+- **Dado simulado não ensina nada.** Se a fonte de preço cair e o site usar dado simulado, aquele ativo fica parado: ninguém opera e ninguém aprende com dado falso.
+- **Graduação para a conta real.** Nenhum robô vai para dinheiro real sem cumprir todos os critérios na demo: 200 operações, 30 dias, expectativa de pelo menos +0,1R, fator de lucro de 1,2, rebaixamento de no máximo 10%, as últimas 50 operações no positivo e 100% das saídas dentro do plano (stop ou alvo). Mesmo graduado, o real ainda exige um conector de corretora (ainda não existe) e a sua dupla confirmação.
+- **Skills.** Cada função usa skills de trading com licença MIT (pasta `.kiro/skills`, origem em `TERCEIROS.md`) e tem o seu "cérebro" escrito em `.kiro/agents/escritorio-*.md`: missão, procedimento, o que aprende e os limites.
+
+## Turno 24 horas (os robôs trabalham com o site fechado)
+
+O GitHub Actions roda o workflow **Escritório 24h** a cada ~5 minutos (de graça em repositório público). Ele usa o mesmo código do navegador (`public/js/escritorio/turno.js`), busca os preços pelo próprio site (mesmas chaves e cache da Vercel) e grava o estado no branch `escritorio-estado`, sempre com um único commit. A Vercel ignora esse branch.
+
+- Cripto (Binance, sem cota) é lido a cada turno. Ouro, câmbio e Nasdaq (Twelve Data) a cada vela ou 10 minutos, o que for maior, para caber nas 800 consultas por dia.
+- Com o turno ligado, a página mostra "● Turno 24 h ligado" e só exibe o estado. Aprovar ou recusar uma ideia, decidir uma sugestão ou mudar a autonomia manda a decisão para a fila `/api/escritorio/head`; o turno aplica em até 5 minutos.
+- Se o turno ficar mais de 20 minutos sem rodar, a página volta sozinha para o modo local (os robôs trabalham enquanto a página está aberta).
+
+Para ligar, você faz uma vez (eu não mexo em senhas):
+1. Na Vercel, a variável `ESCRITORIO_TOKEN` (24+ caracteres) já usada pelo EA do MT5.
+2. No GitHub, em Settings → Secrets and variables → Actions, o secret `ESCRITORIO_TOKEN` com o mesmo valor. Sem login ativo no site, ele é opcional.
+3. Opcional: a variável `NPT_SITE` se o endereço do site mudar.
+4. Em Actions, abrir **Escritório 24h** e clicar em **Run workflow** para o primeiro turno.
+
+A fila de decisões do Head fica no armazenamento do site. Na Vercel sem Supabase ele é temporário: uma decisão pode se perder se a instância reiniciar antes do próximo turno (ela vale por 2 dias). Com o Supabase ativo isso não acontece.
 
 ## Colocar as suas contas MT5 no escritório (somente leitura)
 

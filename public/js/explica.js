@@ -154,8 +154,8 @@ export function proximosEventos(date = new Date(), { horas = 3, classe = 'fx' } 
     return { dia: o.weekday, min: (Number(o.hour) % 24) * 60 + Number(o.minute) };
   };
   const JANELAS = [
-    { f: fmt, min: 8 * 60 + 30, texto: 'janela habitual de dados dos EUA (08:30 de Nova York: CPI, payroll, varejo)', curto: 'dados dos EUA', classes: ['fx', 'index', 'crypto', 'b3futuro', 'b3indice', 'b3acao'] },
-    { f: fmt, min: 9 * 60 + 30, texto: 'abertura do pregão de Nova York', curto: 'abertura de Nova York', classes: ['fx', 'index', 'crypto'] },
+    { f: fmt, min: 8 * 60 + 30, texto: 'janela habitual de dados dos EUA (08:30 de Nova York: CPI, payroll, varejo)', curto: 'dados dos EUA', classes: ['fx', 'index', 'usacao', 'crypto', 'b3futuro', 'b3indice', 'b3acao'] },
+    { f: fmt, min: 9 * 60 + 30, texto: 'abertura do pregão de Nova York', curto: 'abertura de Nova York', classes: ['fx', 'index', 'usacao', 'crypto'] },
     { f: fmtSp, min: 10 * 60, texto: 'abertura do pregão de ações da B3', curto: 'abertura da B3', classes: ['b3acao', 'b3indice', 'b3futuro'] },
   ];
   const out = [];
