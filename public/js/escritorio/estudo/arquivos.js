@@ -71,7 +71,7 @@ async function lerEpub(arquivo) {
 }
 const lerDocx = async (arquivo) => semTags(await (await abrirZip(arquivo)).texto('word/document.xml'));
 
-// ---------- PDF ----------
+// ---------- PDF (pdfjs-dist 6.5.438, versão "legacy": funciona também em navegadores mais antigos) ----------
 async function lerPdf(arquivo, { avisar, sinal }) {
   const pdfjs = await import('../../../vendor/pdf/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf/pdf.worker.min.mjs';
