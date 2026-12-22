@@ -234,7 +234,7 @@ export function renderComputador() {
         aba === 'fora'
           ? deFora(a)
           : aba === 'licoes'
-            ? `<h3>Com os seus vídeos e e-books</h3>${licoesHtml() ? `<ul class="est-licoes">${licoesHtml()}</ul>` : '<p class="pc-vazio">Nada ainda. Use "Ensinar a equipe", no menu Mais.</p>'}<h3>Com as próprias operações</h3>${registro(a.cerebro?.licoes, 'Nenhuma lição ainda: ela vem depois da primeira operação fechada.')}`
+            ? `<h3>Com os seus materiais</h3>${licoesHtml() ? `<ul class="est-licoes">${licoesHtml()}</ul>` : '<p class="pc-vazio">Nada ainda. Use "Ensinar a equipe", no menu Mais.</p>'}<h3>Com as próprias operações</h3>${registro(a.cerebro?.licoes, 'Nenhuma lição ainda: ela vem depois da primeira operação fechada.')}`
             : operacoes(a);
       desenharGrafico(a);
     }

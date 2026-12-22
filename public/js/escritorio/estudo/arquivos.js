@@ -5,8 +5,13 @@ const EXT = {
   livro: ['pdf', 'epub', 'docx'],
   texto: ['txt', 'md', 'srt', 'vtt'],
 };
-export const ACEITA = Object.values(EXT)
-  .flat()
+// A leitura de vídeo está desligada: falta public/vendor/voz/transformers.min.js (@huggingface/transformers 4.3.2) no repositório.
+// Com o arquivo lá, troque para true.
+export const LE_VIDEO = false;
+export const precisaOuvir = (tipo) => tipo === 'video' || tipo === 'audio';
+export const ACEITA = Object.keys(EXT)
+  .filter((t) => LE_VIDEO || !precisaOuvir(t))
+  .flatMap((t) => EXT[t])
   .map((e) => `.${e}`)
   .join(',');
 const extensao = (nome) => (/\.([a-z0-9]+)$/i.exec(nome)?.[1] || '').toLowerCase();

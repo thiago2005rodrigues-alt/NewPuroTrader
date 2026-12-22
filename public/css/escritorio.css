@@ -348,6 +348,7 @@ body.esc { overflow: hidden; height: 100dvh; background: radial-gradient(1400px 
 .est-soltar { display: grid; gap: 4px; place-items: center; padding: 26px 16px; text-align: center; border: 2px dashed var(--line-strong); border-radius: 14px; cursor: pointer; }
 .est-soltar:hover, .est-soltar.sobre, .est-soltar:focus-within { border-color: var(--cyan-400); background: rgb(15 44 54 / .5); }
 .est-soltar span { font-size: 12.5px; color: var(--ink-2); }
+.est-idioma[hidden] { display: none; }
 .est-idioma { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; font-size: 13px; color: var(--ink-2); }
 .est-idioma select { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; }
 .est-corpo .est-lista:not(:empty) { margin-top: 10px; }

@@ -69,7 +69,7 @@ function menuGeral() {
       { rotulo: 'Resultado do dia', acao: abrirMural },
       { rotulo: `Caixa do Head${pend ? ` (${pend})` : ''}`, acao: () => abrirModal('caixa') },
       { rotulo: `Radar de personalidades${alertas ? ` (${alertas})` : ''}`, acao: () => abrirModal('radar') },
-      { rotulo: 'Ensinar a equipe (vídeos e e-books)', acao: abrirEstudo },
+      { rotulo: 'Ensinar a equipe (e-books)', acao: abrirEstudo },
       { rotulo: 'Lista da equipe', acao: () => abrirEquipe() },
       { rotulo: 'Contratar trader', desativado: (estado.andares[estado.plat] || []).length >= MAX_AGENTES, acao: contratar },
       '-',

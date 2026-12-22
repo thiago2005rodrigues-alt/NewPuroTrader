@@ -3,7 +3,7 @@ import { api } from '../../comum/api.js';
 import { $, esc, quando } from '../../comum/util.js';
 import { conhecimentoNovo, licoesAprendidas, LICOES, normalizarConhecimento } from '../conhecimento.js';
 import { equipeDoAndar, estado, membro, store, tradersDoAndar } from '../estado.js';
-import { ACEITA, textoDoArquivo, tipoDe } from '../estudo/arquivos.js';
+import { ACEITA, LE_VIDEO, precisaOuvir, textoDoArquivo, tipoDe } from '../estudo/arquivos.js';
 import { lerTexto } from '../estudo/ler-texto.js';
 import { logEq } from '../motor.js';
 import { setHtml, toast } from './util.js';
@@ -79,10 +79,9 @@ async function lerProximo() {
   try {
     avisar({ etapa: 'Abrindo', feito: null });
     const { arquivo, tipo, nome } = item;
-    const texto =
-      tipo === 'video' || tipo === 'audio'
-        ? await transcrever(arquivo, $('estIdioma').value, avisar, controle.signal)
-        : await textoDoArquivo(arquivo, { avisar, sinal: controle.signal });
+    const texto = precisaOuvir(tipo)
+      ? await transcrever(arquivo, $('estIdioma').value, avisar, controle.signal)
+      : await textoDoArquivo(arquivo, { avisar, sinal: controle.signal });
     controle.signal.throwIfAborted();
     const { palavras, licoes } = lerTexto(texto); // o texto acaba aqui: só as lições seguem
     if (palavras < 30)
@@ -111,19 +110,22 @@ export function receberArquivos(arquivos) {
   for (const arquivo of arquivos) {
     const tipo = tipoDe(arquivo.name);
     const nome = arquivo.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 80); // prettier-ignore
-    const grande = !['video', 'audio'].includes(tipo) && arquivo.size > 200e6;
+    const semVideo = precisaOuvir(tipo) && !LE_VIDEO;
+    const grande = !precisaOuvir(tipo) && arquivo.size > 200e6;
     fila.push({
       id: `${Date.now()}${fila.length}`,
-      arquivo: tipo && !grande ? arquivo : null,
+      arquivo: tipo && !grande && !semVideo ? arquivo : null,
       nome,
       tipo,
       etapa: 'Na fila',
       feito: null,
-      erro: !tipo
-        ? 'Formato não aceito. Use vídeo, áudio, PDF, EPUB, Word, texto ou legenda.'
-        : grande
-          ? 'Livro maior que 200 MB. Divida em partes.'
-          : null,
+      erro: semVideo
+        ? 'A leitura de vídeo ainda não está ligada. Por enquanto, use a legenda do vídeo (SRT ou VTT) ou um e-book.'
+        : !tipo
+          ? 'Formato não aceito. Use PDF, EPUB, Word, texto ou legenda.'
+          : grande
+            ? 'Livro maior que 200 MB. Divida em partes.'
+            : null,
     });
   }
   desenharFila();
@@ -200,6 +202,7 @@ export function ligarEstudo() {
   const solta = $('estSoltar');
   const campo = $('estArquivo');
   campo.accept = ACEITA;
+  $('estIdiomaLinha').hidden = !LE_VIDEO;
   $('estFechar').onclick = () => j.close();
   j.addEventListener('click', (e) => e.target === j && j.close());
   campo.onchange = () => {

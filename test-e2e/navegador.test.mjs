@@ -447,10 +447,11 @@ test('ensinar a equipe: lê PDF e texto no navegador, mostra as lições, guarda
     await p.click('.ctx-menu button:has-text("Ensinar a equipe")');
     await p.setInputFiles('#estArquivo', [
       { name: 'Livro_teste.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf, 'latin1') },
+      { name: 'aula.mp4', mimeType: 'video/mp4', buffer: Buffer.from('x') },
       { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from('x') },
     ]);
     await p.waitForSelector('#estFila .up', { timeout: 15000 });
-    assert.match(await p.textContent('#estFila'), /2 lições.*descartado.*Formato não aceito/s);
+    assert.match(await p.textContent('#estFila'), /2 lições.*descartado.*leitura de vídeo ainda não está ligada.*Formato não aceito/s);
     assert.match(await p.textContent('#estLicoes'), /Comprar no suporte.*até 0,5% do saldo/s);
     for (const v of await violacoes(p)) falhas.push(`estudo@${w}: ${v}`);
     const guardado = await p.evaluate(() => JSON.stringify(localStorage));

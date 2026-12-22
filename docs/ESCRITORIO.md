@@ -14,7 +14,9 @@ Um edifício em 3D isométrico onde cada **pessoa da equipe é um bot** que oper
 **Teste demo guiado pelos bots.** Por padrão a equipe decide tudo sozinha na conta demo. Para voltar a aprovar as ideias, desmarque "Bots decidem tudo na demo" no menu Mais ou escolha outra autonomia na Caixa do Head.
 
 
-## Ensinar a equipe com vídeos e e-books
+## Ensinar a equipe com e-books (e, depois, vídeos)
+
+> **Vídeo e áudio ainda desligados.** Falta no repositório a biblioteca `public/vendor/voz/transformers.min.js`, barrada pela proteção de segredos do GitHub (alarme falso). Com ela no lugar, troque `LE_VIDEO` para `true` em `public/js/escritorio/estudo/arquivos.js`. Até lá, use a legenda do vídeo.
 
 Abra em **Mais → Ensinar a equipe** ou clique na estante do andar Research. Aceita vídeo e áudio (MP4, MOV, WEBM, MKV, MP3…), PDF com texto, EPUB, Word, texto e legenda (SRT, VTT).
 
