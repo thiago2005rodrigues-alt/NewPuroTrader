@@ -163,3 +163,44 @@ test('estado antigo ganha cérebro, humor e os pesquisadores altista e baixista;
   T.compactar(e);
   assert.equal(e.ideias.mt5.length, 80);
 });
+
+test('recepção: desligar o escritório, um mercado ou um andar para as ideias novas, mas não abandona a posição aberta', () => {
+  const e = T.novoEstado([...plataformas, { id: 'cripto', moeda: 'USD' }]);
+  const ag = so(e, 'mt5', 21);
+  const c1 = ctxDe(new Map([['XAU/USD|M5', snap()]]));
+  T.turnoAndar(e, 'mt5', c1);
+  assert.equal(ag.conta.posicoes.length, 1);
+  T.aplicarDecisoesHead(e, 'mt5', [{ id: 'cfg:ligar:tudo', tipo: 'ligar', alvo: 'tudo', valor: false, em: 1 }], c1);
+  assert.equal(e.desligado, true);
+  // a posição aberta ainda fecha no alvo com o escritório desligado
+  const s2 = snap();
+  s2.candles = [...s2.candles.slice(0, 2), vela(2, 4100, 4100.5, 4099.5, 4100), vela(3, 4100, 4112, 4099, 4111), vela(4, 4111, 4111, 4110, 4110.5)];
+  const ev = T.turnoAndar(e, 'mt5', ctxDe(new Map([['XAU/USD|M5', s2]]), c1.now + 600e3));
+  assert.ok(ev.some((x) => x.tipo === 'fechada'));
+  assert.equal(e.ideias.mt5.length, 1, 'nenhuma ideia nova');
+  assert.match(ag.ultimaDecisao.motivo, /desligado na recepção/);
+  // religa o prédio e desliga só o mercado
+  T.aplicarDecisoesHead(e, 'mt5', [{ id: 'a', tipo: 'ligar', alvo: 'tudo', valor: true, em: 2 }, { id: 'b', tipo: 'ligar', alvo: 'mercado', plat: 'mt5', valor: false, em: 3 }], c1);
+  assert.equal(e.desligado, false);
+  assert.equal(e.mercadoOff.mt5, true);
+  T.aplicarDecisoesHead(e, 'cripto', [{ id: 'b', tipo: 'ligar', alvo: 'mercado', plat: 'mt5', valor: false, em: 3 }], c1);
+  assert.ok(!e.mercadoOff.cripto, 'desligar um mercado não mexe nos outros');
+  // andar de research desligado: sem ideia, e o motivo diz que foi a recepção
+  T.aplicarDecisoesHead(e, 'mt5', [{ id: 'c', tipo: 'ligar', alvo: 'mercado', plat: 'mt5', valor: true, em: 4 }, { id: 'd', tipo: 'ligar', alvo: 'area', area: 'research', valor: false, em: 5 }], c1);
+  assert.ok(e.equipe.mt5.filter((m) => m.area === 'research').every((m) => m.ligado === false));
+  Object.assign(ag.humor, { descansoAte: 0, filaMin: 0 }); // o descanso que ele ganhou no alvo já acabou
+  const s3 = snap();
+  s3.candles = [...s2.candles, vela(5, 4110, 4111, 4109, 4110), vela(6, 4110, 4111, 4109, 4110)];
+  T.turnoAndar(e, 'mt5', ctxDe(new Map([['XAU/USD|M5', s3]]), c1.now + 1200e3));
+  assert.match(ag.ultimaDecisao.motivo, /research está desligado/);
+});
+
+test('edifício: cada função mora num andar; quem descansa ou foi desligado desce para o lounge', async () => {
+  const { PISOS, pisoDo } = await import('../public/js/escritorio/predio.js');
+  assert.deepEqual(PISOS.map((p) => p.id), ['cobertura', 'operacoes', 'research', 'risco', 'lounge', 'recepcao']);
+  assert.equal(pisoDo({ status: 'operando', bancada: 'diretoria' }), 'cobertura');
+  assert.equal(pisoDo({ status: 'operando', bancada: 'scalpers' }), 'operacoes');
+  assert.equal(pisoDo({ status: 'operando', bancada: 'debate' }), 'research');
+  assert.equal(pisoDo({ status: 'operando', bancada: 'risco' }), 'risco');
+  assert.equal(pisoDo({ status: 'descanso', bancada: 'risco' }), 'lounge');
+});

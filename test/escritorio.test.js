@@ -166,11 +166,15 @@ test('turno 24 h: token de serviço, fila de decisões do Head e estado lido do 
   assert.equal((await post({ plat: 'mt5', ideia: 'iabc1237', ok: true })).status, 200);
   assert.equal((await post({ plat: 'mt5', ideia: 'iabc1237', ok: false })).status, 200, 'a última decisão sobre a mesma ideia vale');
   assert.equal((await post({ tipo: 'autonomia', plat: 'mt5', valor: 'manual' })).status, 200);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'area', area: 'cozinha', valor: false })).status, 400);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'tudo', valor: 'sim' })).status, 400);
+  assert.equal((await post({ tipo: 'ligar', plat: 'mt5', alvo: 'tudo', valor: false })).status, 200);
   assert.equal((await fetch(`${base}/api/escritorio/head`)).status, 401, 'só o turno lê a fila');
   const fila = await (await fetch(`${base}/api/escritorio/head`, { headers: { authorization: `Bearer ${tk}` } })).json();
   assert.equal(fila.decisoes.filter((d) => d.ideia === 'iabc1237').length, 1);
   assert.equal(fila.decisoes.find((d) => d.ideia === 'iabc1237').ok, false);
   assert.ok(fila.decisoes.some((d) => d.tipo === 'autonomia' && d.valor === 'manual'));
+  assert.ok(fila.decisoes.some((d) => d.tipo === 'ligar' && d.alvo === 'tudo' && d.valor === false));
 
   _setFetchEstado(async () => ({ status: 404, ok: false }));
   const sem = await (await fetch(`${base}/api/escritorio/estado`)).json();

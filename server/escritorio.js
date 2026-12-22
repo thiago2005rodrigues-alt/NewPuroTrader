@@ -124,10 +124,15 @@ export async function handleEscritorioApi(route, req, body) {
     if (tipo === 'ideia' && !/^i[a-z0-9]{4,30}$/.test(b.ideia || '')) throw new HttpError(400, 'Decisão inválida.');
     if (tipo === 'sugestao' && !/^s[a-z0-9]{4,30}$/.test(b.ideia || '')) throw new HttpError(400, 'Sugestão inválida.');
     if (tipo === 'autonomia' && !['manual', '90', 'total'].includes(b.valor)) throw new HttpError(400, 'Autonomia inválida.');
-    if (!['ideia', 'sugestao', 'autonomia'].includes(tipo)) throw new HttpError(400, 'Tipo inválido.');
+    if (tipo === 'ligar' && (!['tudo', 'mercado', 'area'].includes(b.alvo) || typeof b.valor !== 'boolean' || (b.alvo === 'area' && !['research', 'risco', 'diretoria'].includes(b.area)))) throw new HttpError(400, 'Chave inválida.');
+    if (!['ideia', 'sugestao', 'autonomia', 'ligar'].includes(tipo)) throw new HttpError(400, 'Tipo inválido.');
     const lista = ((await getStore().getConfig(CHAVE_HEAD)) || []).filter((d) => Date.now() - d.em < 2 * 86400e3);
     const em = Date.now();
-    const d = { id: tipo === 'autonomia' ? `cfg:autonomia:${em}` : `${b.plat}:${b.ideia}`, tipo, plat: b.plat, ideia: b.ideia || null, valor: tipo === 'autonomia' ? b.valor : undefined, ok: Boolean(b.ok), por: u.nome || 'head', em };
+    const d = {
+      id: tipo === 'autonomia' ? `cfg:autonomia:${em}` : tipo === 'ligar' ? `cfg:ligar:${b.alvo}:${b.plat}:${b.area || ''}:${em}` : `${b.plat}:${b.ideia}`,
+      tipo, plat: b.plat, ideia: b.ideia || null, valor: ['autonomia', 'ligar'].includes(tipo) ? b.valor : undefined,
+      alvo: tipo === 'ligar' ? b.alvo : undefined, area: tipo === 'ligar' && b.alvo === 'area' ? b.area : undefined, ok: Boolean(b.ok), por: u.nome || 'head', em,
+    };
     await getStore().setConfig(CHAVE_HEAD, [...lista.filter((x) => x.id !== d.id), d].slice(-300));
     return { ok: true, decisao: d };
   }

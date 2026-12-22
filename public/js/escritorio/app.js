@@ -8,6 +8,7 @@ import { criarSom } from './som.js';
 import { processCandles, processLive } from '../demo.js';
 import { FUNCOES, AREAS, AUTONOMIAS, SKILLS, equipePadrao, descansando, minutosDescanso, humorNovo, graduacao, cerebroNovo } from './equipe.js';
 import { turnoAndar, executarIdeia, prepararAndar } from './turno.js';
+import { PISOS, pisoDo } from './predio.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -46,7 +47,19 @@ const S = {
   autonomia: store.getItem('npt-esc-autonomia') || '90',
   ultimo: {},
   modo24h: false,
+  piso: store.getItem('npt-esc-piso') || 'operacoes',
+  desligado: false,
+  mercadoOff: {},
+  recLog: [],
+  authAtivo: false,
 };
+try {
+  const r = JSON.parse(store.getItem('npt-esc-recepcao') || '{}');
+  S.desligado = Boolean(r.desligado);
+  S.mercadoOff = r.mercadoOff || {};
+  S.recLog = Array.isArray(r.log) ? r.log.slice(-30) : [];
+} catch {}
+const salvarRecepcao = () => store.setItem('npt-esc-recepcao', JSON.stringify({ desligado: S.desligado, mercadoOff: S.mercadoOff, log: S.recLog.slice(-30) }));
 
 const platCfg = (id = S.plat) => S.cfg.plataformas.find((p) => p.id === id);
 const ativo = (symbol, plat = S.plat) => platCfg(plat)?.ativos.find((a) => a.symbol === symbol);
@@ -233,6 +246,8 @@ async function carregarServidor() {
   S.estado24hEm = e.atualizado;
   for (const k of ['andares', 'equipe', 'ideias', 'sombras', 'sugestoes']) S[k] = e[k] || {};
   S.autonomia = e.autonomia || S.autonomia;
+  S.desligado = Boolean(e.desligado);
+  S.mercadoOff = e.mercadoOff || {};
   for (const [sym, c] of Object.entries(e.radarCache || {})) if (!S.radar[sym]) S.radar[sym] = { ...c.v, pessoas: [] };
   if (antes && antes !== e.atualizado) mostrarEventos((e.eventos || []).filter((x) => x.plat === S.plat && x.t > antes));
   return true;
@@ -395,13 +410,37 @@ function render() {
     + ['research', 'risco', 'diretoria'].map((ar) => grupo(AREAS[ar].nome) + eq.filter((m) => m.area === ar).map(itemEq).join('')).join('');
   $('btnNovo').disabled = (S.andares[S.plat] || []).length >= MAX_AGENTES;
 
-  // cena
+  // cena e elevador: quem trabalha fica no andar da função; quem descansa (ou foi desligado) pega o elevador até o lounge
+  const pausado = S.desligado || S.mercadoOff[S.plat];
+  const pessoas = [
+    ...ags.map((a) => ({ id: a.id, cor: a.cor, bancada: a.bancada, real: a.real, desligado: pausado || a.ligado === false, status: descansando(a, now) || ((pausado || a.ligado === false) && st.porAgente[a.id].status !== 'operando') ? 'descanso' : 'operando', label: labelDe(a, st.porAgente[a.id]) })),
+    ...eq.map((m) => ({ id: m.id, cor: m.cor, bancada: ['altista', 'baixista'].includes(m.funcao) ? 'debate' : m.area, desligado: S.desligado || m.ligado === false, status: S.desligado || m.ligado === false || descansando(m, now) ? 'descanso' : 'operando', label: labelEquipe(m, now) })),
+  ];
+  renderPredio(pessoas, pend);
+  if (S.piso === 'recepcao') renderRecepcao();
   if (S.cena) {
-    S.cena.atualizarAgentes([
-      // trader na bancada quando está ligado (cuidando da mesa) e fora do descanso; no lounge quando descansa
-      ...ags.map((a) => ({ id: a.id, cor: a.cor, bancada: a.bancada, real: a.real, status: descansando(a, now) || (a.ligado === false && st.porAgente[a.id].status !== 'operando') ? 'descanso' : 'operando', label: labelDe(a, st.porAgente[a.id]) })),
-      ...eq.map((m) => ({ id: m.id, cor: m.cor, bancada: m.area, status: m.ligado === false || descansando(m, now) ? 'descanso' : 'operando', label: labelEquipe(m, now) })),
-    ]);
+    S.cena.atualizarAgentes(pessoas);
+    const ud = [...ideiasDoAndar()].reverse().find((i) => i.debate);
+    const chaveDebate = ud ? `${ud.id}` : '';
+    if (S.chaveDebate !== chaveDebate) {
+      S.chaveDebate = chaveDebate;
+      S.cena.desenharDebate(ud ? { ...ud.debate, symbol: `${ud.symbol} ${ud.tf}` } : null);
+    }
+    const saldo = (S.andares[S.plat] || []).reduce((x, a) => x + a.conta.saldoInicial, 0) || 1;
+    const hoje = inicioDiaBrasilia(now);
+    const risco = {
+      titulo: platCfg().nome,
+      perdaPct: Math.max(0, -st.fechadoHoje) / saldo * 100,
+      posicoes: (S.andares[S.plat] || []).reduce((x, a) => x + a.conta.posicoes.length, 0),
+      vetos: ideiasDoAndar().filter((i) => ['vetada', 'bloqueada'].includes(i.status) && i.t >= hoje).length,
+    };
+    risco.parada = risco.perdaPct >= 3;
+    const chaveRisco = JSON.stringify(risco);
+    if (S.chaveRisco !== chaveRisco) {
+      S.chaveRisco = chaveRisco;
+      S.cena.desenharRisco(risco);
+    }
+    S.cena.setChaves({ tudo: !S.desligado, modo24h: S.modo24h, itens: [...S.cfg.plataformas.map((p) => ({ nome: p.nome, ligado: !S.desligado && !S.mercadoOff[p.id] })), ...['research', 'risco', 'diretoria'].map((ar) => ({ nome: AREAS[ar].nome, ligado: !S.desligado && areaLigada(ar) }))] });
     const acerto = ags.reduce((s, a) => s + (st.porAgente[a.id].operacoes || 0), 0);
     S.cena.desenharTelao({
       titulo: `${platCfg().nome} · fechado hoje`,
@@ -567,6 +606,109 @@ function abrirMural() {
 function fecharMural() {
   $('mural').hidden = true;
   $('cardHoje').focus();
+}
+
+// ---------- o edifício: elevador e recepção ----------
+const areaLigada = (ar) => equipeDoAndar().filter((m) => m.area === ar).some((m) => m.ligado !== false);
+
+function renderPredio(pessoas, pend) {
+  const cont = Object.fromEntries(PISOS.map((p) => [p.id, 0]));
+  for (const a of pessoas) cont[pisoDo(a)]++;
+  $('predioLista').innerHTML = PISOS.map((p) => {
+    let ct = p.id === 'recepcao' ? '' : `${cont[p.id]}`;
+    let cls = '';
+    if (p.id === 'cobertura' && pend) {
+      ct = `${pend} esperando`;
+      cls = 'alerta';
+    }
+    if (p.id === 'recepcao' && (S.desligado || Object.values(S.mercadoOff).some(Boolean))) {
+      ct = S.desligado ? 'desligado' : 'parcial';
+      cls = 'off';
+    }
+    return `<li><button type="button" data-piso="${p.id}" style="--piso:${p.cor}" aria-current="${S.piso === p.id}" aria-label="${esc(`${p.nome}: ${p.titulo}. ${ct ? `${ct}. ` : ''}${p.desc}`)}"><span class="nm">${p.num}</span><span class="tt"><b>${esc(p.titulo)}</b><small>${esc(p.nome)}</small></span><span class="ct ${cls}">${esc(ct)}</span></button></li>`;
+  }).join('');
+}
+
+function irParaPiso(id, { animar = true } = {}) {
+  if (!PISOS.some((p) => p.id === id)) return;
+  S.piso = id;
+  store.setItem('npt-esc-piso', id);
+  if (S.cena && animar) S.cena.irPara(id);
+  aoTrocarPiso(id);
+}
+function aoTrocarPiso(id) {
+  S.piso = id;
+  $('recepcao').hidden = id !== 'recepcao';
+  document.querySelector('.esc-lista-wrap')?.toggleAttribute('hidden', id === 'recepcao');
+  if (id === 'recepcao') renderRecepcao();
+  render();
+}
+
+function anotarRecepcao(texto) {
+  S.recLog.push({ t: Date.now(), texto });
+  S.recLog = S.recLog.slice(-30);
+  salvarRecepcao();
+}
+
+async function enviarChave(corpo) {
+  if (!S.modo24h) return true;
+  const r = await api('/api/escritorio/head', { method: 'POST', body: { tipo: 'ligar', plat: corpo.plat || S.plat, ...corpo } });
+  if (!r.ok) toast(r.data.erro || 'Não foi possível enviar ao turno 24 h.');
+  else toast('Enviado ao turno 24 h (aplica em até 5 min).');
+  return r.ok;
+}
+
+async function ligarTudo(valor) {
+  if (!(await enviarChave({ alvo: 'tudo', valor }))) return renderRecepcao();
+  S.desligado = !valor;
+  anotarRecepcao(valor ? 'Você ligou o escritório inteiro.' : 'Você desligou o escritório inteiro. Posições abertas continuam com stop e alvo.');
+  salvarRecepcao();
+  toast(valor ? 'Escritório ligado.' : 'Escritório desligado. Nenhuma ideia nova até você religar.');
+  render();
+}
+async function ligarMercado(plat, valor) {
+  if (!(await enviarChave({ alvo: 'mercado', plat, valor }))) return renderRecepcao();
+  S.mercadoOff[plat] = !valor;
+  anotarRecepcao(`${valor ? 'Ligou' : 'Desligou'} o mercado ${platCfg(plat)?.nome || plat}.`);
+  salvarRecepcao();
+  render();
+}
+async function ligarArea(area, valor) {
+  if (!(await enviarChave({ alvo: 'area', area, valor }))) return renderRecepcao();
+  for (const eq of Object.values(S.equipe)) for (const m of eq) if (m.area === area) m.ligado = valor;
+  anotarRecepcao(`${valor ? 'Ligou' : 'Desligou'} o andar ${AREAS[area].nome}.${!valor && area === 'risco' ? ' Sem o risco, toda ideia sobe para você aprovar.' : ''}${!valor && area === 'research' ? ' Sem o research não sai ideia nova.' : ''}`);
+  salvar();
+  render();
+}
+
+function renderRecepcao() {
+  if (!S.cfg) return;
+  const sw = (id, b, sub, on, attrs) => `<label class="rec-sw"><input type="checkbox" role="switch" ${attrs} ${on ? 'checked' : ''} ${S.desligado && id !== 'tudo' ? 'disabled' : ''} /><span class="trilho" aria-hidden="true"></span><span><b>${esc(b)}</b><small>${esc(sub)}</small></span></label>`;
+  $('recTudo').checked = !S.desligado;
+  $('recTudoTxt').textContent = S.desligado ? 'Desligado: nenhuma ideia nova em nenhum mercado.' : 'Ligado: cada mercado e andar abaixo pode ser desligado sozinho.';
+  $('recMercados').innerHTML = S.cfg.plataformas.map((p) => {
+    const n = (S.andares[p.id] || []).length;
+    return sw(p.id, p.nome, `${n} traders · ${p.moeda} · ${S.mercadoOff[p.id] ? 'desligado' : 'ligado'}`, !S.mercadoOff[p.id], `data-mercado="${esc(p.id)}"`);
+  }).join('');
+  const subArea = { research: 'Notícias, personalidades, técnico, macro e o debate. Desligado: não sai ideia nova.', risco: 'Risco, compliance e controller. Desligado: toda ideia sobe para você.', diretoria: 'Estrategista, quant e coach. Desligado: sem estrategista não sai ideia.' };
+  $('recAreas').innerHTML = ['research', 'risco', 'diretoria'].map((ar) => sw(ar, AREAS[ar].nome, subArea[ar], areaLigada(ar), `data-area="${ar}"`)).join('');
+  const nota = { mt5: 'Ouro, euro, dólar, Nasdaq 100 (CFD) e bitcoin. Suas contas MT5 entram só para leitura pelo EA.', b3: 'Mini índice, mini dólar e ações. Cotação com cerca de 15 min de atraso.', cripto: 'Cotação da Binance em tempo real, sem chave.', nasdaq: 'Ações e ETFs dos EUA no pregão de Nova York.' };
+  $('recConectores').innerHTML = S.cfg.plataformas.map((p) => `<li><span class="st">demo</span><b>${esc(p.nome)}</b><small>${esc(nota[p.id] || p.descricao)}</small></li>`).join('')
+    + '<li><span class="st bloq">bloqueado</span><b>Conta real em corretora</b><small>Nenhum conector instalado. Só depois da graduação na demo e com a sua dupla confirmação.</small></li>';
+  const robos = Object.values(S.andares).flat();
+  const grad = robos.filter((a) => graduacao(a).apto).length;
+  const seg = [
+    ['Conta dos robôs', 'demo', true],
+    ['Ordens em corretora real', 'nunca enviadas', true],
+    ['Senhas e chaves', 'só na Vercel e no GitHub', true],
+    ['Login do site', S.authAtivo ? 'ativo' : 'aberto (sem login)', S.authAtivo],
+    ['Turno 24 h', S.modo24h ? 'ligado' : 'só com a página aberta', S.modo24h],
+    ['Graduados para o real', `${grad} de ${robos.length}`, grad > 0],
+  ];
+  $('recSeg').innerHTML = seg.map(([k, v, ok]) => `<li><span>${esc(k)}</span><b class="${ok ? 'ok' : 'nao'}">${esc(v)}</b></li>`).join('');
+  const decis = Object.entries(S.ideias).flatMap(([p, li]) => (li || []).filter((i) => i.status && i.status !== 'descartada').map((i) => ({ t: i.t, texto: `${platCfg(p)?.nome || p}: ${i.lado} ${i.symbol} · ${i.status}${i.motivoFinal ? ` (${i.motivoFinal})` : ''}` })));
+  const log = [...S.recLog, ...decis].sort((a, b) => b.t - a.t).slice(0, 10);
+  $('recLog').innerHTML = log.map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}</li>`).join('') || '<li>Nada registrado ainda.</li>';
 }
 
 function renderAndares() {
@@ -741,6 +883,16 @@ function ligarEventos() {
     const b = e.target.closest('[data-andar]');
     if (b) trocarAndar(b.dataset.andar);
   });
+  $('predioLista').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-piso]');
+    if (b) irParaPiso(b.dataset.piso);
+  });
+  $('recTudo').addEventListener('change', (e) => ligarTudo(e.target.checked));
+  $('recepcao').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.mercado) ligarMercado(t.dataset.mercado, t.checked);
+    else if (t.dataset.area) ligarArea(t.dataset.area, t.checked);
+  });
   $('modoTotal').addEventListener('click', (e) => {
     const b = e.target.closest('[data-modo]');
     if (!b) return;
@@ -887,7 +1039,17 @@ async function iniciarCena() {
     const { criarCena } = await import('./cena.js');
     S.cena = criarCena($('palco'), {
       reduzirMovimento: reduzir,
-      onSelect: (p) => (p.tipo === 'mural' ? abrirMural() : abrirPainel(p.id)),
+      pisoInicial: S.piso,
+      onPiso: (id) => aoTrocarPiso(id),
+      onSelect: (p) => {
+        if (p.tipo === 'mural') abrirMural();
+        else if (p.tipo === 'debate') abrirModal('caixa');
+        else if (p.tipo === 'risco') {
+          const m = equipeDoAndar().find((x) => x.funcao === 'risco');
+          if (m) abrirPainel(m.id);
+        } else if (p.tipo === 'recepcao') irParaPiso('recepcao');
+        else if (p.tipo === 'agente') abrirPainel(p.id);
+      },
     });
   } catch {
     $('semWebgl').hidden = false;
@@ -906,6 +1068,7 @@ async function iniciar() {
     return;
   }
   S.cfg = cfg.data;
+  S.authAtivo = Boolean(me.data.authAtivo);
   if (!platCfg()) S.plat = S.cfg.plataformaPadrao || S.cfg.plataformas[0].id;
   ligarEventos();
   const pCena = iniciarCena();
@@ -913,7 +1076,7 @@ async function iniciar() {
   await carregarServidor();
   renderAndares();
   await pCena;
-  render();
+  aoTrocarPiso(S.piso);
   ciclo();
   setInterval(ciclo, 5000);
   setInterval(() => {

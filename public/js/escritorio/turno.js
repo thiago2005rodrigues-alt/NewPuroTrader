@@ -9,7 +9,7 @@ import {
 } from './equipe.js';
 
 export function novoEstado(plataformas) {
-  const e = { versao: 2, andares: {}, equipe: {}, ideias: {}, sombras: {}, sugestoes: {}, autonomia: '90', ultimo: {}, atualizado: Date.now() };
+  const e = { versao: 2, andares: {}, equipe: {}, ideias: {}, sombras: {}, sugestoes: {}, autonomia: '90', ultimo: {}, desligado: false, mercadoOff: {}, atualizado: Date.now() };
   for (const p of plataformas) prepararAndar(e, p.id, p.moeda);
   return e;
 }
@@ -139,6 +139,11 @@ export function turnoAndar(e, plat, ctx) {
         ev.push({ tipo: 'fechada', agente: ag.id, nome: ag.nome, numero: ag.numero, symbol, resultado: f.resultado, desfecho: f.desfecho, moeda: ag.conta.moeda });
       }
 
+      // recepção: desligado não abre nada novo (o que está aberto continua com stop e alvo acima)
+      if (e.desligado || e.mercadoOff?.[plat]) {
+        ag.ultimaDecisao = { t: now, entrou: false, motivo: e.desligado ? 'Escritório desligado na recepção: nenhuma ideia nova.' : 'Este mercado está desligado na recepção: nenhuma ideia nova.' };
+        continue;
+      }
       // 2) uma ideia por vela fechada, com o trader na mesa
       const lastT = closed.at(-1)?.t;
       if (!ag.ligado || lastT == null || ag.ultimaVelaDecidida === lastT) continue;
@@ -147,7 +152,8 @@ export function turnoAndar(e, plat, ctx) {
       const tec = trabalha('tecnico');
       const pm = trabalha('estrategista');
       if (!tec || !pm) {
-        ag.ultimaDecisao = { t: now, entrou: false, motivo: `${!tec ? 'O analista técnico' : 'O estrategista'} está no descanso: sem ideia nesta vela.` };
+        const falta = equipe.find((m) => m.funcao === (!tec ? 'tecnico' : 'estrategista'));
+        ag.ultimaDecisao = { t: now, entrou: false, motivo: falta?.ligado === false ? `${!tec ? 'O research' : 'O estrategista'} está desligado na recepção: sem ideia nesta vela.` : `${!tec ? 'O analista técnico' : 'O estrategista'} está no descanso: sem ideia nesta vela.` };
         continue;
       }
       const forcaAgora = Math.abs(snap.analysis?.confluencia?.score || 0);
@@ -269,6 +275,12 @@ function rotinas(e, plat, ctx, { membro, trabalha, traders, opts }) {
 // Decisões do Head que chegam do site para o turno 24 h
 export function aplicarDecisoesHead(e, plat, decisoes, ctx) {
   const out = [];
+  for (const d of decisoes.filter((x) => x.tipo === 'ligar').sort((a, b) => a.em - b.em)) {
+    if (d.alvo === 'tudo') e.desligado = !d.valor;
+    else if (d.alvo === 'mercado' && d.plat === plat) (e.mercadoOff = e.mercadoOff || {})[plat] = !d.valor;
+    else if (d.alvo === 'area') for (const m of e.equipe[plat] || []) if (m.area === d.area) m.ligado = Boolean(d.valor);
+    out.push(d.id);
+  }
   for (const d of decisoes.filter((x) => x.tipo === 'autonomia').sort((a, b) => a.em - b.em)) {
     e.autonomia = d.valor;
     out.push(d.id);

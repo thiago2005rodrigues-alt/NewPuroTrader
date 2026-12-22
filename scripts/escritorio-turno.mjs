@@ -83,10 +83,12 @@ async function main() {
       }
     }
     const ctx = { snaps, radar, contratoDe: contratoDe(p.id), now, agora: horaBrasilia(now), hojeInicioMs: inicioDiaBrasilia(now), semanaInicioMs: inicioSemanaBrasilia(now), headPresente: true };
-    const minhas = decisoes.filter((d) => d.plat === p.id || d.tipo === 'autonomia');
+    // autonomia, "desligar tudo" e os andares valem para todos os mercados; o resto só para o mercado da decisão
+    const global = (d) => d.tipo === 'autonomia' || (d.tipo === 'ligar' && d.alvo !== 'mercado');
+    const minhas = decisoes.filter((d) => d.plat === p.id || global(d));
     const aplicadas = aplicarDecisoesHead(e, p.id, minhas, ctx);
     // decisão de ideia que ainda não existe aqui fica para o próximo turno; o resto é marcado como aplicado
-    e.headAplicadas.push(...minhas.filter((d) => d.tipo === 'autonomia' || aplicadas.includes(d.id) || aplicadas.includes(d.ideia)).map((d) => d.id));
+    e.headAplicadas.push(...minhas.filter((d) => global(d) || aplicadas.includes(d.id) || aplicadas.includes(d.ideia)).map((d) => d.id));
     const ev = turnoAndar(e, p.id, ctx);
     resumo.push(`${p.id}: ${snaps.size} snapshots, ${ev.length} eventos${aplicadas.length ? `, ${aplicadas.length} decisões do Head` : ''}`);
     e.eventos = [...(e.eventos || []), ...ev.map((x) => ({ ...x, plat: p.id, t: now }))].slice(-80);

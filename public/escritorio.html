@@ -25,9 +25,9 @@
     </a>
     <div class="esc-firma">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M7 11h2M15 11h2"/></svg>
-      <div><b>O Escritório</b><small>Escolha seu andar</small></div>
+      <div><b>O Edifício</b><small>Escolha o mercado</small></div>
     </div>
-    <nav id="andares" class="esc-andares" aria-label="Andares do escritório"></nav>
+    <nav id="andares" class="esc-andares" aria-label="Mercados"></nav>
     <div class="esc-bar-acoes">
       <button id="btnHead" class="esc-chip head" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V7z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Caixa do Head<span id="headBadge" class="badge" hidden>0</span></button>
       <button id="btnRadar" class="esc-chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 6"/></svg>Radar<span id="radarBadge" class="badge amarelo" hidden>0</span></button>
@@ -52,6 +52,28 @@
       <p class="esc-status"><span class="dot" aria-hidden="true"></span><b>Meu escritório</b><span class="sep" aria-hidden="true"></span><span id="statusTexto">carregando…</span></p>
       <p id="aviso" class="esc-aviso"></p>
       <p id="modoTurno" class="esc-turno" role="status"></p>
+    </section>
+
+    <nav id="predio" class="esc-predio" aria-label="Andares do edifício">
+      <p class="esc-predio-tit" aria-hidden="true">Elevador</p>
+      <ol id="predioLista"></ol>
+    </nav>
+
+    <section id="recepcao" class="esc-recepcao" hidden aria-labelledby="recTit">
+      <p class="esc-kicker">Térreo · Recepção</p>
+      <h2 id="recTit">Liga e desliga, com segurança</h2>
+      <p class="muted">Daqui você controla o prédio sem subir até a mesa. Desligar não abandona posição aberta: o stop e o alvo continuam vigiados até fechar.</p>
+      <label class="rec-sw mestre"><input id="recTudo" type="checkbox" role="switch" /><span class="trilho" aria-hidden="true"></span><span><b>Escritório inteiro</b><small id="recTudoTxt"></small></span></label>
+      <h3>Mercados</h3>
+      <div id="recMercados" class="rec-lista"></div>
+      <h3>Andares</h3>
+      <div id="recAreas" class="rec-lista"></div>
+      <h3>Onde o bot opera</h3>
+      <ul id="recConectores" class="rec-con"></ul>
+      <h3>Segurança</h3>
+      <ul id="recSeg" class="rec-seg"></ul>
+      <h3>Livro da recepção</h3>
+      <ol id="recLog" class="esc-log"></ol>
     </section>
 
     <aside class="esc-lista-wrap" aria-labelledby="listaTitulo">
