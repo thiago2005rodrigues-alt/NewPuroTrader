@@ -1,12 +1,13 @@
 # newpurotrader
 
-Site de leitura de mercado ao vivo com IA, em três plataformas:
+Site de leitura de mercado ao vivo com IA, em quatro plataformas:
 
 | Plataforma | Ativos | Conta | Fonte |
 |---|---|---|---|
 | MetaTrader 5 | XAU/USD, EUR/USD, USD/BRL, Nasdaq 100, BTC/USD | US$ | Twelve Data e Binance |
 | B3 | WIN, WDO, IBOV, PETR4, VALE3, ITUB4, BOVA11 | R$ | brapi.dev, depois Yahoo Finance (atraso de cerca de 15 min) |
-| Cripto | BTC, ETH, SOL | US$ | Binance |
+| Cripto | BTC, ETH, SOL, BNB, XRP | US$ | Binance |
+| Nasdaq | Nasdaq 100, QQQ, Nvidia, Apple, Microsoft, Tesla (pregão regular de NY, 9h30 às 16h ET) | US$ | Twelve Data |
 
 WIN e WDO usam o Ibovespa à vista (^BVSP) e o dólar à vista (USDBRL=X × 1.000) como **referência**, e a tela avisa que não é a cotação do contrato futuro. O ajuste oficial do último pregão do contrato vigente (brapi `/api/v2/futures/quote`) aparece como informação extra.
 O pregão da B3 respeita o calendário de feriados de 2026 e 2027.
@@ -94,7 +95,7 @@ Em `/admin#/estudos`, o botão **Rodar backtest** escolhe um ativo e um tempo gr
 - **ⓘ em cada card** (preço, viés, leitura, cenários, chat, calculadora, notícias, termômetro, sessões, conta demo, bot, cérebro, estudos, projeções, Operar agora e Minha análise): balão com o que o card diz agora, em linguagem simples, e como usar. Abre com o mouse, com Enter ou Espaço e com toque; fecha com Esc; nunca cobre o gráfico. Os textos ficam em `public/js/explica.js`.
 - **Números sem mistério:** "Força do sinal: Fraca, Moderada ou Forte" (com a barra e o número pequeno), "Risco baixo, médio ou alto" pela distância do stop em ATR e pelo risco:retorno, e o risco:retorno escrito como "para cada R$ 1 arriscado, alvo de R$ 2,10". Cenários com alvo menor que 1,5 vez o risco aparecem como **fracos**, em cinza, atrás de "Ver mais".
 - **Resumo falado** a cada vela fechada que muda a leitura e a cada abertura ou fechamento de sessão: horário e sessão, viés e força, gatilho, risco, stop e invalidação. Exemplo: "Londres abriu. Ouro com viés de compra moderado. Entrada só com fechamento acima de 4.120; risco médio, stop em 4.108."
-- **O Escritório** (`/escritorio`): um escritório 3D isométrico onde cada robô é um agente com a própria conta demo (Scalpers, Daytraders e Holders), um andar por plataforma (MT5, B3, Cripto), telão com o resultado do dia, mural com a curva, painel de cada agente e personalização. Cada trader tem cérebro (aprende por contexto na demo), um debate altista x baixista antes de cada ideia e um painel de graduação para a conta real. Com o workflow **Escritório 24h** do GitHub Actions os robôs trabalham a cada ~5 min mesmo com o site fechado. Contas MT5 suas entram pelo EA de relatório (somente leitura). Guia: [docs/ESCRITORIO.md](docs/ESCRITORIO.md).
+- **O Escritório** (`/escritorio`): um edifício 3D isométrico onde cada robô é um agente com a própria conta demo. Um andar por função (Sala do Head no topo, Mesa de Operações, Research com o debate, Risco e Controle, Lounge e a Recepção no térreo, que liga e desliga cada mercado e cada andar), nos mercados MT5, B3, Cripto (Binance) e Nasdaq, telão com o resultado do dia, mural com a curva, painel de cada agente e personalização. Cada trader tem cérebro (aprende por contexto na demo), um debate altista x baixista antes de cada ideia e um painel de graduação para a conta real. Com o workflow **Escritório 24h** do GitHub Actions os robôs trabalham a cada ~5 min mesmo com o site fechado. Contas MT5 suas entram pelo EA de relatório (somente leitura). Guia: [docs/ESCRITORIO.md](docs/ESCRITORIO.md).
 - **Voz ElevenLabs** (opcional) nos resumos, pela rota `POST /api/tts`, com cache e limite diário no admin. Sem chave ou com erro, usa a voz do navegador. Variáveis `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` (veja [docs/SETUP_ACESSO.md](docs/SETUP_ACESSO.md)).
 - **Minha análise** (tecla A): marque entrada, stop e alvo no gráfico (linhas arrastáveis, compra ou venda) e clique em **Pedir parecer da IA**. `POST /api/parecer` responde **Boa, Arriscada ou Ruim** com motivos ✓ e ✗: zonas a favor ou contra, estrutura, risco:retorno, stop em ATR, sessão e liquidez, horários de dados e notícias de alto impacto, regras de estudo ativas e conflito com o cenário favorecido. Com `ANTHROPIC_API_KEY`, o Claude só redige o texto final; o veredito é sempre das regras. **Testar na conta demo** abre a posição com esses níveis. O desfecho de cada parecer entra no Cérebro.
 - **Primeiro carregamento:** o casco e os esqueletos aparecem antes dos dados; configuração e snapshot saem em paralelo; conta demo, bot, cérebro, diário, carrossel e parecer só carregam quando a tela ou o bloco abre; o gráfico redesenha uma vez por quadro.
@@ -220,7 +221,7 @@ BTC, ETH e SOL usam a Binance, sem chave. A B3 tenta a brapi.dev, depois o Yahoo
 api/index.js            função única da Vercel
 vercel.json             configuração da Vercel
 server/
-  platforms.js          plataformas, ativos e contratos (MT5, B3, Cripto)
+  platforms.js          plataformas, ativos e contratos (MT5, B3, Cripto, Nasdaq)
   index.js              servidor local (SSE ao vivo + estáticos)
   routes.js             rotas da API (locais e Vercel)
   snapshot.js           análise sem estado (Vercel)
