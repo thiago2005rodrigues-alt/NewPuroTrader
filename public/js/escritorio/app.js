@@ -11,6 +11,13 @@ import { turnoAndar, executarIdeia, prepararAndar } from './turno.js';
 import { PISOS, pisoDo } from './predio.js';
 
 const $ = (id) => document.getElementById(id);
+// só troca o HTML quando ele muda: redesenhar a cada ciclo tira o foco de quem navega pelo teclado
+const setHtml = (el, html) => {
+  if (el && el.dataset.html !== html) {
+    el.innerHTML = html;
+    el.dataset.html = html;
+  }
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = (() => {
@@ -428,8 +435,8 @@ function render() {
     </button></li>`;
   };
   const grupo = (t) => `<li class="grupo" aria-hidden="true">${t}</li>`;
-  $('escLista').innerHTML = grupo('Execução') + (ags.map(itemTrader).join('') || '<li class="muted" style="padding:8px">Nenhum trader neste andar.</li>')
-    + ['research', 'risco', 'diretoria'].map((ar) => grupo(AREAS[ar].nome) + eq.filter((m) => m.area === ar).map(itemEq).join('')).join('');
+  setHtml($('escLista'), grupo('Execução') + (ags.map(itemTrader).join('') || '<li class="muted" style="padding:8px">Nenhum trader neste andar.</li>')
+    + ['research', 'risco', 'diretoria'].map((ar) => grupo(AREAS[ar].nome) + eq.filter((m) => m.area === ar).map(itemEq).join('')).join(''));
   $('btnNovo').disabled = (S.andares[S.plat] || []).length >= MAX_AGENTES;
 
   // cena e elevador: quem trabalha fica no andar da função; quem descansa (ou foi desligado) pega o elevador até o lounge
@@ -636,7 +643,7 @@ const areaLigada = (ar) => equipeDoAndar().filter((m) => m.area === ar).some((m)
 function renderPredio(pessoas, pend) {
   const cont = Object.fromEntries(PISOS.map((p) => [p.id, 0]));
   for (const a of pessoas) cont[pisoDo(a)]++;
-  $('predioLista').innerHTML = PISOS.map((p) => {
+  setHtml($('predioLista'), PISOS.map((p) => {
     let ct = p.id === 'recepcao' ? '' : `${cont[p.id]}`;
     let cls = '';
     if (p.id === 'cobertura' && pend) {
@@ -648,7 +655,7 @@ function renderPredio(pessoas, pend) {
       cls = 'off';
     }
     return `<li><button type="button" data-piso="${p.id}" style="--piso:${p.cor}" aria-current="${S.piso === p.id}" aria-label="${esc(`${p.nome}: ${p.titulo}. ${ct ? `${ct}. ` : ''}${p.desc}`)}"><span class="nm">${p.num}</span><span class="tt"><b>${esc(p.titulo)}</b><small>${esc(p.nome)}</small></span><span class="ct ${cls}">${esc(ct)}</span></button></li>`;
-  }).join('');
+  }).join(''));
 }
 
 function irParaPiso(id, { animar = true } = {}) {
@@ -708,15 +715,15 @@ function renderRecepcao() {
   const sw = (id, b, sub, on, attrs) => `<label class="rec-sw"><input type="checkbox" role="switch" ${attrs} ${on ? 'checked' : ''} ${S.desligado && id !== 'tudo' ? 'disabled' : ''} /><span class="trilho" aria-hidden="true"></span><span><b>${esc(b)}</b><small>${esc(sub)}</small></span></label>`;
   $('recTudo').checked = !S.desligado;
   $('recTudoTxt').textContent = S.desligado ? 'Desligado: nenhuma ideia nova em nenhum mercado.' : 'Ligado: cada mercado e andar abaixo pode ser desligado sozinho.';
-  $('recMercados').innerHTML = S.cfg.plataformas.map((p) => {
+  setHtml($('recMercados'), S.cfg.plataformas.map((p) => {
     const n = (S.andares[p.id] || []).length;
     return sw(p.id, p.nome, `${n} traders · ${p.moeda} · ${S.mercadoOff[p.id] ? 'desligado' : 'ligado'}`, !S.mercadoOff[p.id], `data-mercado="${esc(p.id)}"`);
-  }).join('');
+  }).join(''));
   const subArea = { research: 'Notícias, personalidades, técnico, macro e o debate. Desligado: não sai ideia nova.', risco: 'Risco, compliance e controller. Desligado: toda ideia sobe para você.', diretoria: 'Estrategista, quant e coach. Desligado: sem estrategista não sai ideia.' };
-  $('recAreas').innerHTML = ['research', 'risco', 'diretoria'].map((ar) => sw(ar, AREAS[ar].nome, subArea[ar], areaLigada(ar), `data-area="${ar}"`)).join('');
+  setHtml($('recAreas'), ['research', 'risco', 'diretoria'].map((ar) => sw(ar, AREAS[ar].nome, subArea[ar], areaLigada(ar), `data-area="${ar}"`)).join(''));
   const nota = { mt5: 'Ouro, euro, dólar, Nasdaq 100 (CFD) e bitcoin. Suas contas MT5 entram só para leitura pelo EA.', b3: 'Mini índice, mini dólar e ações. Cotação com cerca de 15 min de atraso.', cripto: 'Cotação da Binance em tempo real, sem chave.', nasdaq: 'Ações e ETFs dos EUA no pregão de Nova York.' };
-  $('recConectores').innerHTML = S.cfg.plataformas.map((p) => `<li><span class="st">demo</span><b>${esc(p.nome)}</b><small>${esc(nota[p.id] || p.descricao)}</small></li>`).join('')
-    + '<li><span class="st bloq">bloqueado</span><b>Conta real em corretora</b><small>Nenhum conector instalado. Só depois da graduação na demo e com a sua dupla confirmação.</small></li>';
+  setHtml($('recConectores'), S.cfg.plataformas.map((p) => `<li><span class="st">demo</span><b>${esc(p.nome)}</b><small>${esc(nota[p.id] || p.descricao)}</small></li>`).join('')
+    + '<li><span class="st bloq">bloqueado</span><b>Conta real em corretora</b><small>Nenhum conector instalado. Só depois da graduação na demo e com a sua dupla confirmação.</small></li>');
   const robos = Object.values(S.andares).flat();
   const grad = robos.filter((a) => graduacao(a).apto).length;
   const seg = [
@@ -727,10 +734,10 @@ function renderRecepcao() {
     ['Turno 24 h', S.modo24h ? 'ligado' : 'só com a página aberta', S.modo24h],
     ['Graduados para o real', `${grad} de ${robos.length}`, grad > 0],
   ];
-  $('recSeg').innerHTML = seg.map(([k, v, ok]) => `<li><span>${esc(k)}</span><b class="${ok ? 'ok' : 'nao'}">${esc(v)}</b></li>`).join('');
+  setHtml($('recSeg'), seg.map(([k, v, ok]) => `<li><span>${esc(k)}</span><b class="${ok ? 'ok' : 'nao'}">${esc(v)}</b></li>`).join(''));
   const decis = Object.entries(S.ideias).flatMap(([p, li]) => (li || []).filter((i) => i.status && i.status !== 'descartada').map((i) => ({ t: i.t, texto: `${platCfg(p)?.nome || p}: ${i.lado} ${i.symbol} · ${i.status}${i.motivoFinal ? ` (${i.motivoFinal})` : ''}` })));
   const log = [...S.recLog, ...decis].sort((a, b) => b.t - a.t).slice(0, 10);
-  $('recLog').innerHTML = log.map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}</li>`).join('') || '<li>Nada registrado ainda.</li>';
+  setHtml($('recLog'), log.map((l) => `<li><time>${hhmm(l.t)}</time>${esc(l.texto)}</li>`).join('') || '<li>Nada registrado ainda.</li>');
 }
 
 function renderAndares() {

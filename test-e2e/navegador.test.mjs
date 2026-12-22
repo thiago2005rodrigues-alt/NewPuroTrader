@@ -38,9 +38,20 @@ before(async () => {
   browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--no-sandbox', '--disable-gpu'] });
 });
 after(async () => {
+  // fecha as interceptações em andamento antes de fechar o navegador (senão uma resposta atrasada vira erro solto)
+  for (const c of browser?.contexts() || []) for (const pg of c.pages()) await pg.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
   await browser?.close();
   for (const p of servidores) p.kill();
 });
+
+// interceptação que não derruba o teste se a página fechar com a requisição no meio
+const seguro = (fn) => async (r) => {
+  try {
+    await fn(r);
+  } catch {
+    await r.continue().catch(() => {});
+  }
+};
 
 async function nova(porta, { real = false, w = 1440, h = 900, conta = true } = {}) {
   // bypassCSP: o waitForFunction do Playwright avalia código e o CSP do site (script-src 'self') bloquearia
@@ -51,8 +62,8 @@ async function nova(porta, { real = false, w = 1440, h = 900, conta = true } = {
   await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   if (real) {
     // a conta demo só opera com cotação real: no teste, o snapshot simulado é marcado como real
-    await p.route(/\/api\/config$/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.modo = 'polling'; r.fulfill({ response: res, json: j }); });
-    await p.route(/\/api\/snapshot\?/, async (r) => { const res = await r.fetch(); const j = await res.json(); if (j.status) j.status.simulado = false; j.pollMs = 5000; r.fulfill({ response: res, json: j }); });
+    await p.route(/\/api\/config$/, seguro(async (r) => { const res = await r.fetch(); const j = await res.json(); j.modo = 'polling'; await r.fulfill({ response: res, json: j }); }));
+    await p.route(/\/api\/snapshot\?/, seguro(async (r) => { const res = await r.fetch(); const j = await res.json(); if (j.status) j.status.simulado = false; j.pollMs = 5000; await r.fulfill({ response: res, json: j }); }));
   }
   await p.addInitScript((c) => { sessionStorage.setItem('npt-intro', '1'); if (c) localStorage.setItem('npt-mod-conta', '1'); }, conta);
   return p;
@@ -188,7 +199,7 @@ test('admin: Motores mostra a voz e o uso do dia, Estudos carrega com o link da 
 
 test('replay: um dia passado vela a vela, conta de replay separada e volta ao ao vivo', async () => {
   const p = await nova(ABERTO, { conta: false });
-  await p.route(/\/api\/replay\?/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.simulado = false; r.fulfill({ response: res, json: j }); });
+  await p.route(/\/api\/replay\?/, seguro(async (r) => { const res = await r.fetch(); const j = await res.json(); j.simulado = false; await r.fulfill({ response: res, json: j }); }));
   await p.goto(`http://localhost:${ABERTO}/#/mesa?tf=M15`);
   await pronto(p);
   await p.click('#replayBtn');
@@ -294,4 +305,30 @@ test('acessibilidade: acesso, admin e diálogos sem violação WCAG 2.2 AA', asy
   for (const v of await violacoes(q)) falhas.push(`replay: ${v}`);
   assert.deepEqual(falhas, []);
   for (const x of [p, q]) await x.context().close();
+});
+
+test('escritório: o edifício troca de andar, a recepção liga e desliga e nada viola WCAG 2.2 AA', async () => {
+  const falhas = [];
+  for (const w of [1440, 390]) {
+    const p = await nova(ABERTO, { w, h: w > 500 ? 900 : 844 });
+    await p.goto(`http://localhost:${ABERTO}/escritorio`);
+    await p.waitForSelector('#predioLista [data-piso="recepcao"]', { timeout: 20000 });
+    await p.waitForTimeout(1500);
+    for (const v of await violacoes(p)) falhas.push(`escritório@${w}: ${v}`);
+    // clique direto no elemento: sem placa de vídeo a cena 3D deixa o navegador do CI lento para a checagem de estabilidade
+    await p.$eval('#predioLista [data-piso="recepcao"]', (b) => b.click());
+    await p.waitForSelector('#recepcao:not([hidden])');
+    for (const v of await violacoes(p)) falhas.push(`recepção@${w}: ${v}`);
+    // desligar o escritório inteiro: o elevador avisa e a escolha fica salva
+    await p.$eval('#recTudo', (b) => b.click());
+    await p.waitForFunction(() => /desligado/.test(document.getElementById('predioLista').textContent));
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('npt-esc-recepcao')).desligado), true);
+    await p.$eval('#recTudo', (b) => b.click());
+    await p.$eval('#btnHead', (b) => b.click());
+    await p.waitForSelector('#caixa:not([hidden])');
+    for (const v of await violacoes(p)) falhas.push(`caixa@${w}: ${v}`);
+    assert.deepEqual(p.erros, [], `erros na página: ${p.erros.join(' | ')}`);
+    await p.context().close();
+  }
+  assert.deepEqual(falhas, []);
 });
