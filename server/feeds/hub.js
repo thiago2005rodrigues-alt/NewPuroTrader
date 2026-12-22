@@ -74,7 +74,10 @@ class Channel {
     const prev = this.analysis;
     loadBiblioteca().catch(() => {}); // atualiza em segundo plano; o motor usa a última versão carregada
     const closed = this.series.closed();
-    this.analysis = applyRules(analyze(closed, { decimals: this.spec.decimals, assetClass: this.spec.classe }), bibliotecaSync(), { candles: closed, assetClass: this.spec.classe });
+    this.analysis = applyRules(analyze(closed, { decimals: this.spec.decimals, assetClass: this.spec.classe }), bibliotecaSync(), {
+      candles: closed,
+      assetClass: this.spec.classe,
+    });
     const msgs = narrate(first ? null : prev, this.analysis, { symbol: this.symbol, tf: this.tf, decimals: this.spec.decimals });
     this.broadcast('analysis', this.analysisPayload());
     for (const m of msgs) this.say(m);

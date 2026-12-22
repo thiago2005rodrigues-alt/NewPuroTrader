@@ -11,7 +11,8 @@ export function positionSize({ platform = DEFAULT_PLATFORM, symbol, saldo, risco
   if (!plat) throw new Error(`Plataforma desconhecida: ${platform}`);
   if (!plat.ativos.includes(symbol)) throw new Error(`${symbol} não faz parte da plataforma ${plat.nome}.`);
   const spec = getContract(platform, symbol);
-  if (!spec) throw new Error(`${symbol} é um índice e não é negociado diretamente. Use WIN (mini índice) ou BOVA11 (ETF) para calcular posição.`);
+  if (!spec)
+    throw new Error(`${symbol} é um índice e não é negociado diretamente. Use WIN (mini índice) ou BOVA11 (ETF) para calcular posição.`);
   if (!(saldo > 0) || !(riscoPct > 0) || !(entrada > 0) || !(stop > 0)) throw new Error('Informe saldo, risco %, entrada e stop válidos.');
   if (riscoPct > 5) throw new Error('Risco acima de 5% por operação foi bloqueado. Use 0,5% a 2%.');
   const distancia = Math.abs(entrada - stop);

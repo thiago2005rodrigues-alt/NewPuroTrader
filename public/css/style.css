@@ -2,6 +2,22 @@
    Cores: abismo ciano (fundo), ciano escuro (marca), grafite (texto secundário).
    Regra de forma: dado fica plano sobre a superfície; só o que é sobreposto e consultado o tempo todo flutua. */
 
+/* ÍNDICE (busque pelo nome). A ordem importa: em caso de empate, a regra mais abaixo vence.
+    1. barra superior
+    2. moldura: menu lateral + conteúdo
+    3. Painel
+    4. carrosséis de notícias
+    5. tela Notícias (6 quadros)
+    6. telas de módulo (Projeções, Conta, Bot, Cérebro, Personalizar)
+    7. portão: até decidir o acesso, o app fica escondido
+    8. Fase 4: operar agora, ferramentas, diário
+    9. responsivo
+   10. Fase 5: clareza, voz e análise própria
+   11. Fase 6: gráfico à vista e sistema visual
+   12. Fase 7: Mesa de operação
+   13. layout da Mesa
+*/
+
 :root {
   color-scheme: dark;
   --bg: #05141a;

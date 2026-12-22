@@ -2,8 +2,8 @@
 // Lógica pura (sem DOM): roda no navegador e nos testes do Node.
 // Nada aqui envia ordem a corretora. Contas MT5 reais só aparecem quando o próprio MT5 do usuário manda o relatório
 // (EA NewPuroTrader_Relatorio, somente leitura).
-import { createAccount, sizeByRisk, openPosition, placeOrder, processCandles, processLive, openResult } from '../demo.js';
-import { decide, normalizeBot } from '../bot.js';
+import { normalizeBot, decide } from '../conta/bot.js';
+import { createAccount, processCandles, processLive, sizeByRisk, openPosition, placeOrder, openResult } from '../conta/demo.js';
 
 export const BANCADAS = {
   scalpers: { nome: 'Scalpers', desc: 'Operações curtas em M1 e M5, alvo perto e stop curto.', cor: '#9b7bff' },
@@ -13,9 +13,36 @@ export const BANCADAS = {
 
 // Estilos: ajustes do bot por bancada (o motor de leitura é o mesmo do site; muda o filtro e o risco)
 export const ESTILOS = {
-  scalpers: { pontuacaoMin: 25, rrMin: 1.2, riscoPct: 0.5, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 4, perdaDiariaMaxPct: 2 },
-  daytraders: { pontuacaoMin: 35, rrMin: 1.5, riscoPct: 1, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 3, perdaDiariaMaxPct: 3 },
-  holders: { pontuacaoMin: 45, rrMin: 2, riscoPct: 1, maxPosicoes: 1, horaInicio: '00:00', horaFim: '23:59', pausaAposPerdas: 3, perdaDiariaMaxPct: 3 },
+  scalpers: {
+    pontuacaoMin: 25,
+    rrMin: 1.2,
+    riscoPct: 0.5,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 4,
+    perdaDiariaMaxPct: 2,
+  },
+  daytraders: {
+    pontuacaoMin: 35,
+    rrMin: 1.5,
+    riscoPct: 1,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 3,
+    perdaDiariaMaxPct: 3,
+  },
+  holders: {
+    pontuacaoMin: 45,
+    rrMin: 2,
+    riscoPct: 1,
+    maxPosicoes: 1,
+    horaInicio: '00:00',
+    horaFim: '23:59',
+    pausaAposPerdas: 3,
+    perdaDiariaMaxPct: 3,
+  },
 };
 
 // Andares = plataformas. Cada andar tem a própria moeda, então os totais nunca misturam dólar com real.
@@ -95,7 +122,12 @@ export function stepAgente(ag, snap, ctx) {
   for (const e of processCandles(acc, ag.symbol, closed)) eventos.push(e);
   if (live) for (const e of processLive(acc, ag.symbol, live)) eventos.push(e);
   for (const e of eventos) {
-    if (e.tipo === 'fechada') logar(ag, now, `${e.desfecho === 'alvo atingido' ? 'Alvo atingido' : e.desfecho === 'stop atingido' ? 'Stop atingido' : 'Posição encerrada'} em ${ag.symbol}: ${e.resultado >= 0 ? '+' : ''}${e.resultado.toFixed(2)}.`);
+    if (e.tipo === 'fechada')
+      logar(
+        ag,
+        now,
+        `${e.desfecho === 'alvo atingido' ? 'Alvo atingido' : e.desfecho === 'stop atingido' ? 'Stop atingido' : 'Posição encerrada'} em ${ag.symbol}: ${e.resultado >= 0 ? '+' : ''}${e.resultado.toFixed(2)}.`,
+      );
     if (e.tipo === 'executada') logar(ag, now, `Ordem executada em ${ag.symbol}.`);
     if (e.tipo === 'expirada') logar(ag, now, 'Ordem pendente expirou sem executar.');
   }
@@ -105,7 +137,15 @@ export function stepAgente(ag, snap, ctx) {
   const lastT = closed.at(-1)?.t;
   if (lastT == null || ag.ultimaVelaDecidida === lastT) return eventos; // decide uma vez por vela fechada
   ag.ultimaVelaDecidida = lastT;
-  const d = decide({ analysis: snap.analysis, conta: acc, cfg: ag.cfg, symbol: ag.symbol, agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto: ctx.mercadoAberto !== false });
+  const d = decide({
+    analysis: snap.analysis,
+    conta: acc,
+    cfg: ag.cfg,
+    symbol: ag.symbol,
+    agora: ctx.agora,
+    hojeInicioMs: ctx.hojeInicioMs,
+    mercadoAberto: ctx.mercadoAberto !== false,
+  });
   ag.ultimaDecisao = { t: now, entrou: d.entrar, motivo: d.motivo };
   if (!d.entrar) return eventos;
   const c = d.cenario;
@@ -115,8 +155,36 @@ export function stepAgente(ag, snap, ctx) {
     const dir = c.lado === 'compra' ? 1 : -1;
     const projecao = { entrada: c.entrada, stop: c.stop, alvo: c.alvo, t: lastT, vies: snap.analysis.confluencia?.vies, cenario: c.titulo };
     const tSec = Math.floor(now / 1000);
-    if ((preco - c.entrada) * dir <= 0) openPosition(acc, { symbol: ag.symbol, lado: c.lado, lotes, preco, stop: c.stop, alvo: c.alvo, t: tSec, contrato: ctx.contrato, origem: 'agente', projecao, tf: ag.tf });
-    else placeOrder(acc, { symbol: ag.symbol, lado: c.lado, tipo: 'limite', preco: c.entrada, lotes, stop: c.stop, alvo: c.alvo, t: lastT, contrato: ctx.contrato, origem: 'agente', projecao, tf: ag.tf, validadeVelas: 12 });
+    if ((preco - c.entrada) * dir <= 0)
+      openPosition(acc, {
+        symbol: ag.symbol,
+        lado: c.lado,
+        lotes,
+        preco,
+        stop: c.stop,
+        alvo: c.alvo,
+        t: tSec,
+        contrato: ctx.contrato,
+        origem: 'agente',
+        projecao,
+        tf: ag.tf,
+      });
+    else
+      placeOrder(acc, {
+        symbol: ag.symbol,
+        lado: c.lado,
+        tipo: 'limite',
+        preco: c.entrada,
+        lotes,
+        stop: c.stop,
+        alvo: c.alvo,
+        t: lastT,
+        contrato: ctx.contrato,
+        origem: 'agente',
+        projecao,
+        tf: ag.tf,
+        validadeVelas: 12,
+      });
     logar(ag, now, `${c.lado === 'compra' ? 'Compra' : 'Venda'} em ${ag.symbol}: ${d.motivo}`);
     eventos.push({ tipo: 'entrada', lado: c.lado });
   } catch (e) {
@@ -260,6 +328,7 @@ export function agenteMt5(conta, idx = 0) {
 export function serializarAndar(agentes) {
   return JSON.stringify({ versao: 1, agentes: agentes.filter((a) => a.fonte !== 'mt5') });
 }
+
 export function carregarAndar(raw, plataforma, moeda) {
   try {
     const d = JSON.parse(raw);
@@ -276,11 +345,13 @@ export function inicioDiaBrasilia(nowMs = Date.now()) {
   const d = new Date(brt);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3;
 }
+
 export function inicioSemanaBrasilia(nowMs = Date.now()) {
   const dia = inicioDiaBrasilia(nowMs);
   const dow = new Date(dia - 3 * 3600e3).getUTCDay(); // 0 = domingo
   return dia - ((dow + 6) % 7) * 86400e3; // segunda-feira
 }
+
 export function horaBrasilia(nowMs = Date.now()) {
   const d = new Date(nowMs - 3 * 3600e3);
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;

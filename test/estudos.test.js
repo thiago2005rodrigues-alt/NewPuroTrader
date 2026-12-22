@@ -12,8 +12,8 @@ import { analyze } from '../server/engine/analysis.js';
 import { jsonStore } from '../server/store/json.js';
 import { setStore } from '../server/store/index.js';
 import { _resetBiblioteca } from '../server/estudos/biblioteca.js';
-import { _resetRate } from '../server/security.js';
-import { _clearConfigCache } from '../server/adminconfig.js';
+import { _resetRate } from '../server/acesso/security.js';
+import { _clearConfigCache } from '../server/acesso/adminconfig.js';
 
 const fontes = JSON.parse(readFileSync(new URL('../biblioteca/fontes.json', import.meta.url))).fontes;
 const regras = JSON.parse(readFileSync(new URL('../biblioteca/regras.json', import.meta.url))).regras;

@@ -1,16 +1,25 @@
 // Servidor HTTP local do newpurotrader (Node 22+, sem dependências externas).
-// Localmente o gráfico chega por SSE (/api/stream). As demais rotas são as mesmas da Vercel (server/routes.js).
+// Localmente o gráfico chega por SSE (/api/stream). As demais rotas são as mesmas da Vercel (server/rotas/index.js).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { PORT, ROOT } from './config.js';
 import { getChannel, attachClient } from './feeds/hub.js';
-import { handleApi, sendJSON, params } from './routes.js';
-import { requireUser, HttpError } from './auth.js';
-import { applySecurityHeaders } from './security.js';
+import { handleApi } from './rotas/index.js';
+import { sendJSON, params } from './rotas/http.js';
+import { requireUser, HttpError } from './acesso/auth.js';
+import { applySecurityHeaders } from './acesso/security.js';
 
 const PUBLIC = join(ROOT, 'public');
-const MIME = { '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const MIME = {
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+};
 
 // o chat local usa o canal ao vivo (não gasta outra chamada de API)
 const snapshotFor = async (symbol, tf) => (await getChannel(symbol, tf)).snapshot();
@@ -27,7 +36,12 @@ const server = createServer(async (req, res) => {
       }
       const { symbol, tf } = params(url);
       const ch = await getChannel(symbol, tf);
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+      res.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-store',
+        connection: 'keep-alive',
+        'x-accel-buffering': 'no',
+      });
       res.write(`event: snapshot\ndata: ${JSON.stringify(ch.snapshot())}\n\n`);
       const detach = attachClient(ch, res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);

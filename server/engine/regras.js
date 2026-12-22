@@ -42,7 +42,13 @@ export function contexto(analysis, { candles = [], assetClass = 'fx', date = new
 }
 
 // minutos desde a abertura de uma sessão (horário local da praça)
-const OPEN = { asia: ['Asia/Tokyo', 540], londres: ['Europe/London', 480], novayork: ['America/New_York', 480], b3futuros: ['America/Sao_Paulo', 540], b3acoes: ['America/Sao_Paulo', 600] };
+const OPEN = {
+  asia: ['Asia/Tokyo', 540],
+  londres: ['Europe/London', 480],
+  novayork: ['America/New_York', 480],
+  b3futuros: ['America/Sao_Paulo', 540],
+  b3acoes: ['America/Sao_Paulo', 600],
+};
 const FMT_HM = new Map();
 function minutesSinceOpen(id, date) {
   const [tz, abre] = OPEN[id] || [];
@@ -57,15 +63,24 @@ export function avalia(cond, ctx) {
   return cond.todos.every(({ campo, op, valor }) => {
     const v = ctx[campo];
     switch (op) {
-      case 'igual': return v === valor;
-      case 'diferente': return v !== valor;
-      case 'maior': return v > valor;
-      case 'menor': return v < valor;
-      case 'maior_igual': return v >= valor;
-      case 'menor_igual': return v <= valor;
-      case 'em': return Array.isArray(valor) && (Array.isArray(v) ? v.some((x) => valor.includes(x)) : valor.includes(v));
-      case 'contem': return Array.isArray(v) ? v.includes(valor) : String(v).includes(String(valor));
-      default: return false;
+      case 'igual':
+        return v === valor;
+      case 'diferente':
+        return v !== valor;
+      case 'maior':
+        return v > valor;
+      case 'menor':
+        return v < valor;
+      case 'maior_igual':
+        return v >= valor;
+      case 'menor_igual':
+        return v <= valor;
+      case 'em':
+        return Array.isArray(valor) && (Array.isArray(v) ? v.some((x) => valor.includes(x)) : valor.includes(v));
+      case 'contem':
+        return Array.isArray(v) ? v.includes(valor) : String(v).includes(String(valor));
+      default:
+        return false;
     }
   });
 }
@@ -81,7 +96,11 @@ export function applyRules(analysis, biblioteca, opts = {}) {
   if (!analysis?.pronto || !biblioteca?.regras?.length) return analysis;
   const fontes = new Map((biblioteca.fontes || []).map((f) => [f.id, f]));
   const ctx = contexto(analysis, opts);
-  const a = { ...analysis, confluencia: { ...analysis.confluencia, fatores: [...analysis.confluencia.fatores] }, cenarios: analysis.cenarios.map((c) => ({ ...c })) };
+  const a = {
+    ...analysis,
+    confluencia: { ...analysis.confluencia, fatores: [...analysis.confluencia.fatores] },
+    cenarios: analysis.cenarios.map((c) => ({ ...c })),
+  };
   const disparadas = [];
   const observacoes = [];
   const filtros = [];
@@ -101,13 +120,23 @@ export function applyRules(analysis, biblioteca, opts = {}) {
       continue;
     }
     if (r.efeito.tipo === 'confluencia') {
-      a.confluencia.fatores.push({ peso: r.efeito.direcao === 'alta' ? r.peso : -r.peso, texto: `${r.descricao} (fonte: ${fonte})`, regra: r.id });
+      a.confluencia.fatores.push({
+        peso: r.efeito.direcao === 'alta' ? r.peso : -r.peso,
+        texto: `${r.descricao} (fonte: ${fonte})`,
+        regra: r.id,
+      });
     } else {
       filtros.push({ regra: r.id, bloqueia: r.efeito.bloqueia, texto: r.descricao, fonte });
     }
   }
   // pontuação recalculada só com fatores (base + regras ativas)
-  const score = Math.max(-100, Math.min(100, a.confluencia.fatores.reduce((s, f) => s + f.peso, 0)));
+  const score = Math.max(
+    -100,
+    Math.min(
+      100,
+      a.confluencia.fatores.reduce((s, f) => s + f.peso, 0),
+    ),
+  );
   const vies = score >= 25 ? 'comprador' : score <= -25 ? 'vendedor' : 'neutro';
   a.confluencia = { ...a.confluencia, score, vies };
   for (const c of a.cenarios) {

@@ -1,15 +1,44 @@
 // Um turno do escritório: o mesmo código roda no navegador (modo local) e no GitHub Actions (modo 24 h).
 // Entra o estado + os snapshots dos ativos; sai o estado atualizado + uma lista de eventos para mostrar.
 // Regra de ouro: dado SIMULADO nunca vira operação nem aprendizado.
-import { processCandles, processLive } from '../demo.js';
+import { processCandles, processLive } from '../conta/demo.js';
 import { andarPadrao, statsAndar } from './agentes.js';
 import {
-  FUNCOES, equipePadrao, descansando, recompensa, aplicarRecompensa, coachRodada, montarIdeia, avaliarRisco, rotear,
-  executar, avancarSombra, humorNovo, debate, contextoDe, aprender, filtroCerebro, cerebroNovo, lerNoticias, proximoEventoMacro,
+  FUNCOES,
+  equipePadrao,
+  humorNovo,
+  cerebroNovo,
+  descansando,
+  lerNoticias,
+  proximoEventoMacro,
+  avancarSombra,
+  aplicarRecompensa,
+  recompensa,
+  aprender,
+  contextoDe,
+  filtroCerebro,
+  montarIdeia,
+  debate,
+  avaliarRisco,
+  rotear,
+  executar,
+  coachRodada,
 } from './equipe.js';
 
 export function novoEstado(plataformas) {
-  const e = { versao: 2, andares: {}, equipe: {}, ideias: {}, sombras: {}, sugestoes: {}, autonomia: '90', ultimo: {}, desligado: false, mercadoOff: {}, atualizado: Date.now() };
+  const e = {
+    versao: 2,
+    andares: {},
+    equipe: {},
+    ideias: {},
+    sombras: {},
+    sugestoes: {},
+    autonomia: '90',
+    ultimo: {},
+    desligado: false,
+    mercadoOff: {},
+    atualizado: Date.now(),
+  };
   for (const p of plataformas) prepararAndar(e, p.id, p.moeda);
   return e;
 }
@@ -75,7 +104,9 @@ export function turnoAndar(e, plat, ctx) {
   for (const [k, sn] of ctx.snaps) opts.precos[k.split('|')[0]] = sn.candles.at(-1)?.c;
 
   // ideias esperando o Head há mais de 30 min expiram
-  for (const i of ideias) if (i.status === 'pendente' && now - i.t > 30 * 60e3) Object.assign(i, { status: 'expirada', motivoFinal: 'Expirou esperando o Head (30 min).' });
+  for (const i of ideias)
+    if (i.status === 'pendente' && now - i.t > 30 * 60e3)
+      Object.assign(i, { status: 'expirada', motivoFinal: 'Expirou esperando o Head (30 min).' });
 
   const grupos = new Map();
   for (const a of traders) {
@@ -89,7 +120,8 @@ export function turnoAndar(e, plat, ctx) {
     if (!snap?.candles?.length) continue;
     const [symbol, tf] = k.split('|');
     if (snap.status?.simulado) {
-      for (const ag of ags) ag.ultimaDecisao = { t: now, entrou: false, motivo: 'Dados simulados: o escritório não opera nem aprende com dado falso.' };
+      for (const ag of ags)
+        ag.ultimaDecisao = { t: now, entrou: false, motivo: 'Dados simulados: o escritório não opera nem aprende com dado falso.' };
       continue;
     }
     const closed = snap.candles.slice(0, -1);
@@ -113,7 +145,11 @@ export function turnoAndar(e, plat, ctx) {
       const k = `c:${symbol}:${eventoCal.titulo}:${eventoCal.t}`;
       if (!vistos.includes(k)) {
         vistos.push(k);
-        logar(eco, now, `${symbol}: ${eventoCal.titulo} (${eventoCal.pais}, alto impacto) em ${eventoCal.min} min. Sem entrada nova nos 30 min antes.`);
+        logar(
+          eco,
+          now,
+          `${symbol}: ${eventoCal.titulo} (${eventoCal.pais}, alto impacto) em ${eventoCal.min} min. Sem entrada nova nos 30 min antes.`,
+        );
       }
     }
     if (vistos.length > 200) vistos.splice(0, vistos.length - 200);
@@ -123,13 +159,18 @@ export function turnoAndar(e, plat, ctx) {
       avancarSombra(sb, closed);
       if (!sb.desfecho) continue;
       const quem = membro(sb.vetadoPor) || membro('risco');
-      if (sb.desfecho === 'teria batido o stop' && quem) aplicarRecompensa(quem, { minutos: 10, dopamina: 15, xp: 8, motivo: `o veto em ${symbol} evitou um stop` }, now, { podeDescansarAgora: false });
+      if (sb.desfecho === 'teria batido o stop' && quem)
+        aplicarRecompensa(quem, { minutos: 10, dopamina: 15, xp: 8, motivo: `o veto em ${symbol} evitou um stop` }, now, {
+          podeDescansarAgora: false,
+        });
       else logar(quem, now, `A ideia vetada em ${symbol} ${sb.desfecho}. Sem punição: veto é proteção.`);
     }
 
     for (const ag of ags) {
       // 1) posições: stop e alvo vela a vela, recompensa e aprendizado
-      const fech = [...processCandles(ag.conta, symbol, closed), ...(live ? processLive(ag.conta, symbol, live) : [])].filter((x) => x.tipo === 'fechada');
+      const fech = [...processCandles(ag.conta, symbol, closed), ...(live ? processLive(ag.conta, symbol, live) : [])].filter(
+        (x) => x.tipo === 'fechada',
+      );
       for (const f of fech) {
         const r = f.r ?? (f.resultado > 0 ? 1 : -1);
         const seguiuPlano = f.motivo === 'stop' || f.motivo === 'alvo';
@@ -146,23 +187,65 @@ export function turnoAndar(e, plat, ctx) {
         }
         ag.humor.perdasSeguidas = f.resultado < 0 ? (ag.humor.perdasSeguidas || 0) + 1 : 0;
         if (ag.humor.perdasSeguidas >= 2) {
-          Object.assign(ag.humor, { descansoAte: now + 15 * 60e3, motivo: 'Pausa de revisão de 15 min depois de 2 perdas seguidas (coach).', perdasSeguidas: 0 });
+          Object.assign(ag.humor, {
+            descansoAte: now + 15 * 60e3,
+            motivo: 'Pausa de revisão de 15 min depois de 2 perdas seguidas (coach).',
+            perdasSeguidas: 0,
+          });
           logar(membro('coach'), now, `Mandei ${ag.nome} pausar 15 min para revisão, depois de 2 perdas seguidas.`);
         }
         const ideia = ideias.find((i) => i.id === f.projecao?.ideia);
         if (ideia) {
           Object.assign(ideia, { status: 'fechada', resultado: f.resultado, r: f.r });
           const rec = recompensa({ r, seguiuPlano: true, lucro: f.resultado > 0 });
-          const quem = ['estrategista', 'tecnico', 'risco', ideia.lado === 'compra' ? 'altista' : 'baixista', ...(ideia.favor?.length ? ['personalidades'] : [])].map(membro).filter(Boolean);
-          for (const m of quem) aplicarRecompensa(m, { ...rec, minutos: f.resultado > 0 ? 10 : 0, xp: Math.max(1, Math.round(rec.xp / 2)), motivo: f.resultado > 0 ? `ideia de ${symbol} fechou no alvo` : 'ideia fechou no stop, dentro do plano' }, now, { podeDescansarAgora: false });
+          const quem = [
+            'estrategista',
+            'tecnico',
+            'risco',
+            ideia.lado === 'compra' ? 'altista' : 'baixista',
+            ...(ideia.favor?.length ? ['personalidades'] : []),
+          ]
+            .map(membro)
+            .filter(Boolean);
+          for (const m of quem)
+            aplicarRecompensa(
+              m,
+              {
+                ...rec,
+                minutos: f.resultado > 0 ? 10 : 0,
+                xp: Math.max(1, Math.round(rec.xp / 2)),
+                motivo: f.resultado > 0 ? `ideia de ${symbol} fechou no alvo` : 'ideia fechou no stop, dentro do plano',
+              },
+              now,
+              { podeDescansarAgora: false },
+            );
         }
-        logar(membro('controller'), now, `${ag.nome}: ${f.desfecho} em ${symbol} (${f.resultado >= 0 ? '+' : ''}${f.resultado.toFixed(2)}).`);
-        ev.push({ tipo: 'fechada', agente: ag.id, nome: ag.nome, numero: ag.numero, symbol, resultado: f.resultado, desfecho: f.desfecho, moeda: ag.conta.moeda });
+        logar(
+          membro('controller'),
+          now,
+          `${ag.nome}: ${f.desfecho} em ${symbol} (${f.resultado >= 0 ? '+' : ''}${f.resultado.toFixed(2)}).`,
+        );
+        ev.push({
+          tipo: 'fechada',
+          agente: ag.id,
+          nome: ag.nome,
+          numero: ag.numero,
+          symbol,
+          resultado: f.resultado,
+          desfecho: f.desfecho,
+          moeda: ag.conta.moeda,
+        });
       }
 
       // recepção: desligado não abre nada novo (o que está aberto continua com stop e alvo acima)
       if (e.desligado || e.mercadoOff?.[plat]) {
-        ag.ultimaDecisao = { t: now, entrou: false, motivo: e.desligado ? 'Escritório desligado na recepção: nenhuma ideia nova.' : 'Este mercado está desligado na recepção: nenhuma ideia nova.' };
+        ag.ultimaDecisao = {
+          t: now,
+          entrou: false,
+          motivo: e.desligado
+            ? 'Escritório desligado na recepção: nenhuma ideia nova.'
+            : 'Este mercado está desligado na recepção: nenhuma ideia nova.',
+        };
         continue;
       }
       // 2) uma ideia por vela fechada, com o trader na mesa
@@ -174,7 +257,14 @@ export function turnoAndar(e, plat, ctx) {
       const pm = trabalha('estrategista');
       if (!tec || !pm) {
         const falta = equipe.find((m) => m.funcao === (!tec ? 'tecnico' : 'estrategista'));
-        ag.ultimaDecisao = { t: now, entrou: false, motivo: falta?.ligado === false ? `${!tec ? 'O research' : 'O estrategista'} está desligado na recepção: sem ideia nesta vela.` : `${!tec ? 'O analista técnico' : 'O estrategista'} está no descanso: sem ideia nesta vela.` };
+        ag.ultimaDecisao = {
+          t: now,
+          entrou: false,
+          motivo:
+            falta?.ligado === false
+              ? `${!tec ? 'O research' : 'O estrategista'} está desligado na recepção: sem ideia nesta vela.`
+              : `${!tec ? 'O analista técnico' : 'O estrategista'} está no descanso: sem ideia nesta vela.`,
+        };
         continue;
       }
       const forcaAgora = Math.abs(snap.analysis?.confluencia?.score || 0);
@@ -186,7 +276,15 @@ export function turnoAndar(e, plat, ctx) {
       }
       const cfgOrig = ag.cfg;
       if (cer.bonus) ag.cfg = { ...cfgOrig, pontuacaoMin: Math.max(0, cfgOrig.pontuacaoMin - cer.bonus) };
-      const { ideia, motivo } = montarIdeia({ trader: ag, snap, ctx: { agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto }, personalidades: radar.alertas || [], now, noticias: fortes, eventoCal });
+      const { ideia, motivo } = montarIdeia({
+        trader: ag,
+        snap,
+        ctx: { agora: ctx.agora, hojeInicioMs: ctx.hojeInicioMs, mercadoAberto },
+        personalidades: radar.alertas || [],
+        now,
+        noticias: fortes,
+        eventoCal,
+      });
       ag.cfg = cfgOrig;
       if (!ideia) {
         ag.ultimaDecisao = { t: now, entrou: false, motivo };
@@ -198,12 +296,25 @@ export function turnoAndar(e, plat, ctx) {
       ideia.debate = db;
       const contra = ideia.lado === 'compra' ? db.baixista : db.altista;
       const aFavor = ideia.lado === 'compra' ? db.altista : db.baixista;
-      ideia.tese.push(`Debate: altista ${db.altista.conviccao} x baixista ${db.baixista.conviccao}${aFavor.args[0] ? `. A favor: ${aFavor.args[0].texto}` : ''}${contra.args[0] ? `. Contra: ${contra.args[0].texto}` : ''}`);
-      logar(trabalha('altista'), now, `${symbol}: convicção de alta ${db.altista.conviccao}.${db.altista.args[0] ? ` Melhor argumento: ${db.altista.args[0].texto}.` : ''}`);
-      logar(trabalha('baixista'), now, `${symbol}: convicção de baixa ${db.baixista.conviccao}.${db.baixista.args[0] ? ` Melhor argumento: ${db.baixista.args[0].texto}.` : ''}`);
+      ideia.tese.push(
+        `Debate: altista ${db.altista.conviccao} x baixista ${db.baixista.conviccao}${aFavor.args[0] ? `. A favor: ${aFavor.args[0].texto}` : ''}${contra.args[0] ? `. Contra: ${contra.args[0].texto}` : ''}`,
+      );
+      logar(
+        trabalha('altista'),
+        now,
+        `${symbol}: convicção de alta ${db.altista.conviccao}.${db.altista.args[0] ? ` Melhor argumento: ${db.altista.args[0].texto}.` : ''}`,
+      );
+      logar(
+        trabalha('baixista'),
+        now,
+        `${symbol}: convicção de baixa ${db.baixista.conviccao}.${db.baixista.args[0] ? ` Melhor argumento: ${db.baixista.args[0].texto}.` : ''}`,
+      );
       logar(tec, now, `Cenário de ${symbol} ${tf}: ${ideia.titulo} (força ${ideia.forca}).`);
       if (contra.conviccao >= 65) {
-        Object.assign(ideia, { status: 'descartada', motivoFinal: `O ${ideia.lado === 'compra' ? 'baixista' : 'altista'} venceu o debate (${contra.conviccao} x ${aFavor.conviccao}).` });
+        Object.assign(ideia, {
+          status: 'descartada',
+          motivoFinal: `O ${ideia.lado === 'compra' ? 'baixista' : 'altista'} venceu o debate (${contra.conviccao} x ${aFavor.conviccao}).`,
+        });
         ideias.push(ideia);
         logar(pm, now, `Descartei ${ideia.lado} ${symbol}: ${ideia.motivoFinal}`);
         ag.ultimaDecisao = { t: now, entrou: false, motivo: ideia.motivoFinal };
@@ -215,7 +326,13 @@ export function turnoAndar(e, plat, ctx) {
       // 3) risco
       const rk = trabalha('risco');
       const st = statsAndar(traders, opts);
-      const av = rk ? avaliarRisco(ideia, { traders, resultadoDia: st.fechadoHoje, saldoAndar: traders.reduce((s2, t) => s2 + t.conta.saldoInicial, 0) }) : null;
+      const av = rk
+        ? avaliarRisco(ideia, {
+            traders,
+            resultadoDia: st.fechadoHoje,
+            saldoAndar: traders.reduce((s2, t) => s2 + t.conta.saldoInicial, 0),
+          })
+        : null;
       if (av && !av.ok) {
         Object.assign(ideia, { status: 'vetada', motivoFinal: `Risco vetou: ${av.motivo}` });
         logar(rk, now, `Vetei ${symbol}: ${av.motivo}`);
@@ -269,7 +386,11 @@ function rotinas(e, plat, ctx, { membro, trabalha, traders, opts }) {
   if (ctrl && now - (u.controller || 0) > 10 * 60e3) {
     u.controller = now;
     const st = statsAndar(traders, opts);
-    logar(ctrl, now, `Fechamento parcial: ${st.fechadoHoje.toFixed(2)} hoje em ${st.lancamentosHoje} lançamentos, ${st.aberto.toFixed(2)} em aberto, DD do dia ${st.ddMax.toFixed(2)}.`);
+    logar(
+      ctrl,
+      now,
+      `Fechamento parcial: ${st.fechadoHoje.toFixed(2)} hoje em ${st.lancamentosHoje} lançamentos, ${st.aberto.toFixed(2)} em aberto, DD do dia ${st.ddMax.toFixed(2)}.`,
+    );
   }
   const q = trabalha('quant');
   if (q && now - (u.quant || 0) > 30 * 60e3) {
@@ -281,7 +402,14 @@ function rotinas(e, plat, ctx, { membro, trabalha, traders, opts }) {
       const ac = h.filter((x) => x.resultado > 0).length / h.length;
       const exp = h.reduce((a, x) => a + (x.r ?? 0), 0) / h.length;
       if (exp < 0) {
-        sug.push({ id: `s${now.toString(36)}${t.numero}`, t: now, agente: t.id, texto: `${t.nome} tem expectativa de ${exp.toFixed(2).replace('.', ',')}R em ${h.length} operações (acerto ${Math.round(ac * 100)}%). Sugiro subir a força mínima de ${t.cfg.pontuacaoMin} para ${Math.min(90, t.cfg.pontuacaoMin + 10)}.`, campo: 'pontuacaoMin', valor: Math.min(90, t.cfg.pontuacaoMin + 10) });
+        sug.push({
+          id: `s${now.toString(36)}${t.numero}`,
+          t: now,
+          agente: t.id,
+          texto: `${t.nome} tem expectativa de ${exp.toFixed(2).replace('.', ',')}R em ${h.length} operações (acerto ${Math.round(ac * 100)}%). Sugiro subir a força mínima de ${t.cfg.pontuacaoMin} para ${Math.min(90, t.cfg.pontuacaoMin + 10)}.`,
+          campo: 'pontuacaoMin',
+          valor: Math.min(90, t.cfg.pontuacaoMin + 10),
+        });
         logar(q, now, `Sugestão para ${t.nome} enviada ao Head.`);
       }
     }
@@ -289,7 +417,14 @@ function rotinas(e, plat, ctx, { membro, trabalha, traders, opts }) {
   // quem não tem o que fazer registra que está de plantão (ninguém fica parado sem dizer o porquê)
   for (const f of ['noticias', 'macro']) {
     const m = trabalha(f);
-    if (m && now - (m.ultimaAcao?.t || 0) > 30 * 60e3) logar(m, now, f === 'macro' ? 'Plantão: calendário lido, nenhum evento de alto impacto nas próximas 2 horas.' : 'Plantão: notícias lidas, nada de alto impacto nas últimas 6 horas.');
+    if (m && now - (m.ultimaAcao?.t || 0) > 30 * 60e3)
+      logar(
+        m,
+        now,
+        f === 'macro'
+          ? 'Plantão: calendário lido, nenhum evento de alto impacto nas próximas 2 horas.'
+          : 'Plantão: notícias lidas, nada de alto impacto nas últimas 6 horas.',
+      );
   }
 }
 

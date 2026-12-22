@@ -46,11 +46,15 @@ export async function velasDiarias(symbol, deMs, ateMs) {
   if (hit && Date.now() - hit.em < 6 * 3600e3) return hit.v;
   let v = null;
   if (a.binance) {
-    const d = await getJSON(`${BINANCE_REST_URL}/api/v3/klines?symbol=${a.binance}&interval=1d&startTime=${Math.floor(deMs)}&endTime=${Math.floor(ateMs)}&limit=1000`);
+    const d = await getJSON(
+      `${BINANCE_REST_URL}/api/v3/klines?symbol=${a.binance}&interval=1d&startTime=${Math.floor(deMs)}&endTime=${Math.floor(ateMs)}&limit=1000`,
+    );
     v = d.map((x) => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
   } else if (a.td && KEYS.twelvedata) {
     const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
-    const d = await getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.td)}&interval=1day&start_date=${ymd(deMs)}&end_date=${ymd(ateMs)}&order=ASC&timezone=UTC&apikey=${KEYS.twelvedata}`);
+    const d = await getJSON(
+      `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(a.td)}&interval=1day&start_date=${ymd(deMs)}&end_date=${ymd(ateMs)}&order=ASC&timezone=UTC&apikey=${KEYS.twelvedata}`,
+    );
     if (d.status === 'error') throw new Error(`Twelve Data: ${d.message}`);
     v = (d.values || []).map((x) => ({ t: Date.parse(`${x.datetime}T00:00:00Z`), o: +x.open, h: +x.high, l: +x.low, c: +x.close }));
   }
@@ -73,7 +77,8 @@ export function reacao(velas, tMs) {
 // Estudo de evento de uma pessoa num ativo: cada fala com a reação real e o resumo por direção sugerida
 export async function estudar(pessoaId, symbol, { falasExtras = [] } = {}) {
   const falas = [...falasCuradas(), ...falasExtras].filter((f) => f.pessoa === pessoaId && f.ativos?.[symbol]);
-  if (!falas.length) return { pessoa: pessoaId, symbol, falas: [], resumo: null, motivo: 'Nenhuma fala registrada desta pessoa sobre este ativo.' };
+  if (!falas.length)
+    return { pessoa: pessoaId, symbol, falas: [], resumo: null, motivo: 'Nenhuma fala registrada desta pessoa sobre este ativo.' };
   const ts = falas.map((f) => Date.parse(f.data));
   let velas = null;
   let motivo = null;
@@ -83,12 +88,14 @@ export async function estudar(pessoaId, symbol, { falasExtras = [] } = {}) {
   } catch (e) {
     motivo = `Histórico indisponível: ${e.message}`;
   }
-  const lista = falas.map((f) => {
-    const re = velas ? reacao(velas, Date.parse(f.data)) : null;
-    const dir = f.ativos[symbol];
-    const acertou = (x) => (x == null ? null : dir === 'alta' ? x > 0 : x < 0);
-    return { ...f, direcao: dir, reacao: re, confirmou: re ? { d1: acertou(re.d1), d7: acertou(re.d7), d30: acertou(re.d30) } : null };
-  }).sort((a, b) => Date.parse(b.data) - Date.parse(a.data));
+  const lista = falas
+    .map((f) => {
+      const re = velas ? reacao(velas, Date.parse(f.data)) : null;
+      const dir = f.ativos[symbol];
+      const acertou = (x) => (x == null ? null : dir === 'alta' ? x > 0 : x < 0);
+      return { ...f, direcao: dir, reacao: re, confirmou: re ? { d1: acertou(re.d1), d7: acertou(re.d7), d30: acertou(re.d30) } : null };
+    })
+    .sort((a, b) => Date.parse(b.data) - Date.parse(a.data));
   return { pessoa: pessoaId, symbol, falas: lista, resumo: resumir(lista), motivo };
 }
 
@@ -99,7 +106,14 @@ export function resumir(lista) {
     if (!g.length) continue;
     const m = (k) => {
       const v = g.map((f) => f.reacao[k]).filter((x) => x != null);
-      return v.length ? { media: r2(v.reduce((a, b) => a + b, 0) / v.length), subiu: v.filter((x) => x > 0).length, caiu: v.filter((x) => x < 0).length, n: v.length } : null;
+      return v.length
+        ? {
+            media: r2(v.reduce((a, b) => a + b, 0) / v.length),
+            subiu: v.filter((x) => x > 0).length,
+            caiu: v.filter((x) => x < 0).length,
+            n: v.length,
+          }
+        : null;
     };
     out[dir] = { n: g.length, d1: m('d1'), d7: m('d7'), d30: m('d30') };
   }
@@ -107,7 +121,11 @@ export function resumir(lista) {
 }
 
 // ---------- falas de hoje nas notícias ----------
-export const idAlerta = (pessoaId, symbol, n) => createHash('sha1').update(`${pessoaId}|${symbol}|${n.url || n.titulo}`).digest('hex').slice(0, 16);
+export const idAlerta = (pessoaId, symbol, n) =>
+  createHash('sha1')
+    .update(`${pessoaId}|${symbol}|${n.url || n.titulo}`)
+    .digest('hex')
+    .slice(0, 16);
 
 export function detectarNasNoticias(itens, symbol) {
   const out = [];
@@ -135,7 +153,10 @@ export function detectarNasNoticias(itens, symbol) {
   }
   // uma entrada por pessoa+notícia, mais recentes primeiro
   const vistos = new Set();
-  return out.filter((a) => !vistos.has(a.id) && vistos.add(a.id)).sort((a, b) => b.t - a.t).slice(0, 12);
+  return out
+    .filter((a) => !vistos.has(a.id) && vistos.add(a.id))
+    .sort((a, b) => b.t - a.t)
+    .slice(0, 12);
 }
 
 // Pressão de compra x venda nas últimas velas: volume (ou contagem, sem volume) das velas de alta sobre o total
@@ -152,7 +173,11 @@ export function demanda(candles, n = 12) {
     else if (c.c === c.o) compra += w / 2;
   }
   const pct = total ? Math.round((compra / total) * 100) : 50;
-  return { compraPct: pct, leitura: pct >= 60 ? 'alta demanda de compra' : pct <= 40 ? 'alta demanda de venda' : 'demanda equilibrada', base: temVol ? 'volume' : 'número de velas' };
+  return {
+    compraPct: pct,
+    leitura: pct >= 60 ? 'alta demanda de compra' : pct <= 40 ? 'alta demanda de venda' : 'demanda equilibrada',
+    base: temVol ? 'volume' : 'número de velas',
+  };
 }
 
 const fmtPct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1).replace('.', ',')}%`;
@@ -166,10 +191,18 @@ export function narrar(alerta, estudo, agora) {
   const r = alerta.direcao && estudo?.resumo?.[alerta.direcao];
   if (r?.d7) {
     const contrario = alerta.direcao === 'alta' ? r.d7.caiu : r.d7.subiu;
-    partes.push(`No histórico, em ${r.n} fala${r.n > 1 ? 's' : ''} parecida${r.n > 1 ? 's' : ''} dele, ${curto} ${r.d7.media >= 0 ? 'subiu' : 'caiu'} em média ${fmtPct(r.d7.media)} em 7 dias${contrario ? `, e o mercado foi contra a fala em ${contrario} de ${r.d7.n} vezes` : ''}.`);
-  } else if (estudo?.falas?.length) partes.push(`Há ${estudo.falas.length} fala${estudo.falas.length > 1 ? 's' : ''} dele no histórico, mas sem reação de preço calculada agora${estudo.motivo ? ` (${estudo.motivo.toLowerCase().replace(/\.$/, '')})` : ''}.`);
+    partes.push(
+      `No histórico, em ${r.n} fala${r.n > 1 ? 's' : ''} parecida${r.n > 1 ? 's' : ''} dele, ${curto} ${r.d7.media >= 0 ? 'subiu' : 'caiu'} em média ${fmtPct(r.d7.media)} em 7 dias${contrario ? `, e o mercado foi contra a fala em ${contrario} de ${r.d7.n} vezes` : ''}.`,
+    );
+  } else if (estudo?.falas?.length)
+    partes.push(
+      `Há ${estudo.falas.length} fala${estudo.falas.length > 1 ? 's' : ''} dele no histórico, mas sem reação de preço calculada agora${estudo.motivo ? ` (${estudo.motivo.toLowerCase().replace(/\.$/, '')})` : ''}.`,
+    );
   else partes.push('Ainda não há falas dele registradas para este ativo: o estudo começa a partir das que você aprovar.');
-  if (agora?.demanda) partes.push(`Agora: ${agora.vies ? `viés ${agora.vies}` : 'sem viés claro'}${agora.forca != null ? ` com força ${agora.forca}` : ''}, e ${agora.demanda.leitura} (${agora.demanda.compraPct}% do ${agora.demanda.base} nas velas de alta).`);
+  if (agora?.demanda)
+    partes.push(
+      `Agora: ${agora.vies ? `viés ${agora.vies}` : 'sem viés claro'}${agora.forca != null ? ` com força ${agora.forca}` : ''}, e ${agora.demanda.leitura} (${agora.demanda.compraPct}% do ${agora.demanda.base} nas velas de alta).`,
+    );
   partes.push('Isto é leitura estatística, não recomendação. Aprove para o escritório usar na decisão.');
   return partes.join(' ');
 }

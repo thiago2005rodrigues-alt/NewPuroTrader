@@ -2,7 +2,7 @@
 //   GET  /api/personalidades?symbol=BTC/USD          falas de hoje + estudo do histórico + leitura do mercado agora
 //   GET  /api/personalidades/estudo?pessoa=&symbol=  todas as falas da pessoa no ativo, com a reação real
 //   POST /api/personalidades/decisao                 { id, decisao: 'aprovado' | 'rejeitado', alerta }  (a rédea)
-import { HttpError, requireUser } from '../auth.js';
+import { HttpError, requireUser } from '../acesso/auth.js';
 import { getStore } from '../store/index.js';
 import { SYMBOLS } from '../config.js';
 import { getNews } from '../news/providers.js';
@@ -23,7 +23,13 @@ async function leituraAgora(symbol) {
   try {
     const s = await buildSnapshot(symbol, 'H1');
     const c = s.analysis?.confluencia;
-    return { vies: c?.vies === 'comprador' ? 'comprador' : c?.vies === 'vendedor' ? 'vendedor' : null, forca: c ? Math.abs(c.score) : null, demanda: demanda(s.candles), preco: s.candles.at(-1)?.c ?? null, simulado: s.status.simulado };
+    return {
+      vies: c?.vies === 'comprador' ? 'comprador' : c?.vies === 'vendedor' ? 'vendedor' : null,
+      forca: c ? Math.abs(c.score) : null,
+      demanda: demanda(s.candles),
+      preco: s.candles.at(-1)?.c ?? null,
+      simulado: s.status.simulado,
+    };
   } catch {
     return null;
   }
@@ -48,13 +54,26 @@ export async function handlePersonalidadesApi(route, req, body, url) {
     const agora = alertas.length ? await leituraAgora(symbol) : null;
     const estudos = {};
     for (const pid of new Set(alertas.map((a) => a.pessoa))) estudos[pid] = await estudar(pid, symbol, { falasExtras: db.falas });
-    const pessoas = PESSOAS.filter((p) => p.ativos.includes(symbol)).map((p) => ({ id: p.id, nome: p.nome, cargo: p.cargo, pais: p.pais, grupo: p.grupo, falas: [...falasCuradas(), ...db.falas].filter((f) => f.pessoa === p.id && f.ativos?.[symbol]).length }));
+    const pessoas = PESSOAS.filter((p) => p.ativos.includes(symbol)).map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      cargo: p.cargo,
+      pais: p.pais,
+      grupo: p.grupo,
+      falas: [...falasCuradas(), ...db.falas].filter((f) => f.pessoa === p.id && f.ativos?.[symbol]).length,
+    }));
     return {
       symbol,
       atualizado: Date.now(),
       agora,
       pessoas,
-      alertas: alertas.map((a) => ({ ...a, estudo: estudos[a.pessoa]?.resumo || null, motivoEstudo: estudos[a.pessoa]?.motivo || null, texto: narrar(a, estudos[a.pessoa], agora), decisao: db.decisoes[a.id] || null })),
+      alertas: alertas.map((a) => ({
+        ...a,
+        estudo: estudos[a.pessoa]?.resumo || null,
+        motivoEstudo: estudos[a.pessoa]?.motivo || null,
+        texto: narrar(a, estudos[a.pessoa], agora),
+        decisao: db.decisoes[a.id] || null,
+      })),
       semNoticias: !itens.length,
     };
   }
@@ -76,11 +95,27 @@ export async function handlePersonalidadesApi(route, req, body, url) {
     const store = getStore();
     const db = await carregar();
     const agora = await leituraAgora(alerta.symbol);
-    db.decisoes[id] = { decisao, por: u.nome || 'head', em: Date.now(), pessoa: alerta.pessoa, symbol: alerta.symbol, direcao: alerta.direcao || null, preco: agora?.preco ?? null };
+    db.decisoes[id] = {
+      decisao,
+      por: u.nome || 'head',
+      em: Date.now(),
+      pessoa: alerta.pessoa,
+      symbol: alerta.symbol,
+      direcao: alerta.direcao || null,
+      preco: agora?.preco ?? null,
+    };
     // a fala aprovada entra na memória: o próximo estudo dessa pessoa já conta com ela
     db.falas = db.falas.filter((f) => f.id !== `viva-${id}`);
     if (decisao === 'aprovado' && (alerta.direcao === 'alta' || alerta.direcao === 'baixa')) {
-      db.falas.push({ id: `viva-${id}`, pessoa: alerta.pessoa, data: new Date(alerta.t || Date.now()).toISOString(), ativos: { [alerta.symbol]: alerta.direcao }, tom: 'aprovada', resumo: String(alerta.titulo || '').slice(0, 200), origem: 'aprovada pelo head' });
+      db.falas.push({
+        id: `viva-${id}`,
+        pessoa: alerta.pessoa,
+        data: new Date(alerta.t || Date.now()).toISOString(),
+        ativos: { [alerta.symbol]: alerta.direcao },
+        tom: 'aprovada',
+        resumo: String(alerta.titulo || '').slice(0, 200),
+        origem: 'aprovada pelo head',
+      });
       db.falas = db.falas.slice(-MAX_FALAS_VIVAS);
     }
     const ids = Object.keys(db.decisoes);

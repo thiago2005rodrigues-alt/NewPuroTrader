@@ -174,14 +174,19 @@ export function isConcurrencyLimit(status, body) {
 
 // 429 de cota do plano (diária/mensal) é diferente de 429 de frequência (muitas consultas por minuto).
 export function isQuotaLimit(status, body) {
-  return status === 429 && !isConcurrencyLimit(status, body) && /mensal|month|cota|quota|upgrade|plano|plan\b|daily|di[áa]ri/i.test(`${body?.message || ''} ${body?.code || ''}`);
+  return (
+    status === 429 &&
+    !isConcurrencyLimit(status, body) &&
+    /mensal|month|cota|quota|upgrade|plano|plan\b|daily|di[áa]ri/i.test(`${body?.message || ''} ${body?.code || ''}`)
+  );
 }
 export const PAUSA_COTA_MS = 5 * 60e3;
 export const PAUSA_FREQUENCIA_MS = 60e3;
 
 export function brapiErrorMessage(status, body) {
   const detalhe = body?.message ? ` Detalhe: ${redact(body.message)}` : '';
-  if (isConcurrencyLimit(status, body)) return 'brapi ocupada com outra consulta (o plano aceita uma por vez). Tentei de novo e ela seguiu ocupada.';
+  if (isConcurrencyLimit(status, body))
+    return 'brapi ocupada com outra consulta (o plano aceita uma por vez). Tentei de novo e ela seguiu ocupada.';
   if (status === 401) return `brapi recusou a autenticação (401): BRAPI_TOKEN ausente, inválido ou expirado.${detalhe}`;
   if (status === 403) return `brapi negou o acesso (403): o plano da chave não inclui este ativo, intervalo ou rota.${detalhe}`;
   if (status === 404) return `brapi não encontrou o ativo (404).${detalhe}`;
@@ -232,7 +237,9 @@ export async function brapiGet(path, params = {}) {
     if (status === 429 && !isConcurrencyLimit(status, body)) {
       const cota = isQuotaLimit(status, body);
       blockedUntil = Date.now() + (cota ? PAUSA_COTA_MS : PAUSA_FREQUENCIA_MS);
-      blockedMsg = cota ? 'brapi pausada por 5 minutos: a cota do plano acabou (429).' : 'brapi em pausa de 1 minuto: muitas consultas seguidas (429).';
+      blockedMsg = cota
+        ? 'brapi pausada por 5 minutos: a cota do plano acabou (429).'
+        : 'brapi em pausa de 1 minuto: muitas consultas seguidas (429).';
     }
     throw new BrapiError(brapiErrorMessage(status, body), status);
   }
@@ -253,7 +260,9 @@ export function brapiAllowed(symbol) {
 export async function brapiHistory(symbol, tf, override) {
   const s = SYMBOLS[symbol];
   const { i, r, agg } = override || BRAPI_TF[tf];
-  const json = await cached(`brapi:${s.brapi}:${i}:${r}`, TTL[tf] ?? 30, () => brapiGet(`/api/quote/${encodeURIComponent(s.brapi)}`, { range: r, interval: i }));
+  const json = await cached(`brapi:${s.brapi}:${i}:${r}`, TTL[tf] ?? 30, () =>
+    brapiGet(`/api/quote/${encodeURIComponent(s.brapi)}`, { range: r, interval: i }),
+  );
   const { candles } = parseBrapi(json, { escala: s.escala || 1 });
   return agg ? aggregate(candles, agg) : candles;
 }
@@ -265,13 +274,20 @@ export async function b3Quotes() {
   if (!brapiConfigured()) return { itens: {}, fonte: null, motivo: 'Cotação dos chips só com BRAPI_TOKEN.' };
   const ativos = Object.entries(SYMBOLS).filter(([, s]) => s.brapi && String(s.classe).startsWith('b3'));
   const tickers = [...new Set(ativos.map(([, s]) => s.brapi))];
-  const json = await cached(`brapi:quotes:${tickers.join(',')}`, Math.max(60, minIntervalSec()), () => brapiGet(`/api/quote/${tickers.map(encodeURIComponent).join(',')}`));
+  const json = await cached(`brapi:quotes:${tickers.join(',')}`, Math.max(60, minIntervalSec()), () =>
+    brapiGet(`/api/quote/${tickers.map(encodeURIComponent).join(',')}`),
+  );
   const porTicker = new Map((json?.results || []).map((r) => [r.symbol, r]));
   const itens = {};
   for (const [sym, s] of ativos) {
     const r = porTicker.get(s.brapi);
     if (!r || typeof r.regularMarketPrice !== 'number') continue;
-    itens[sym] = { preco: r.regularMarketPrice * (s.escala || 1), varPct: typeof r.regularMarketChangePercent === 'number' ? r.regularMarketChangePercent : null, t: r.regularMarketTime || null, referencia: Boolean(s.referencia) };
+    itens[sym] = {
+      preco: r.regularMarketPrice * (s.escala || 1),
+      varPct: typeof r.regularMarketChangePercent === 'number' ? r.regularMarketChangePercent : null,
+      t: r.regularMarketTime || null,
+      referencia: Boolean(s.referencia),
+    };
   }
   return { itens, fonte: 'brapi.dev', motivo: null };
 }
@@ -380,7 +396,9 @@ export async function futuresSettlement(symbol, date = new Date()) {
   const json = await cached(`brapi:futures:${symbol}:${date.toISOString().slice(0, 10)}`, 1800, () =>
     brapiGet('/api/v2/futures/quote', { symbols: futureCandidates(symbol, date).join(',') }),
   );
-  const quotes = (json?.quotes || []).filter((q) => typeof q.settlement === 'number' && q.expirationDate >= date.toISOString().slice(0, 10));
+  const quotes = (json?.quotes || []).filter(
+    (q) => typeof q.settlement === 'number' && q.expirationDate >= date.toISOString().slice(0, 10),
+  );
   if (!quotes.length) return null;
   // contrato vigente = o de maior volume; empate fica com o vencimento mais próximo
   quotes.sort((a, b) => (b.volume || 0) - (a.volume || 0) || a.expirationDate.localeCompare(b.expirationDate));

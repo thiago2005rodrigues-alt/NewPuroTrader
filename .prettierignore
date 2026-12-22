@@ -1,0 +1,8 @@
+public/vendor/
+*.md
+*.html
+*.css
+*.json
+.kiro/
+test/
+test-e2e/

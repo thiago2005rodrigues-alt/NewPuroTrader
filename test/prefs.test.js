@@ -1,7 +1,7 @@
 // Lógica do front sem DOM: layout do Painel, rotas e montagem dos carrosséis.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCK_IDS, DEFAULT_LAYOUT, PRESETS, normalizeLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, loadLayout, saveLayout, parseRoute, VIEWS, fillToMinimum, carouselItems } from '../public/js/prefs.js';
+import { BLOCK_IDS, DEFAULT_LAYOUT, PRESETS, normalizeLayout, moveBlock, toggleBlock, setWidth, applyPreset, presetMatching, loadLayout, saveLayout, parseRoute, VIEWS, fillToMinimum, carouselItems } from '../public/js/comum/prefs.js';
 
 test('os 8 blocos pedidos existem', () => {
   assert.deepEqual([...BLOCK_IDS].sort(), ['calculadora', 'carrosseis', 'chat', 'conta', 'grafico', 'leitura', 'sessoes', 'termometro']);

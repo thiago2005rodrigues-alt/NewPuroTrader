@@ -16,7 +16,9 @@ export function parseForexFactory(json) {
       return {
         t,
         titulo: e.title.slice(0, 120),
-        pais: String(e.country || '').toUpperCase().slice(0, 4),
+        pais: String(e.country || '')
+          .toUpperCase()
+          .slice(0, 4),
         impacto: IMPACTO[e.impact] || 'baixo',
         previsao: e.forecast ? String(e.forecast).slice(0, 20) : null,
         anterior: e.previous ? String(e.previous).slice(0, 20) : null,
@@ -52,7 +54,11 @@ const MOEDAS = {
 };
 export const moedasDoAtivo = (symbol) => MOEDAS[symbol] || ['USD'];
 
-export function eventosDoAtivo(eventos, symbol, { de = Date.now() - 24 * 3600e3, ate = Date.now() + 7 * 24 * 3600e3, impactos = ['alto', 'medio'] } = {}) {
+export function eventosDoAtivo(
+  eventos,
+  symbol,
+  { de = Date.now() - 24 * 3600e3, ate = Date.now() + 7 * 24 * 3600e3, impactos = ['alto', 'medio'] } = {},
+) {
   const m = new Set(moedasDoAtivo(symbol));
   return eventos.filter((e) => m.has(e.pais) && impactos.includes(e.impacto) && e.t >= de && e.t <= ate);
 }
@@ -63,7 +69,10 @@ export const _resetCalendario = () => (cache = { at: 0, eventos: null, erro: nul
 export async function carregarCalendario({ fetchFn = (...a) => fetch(...a), agora = Date.now() } = {}) {
   if (cache.eventos && agora - cache.at < TTL) return { eventos: cache.eventos, fonte: 'ForexFactory', atualizado: cache.at, erro: null };
   try {
-    const r = await fetchFn(FONTE_URL, { headers: { accept: 'application/json', 'user-agent': 'newpurotrader/1.0' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetchFn(FONTE_URL, {
+      headers: { accept: 'application/json', 'user-agent': 'newpurotrader/1.0' },
+      signal: AbortSignal.timeout(8000),
+    });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const eventos = parseForexFactory(await r.json());
     record('calendario', true);
@@ -72,7 +81,8 @@ export async function carregarCalendario({ fetchFn = (...a) => fetch(...a), agor
   } catch (e) {
     const msg = `Calendário econômico indisponível (${e.name === 'TimeoutError' ? 'tempo esgotado' : e.message}).`;
     record('calendario', false, msg);
-    if (cache.eventos) return { eventos: cache.eventos, fonte: 'ForexFactory', atualizado: cache.at, erro: `${msg} Mostrando a última cópia.` };
+    if (cache.eventos)
+      return { eventos: cache.eventos, fonte: 'ForexFactory', atualizado: cache.at, erro: `${msg} Mostrando a última cópia.` };
     return { eventos: [], fonte: null, atualizado: null, erro: `${msg} Usando os horários fixos.` };
   }
 }

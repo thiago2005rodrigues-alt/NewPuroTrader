@@ -8,7 +8,7 @@ resources:
 permissions:
   rules:
     - capability: fs_write
-      match: ["server/engine/analysis.js", "public/js/voice.js", "public/js/app.js"]
+      match: ["server/engine/analysis.js", "public/js/site/voz.js", "public/js/site/resumo-falado.js"]
       effect: ask
 ---
 

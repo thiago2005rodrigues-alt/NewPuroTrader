@@ -1,7 +1,7 @@
 // Rotas de estudos: eventos do front (disparos e desfechos) e o painel /admin#/estudos.
-import { HttpError, requireUser, requireAdminRead, requireAdminWrite } from '../auth.js';
+import { HttpError, requireUser, requireAdminRead, requireAdminWrite } from '../acesso/auth.js';
 import { getStore } from '../store/index.js';
-import { adminUser } from '../security.js';
+import { adminUser } from '../acesso/security.js';
 import { loadBiblioteca, saveBiblioteca, bibliotecaOrigem, loadStats, recordEvents, taxa, loadEstudosConfig } from './biblioteca.js';
 import { backtestRegras } from './backtest.js';
 import { SYMBOLS, TIMEFRAMES } from '../config.js';
@@ -44,9 +44,35 @@ export async function handleEstudosApi(route, req, body) {
     const regras = b.regras.map((r) => {
       const s = stats.regras[r.id] || { disparos: 0, acertos: 0, erros: 0, porDia: {}, porOrigem: {} };
       const t = taxa(s);
-      return { ...r, stats: { disparos: s.disparos, acertos: s.acertos, erros: s.erros, porOrigem: s.porOrigem, porDia: s.porDia, porBot: s.porBot || null, operacoes: s.operacoes || [], amostra: t.amostra, taxa: t.taxa } };
+      return {
+        ...r,
+        stats: {
+          disparos: s.disparos,
+          acertos: s.acertos,
+          erros: s.erros,
+          porOrigem: s.porOrigem,
+          porDia: s.porDia,
+          porBot: s.porBot || null,
+          operacoes: s.operacoes || [],
+          amostra: t.amostra,
+          taxa: t.taxa,
+        },
+      };
     });
-    return { fontes: b.fontes, regras, origem: bibliotecaOrigem(), config: cfg, esquema: { versao: VERSAO, campos: CAMPOS, operadores: Object.keys(OPERADORES), categorias: CATEGORIAS, tipos: TIPOS_FONTE, paises: PAISES } };
+    return {
+      fontes: b.fontes,
+      regras,
+      origem: bibliotecaOrigem(),
+      config: cfg,
+      esquema: {
+        versao: VERSAO,
+        campos: CAMPOS,
+        operadores: Object.keys(OPERADORES),
+        categorias: CATEGORIAS,
+        tipos: TIPOS_FONTE,
+        paises: PAISES,
+      },
+    };
   }
 
   // Backtest das regras sobre o histórico do ativo (cache de 10 min por ativo e tempo gráfico)
@@ -71,7 +97,13 @@ export async function handleEstudosApi(route, req, body) {
     }
     const simuladoBt = provider.id === 'simulado';
     const spec = SYMBOLS[symbol];
-    const data = { symbol, tf, simulado: simuladoBt, motivo, ...backtestRegras(candles.slice(0, -1), b, { assetClass: spec.classe, decimals: spec.decimals, amostraMinima: cfg.amostraMinima }) };
+    const data = {
+      symbol,
+      tf,
+      simulado: simuladoBt,
+      motivo,
+      ...backtestRegras(candles.slice(0, -1), b, { assetClass: spec.classe, decimals: spec.decimals, amostraMinima: cfg.amostraMinima }),
+    };
     if (!simuladoBt) btCache.set(key, { at: Date.now(), data });
     return data;
   }
@@ -87,9 +119,19 @@ export async function handleEstudosApi(route, req, body) {
     const pacote = parsePacote(body);
     const { biblioteca, previa } = mergeBiblioteca(await loadBiblioteca({ fresh: true }), pacote);
     const v = validateBiblioteca(biblioteca);
-    if (!v.ok) throw new HttpError(400, `A importação tem erros: ${v.erros.slice(0, 3).map((x) => `${x.item}: ${x.erros[0]}`).join('; ')}`);
+    if (!v.ok)
+      throw new HttpError(
+        400,
+        `A importação tem erros: ${v.erros
+          .slice(0, 3)
+          .map((x) => `${x.item}: ${x.erros[0]}`)
+          .join('; ')}`,
+      );
     await saveBiblioteca(biblioteca);
-    await store.audit(adminUser(), 'estudos_importar', { fontes: previa.fontes.novas.length + previa.fontes.atualizadas.length, regras: previa.regras.novas.length + previa.regras.atualizadas.length });
+    await store.audit(adminUser(), 'estudos_importar', {
+      fontes: previa.fontes.novas.length + previa.fontes.atualizadas.length,
+      regras: previa.regras.novas.length + previa.regras.atualizadas.length,
+    });
     return { ok: true, previa };
   }
 
@@ -103,7 +145,11 @@ export async function handleEstudosApi(route, req, body) {
     if (novo === 'ativa') {
       const [stats, cfg] = await Promise.all([loadStats(), loadEstudosConfig()]);
       const { amostra } = taxa(stats.regras[r.id]);
-      if (amostra < cfg.amostraMinima) throw new HttpError(400, `Amostra pequena: ${amostra} de ${cfg.amostraMinima} resultados. A regra continua em teste até juntar a amostra mínima.`);
+      if (amostra < cfg.amostraMinima)
+        throw new HttpError(
+          400,
+          `Amostra pequena: ${amostra} de ${cfg.amostraMinima} resultados. A regra continua em teste até juntar a amostra mínima.`,
+        );
     }
     const regras = b.regras.map((x) => (x.id === r.id ? { ...x, status: novo } : x));
     await saveBiblioteca({ fontes: b.fontes, regras });

@@ -40,7 +40,9 @@ export function montarReplay(candles, dia, { decimals = 2, assetClass = 'fx', bi
   for (let i = inicio; i <= fim; i++) {
     const fechadas = ate.slice(0, i + 1);
     const a = analyze(fechadas, { decimals, assetClass });
-    leituras.push(compacta(biblioteca ? applyRules(a, biblioteca, { candles: fechadas, assetClass, date: new Date(fechadas.at(-1).t * 1000) }) : a));
+    leituras.push(
+      compacta(biblioteca ? applyRules(a, biblioteca, { candles: fechadas, assetClass, date: new Date(fechadas.at(-1).t * 1000) }) : a),
+    );
   }
   const full = analyze(ate, { decimals, assetClass });
   return { dia: alvo, dias, candles: ate, inicio, fim, leituras, series: full.series || null };
